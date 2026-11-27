@@ -1,0 +1,437 @@
+/**
+ * Pure, immutable operations on a Database. Each returns a new Database
+ * (sharing unchanged records), which makes undo, persistence and future
+ * sync straightforward.
+ */
+import { addDays, startOfDay, toISO } from './dates';
+import { newId } from './ids';
+import { nextOccurrence } from './repeat';
+import { buildIndex, descendantIds } from './status';
+import type { Database, Folder, ID, Project, Tag, Task } from './types';
+
+const nowISO = (now: Date) => toISO(now);
+
+// ---------------------------------------------------------------- helpers
+
+function siblingsOf(db: Database, projectId: ID | null, parentId: ID | null, excludeId?: ID): Task[] {
+  return Object.values(db.tasks)
+    .filter((t) => t.id !== excludeId)
+    .filter((t) => (parentId ? t.parentId === parentId : !t.parentId && t.projectId === projectId))
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Rewrites `order` of the given ordered siblings to 0..n-1. */
+function renumber(tasks: Record<ID, Task>, ordered: Task[], now: Date) {
+  ordered.forEach((t, i) => {
+    const current = tasks[t.id];
+    if (current.order !== i) tasks[t.id] = { ...current, order: i, modifiedAt: nowISO(now) };
+  });
+}
+
+function setTask(db: Database, task: Task): Database {
+  return { ...db, tasks: { ...db.tasks, [task.id]: task } };
+}
+
+function setProject(db: Database, p: Project): Database {
+  return { ...db, projects: { ...db.projects, [p.id]: p } };
+}
+
+// ---------------------------------------------------------------- tasks
+
+export interface NewTaskInput extends Partial<Omit<Task, 'id' | 'createdAt' | 'modifiedAt'>> {
+  /** Insert directly after this sibling. Defaults to the end of the list. */
+  afterId?: ID | null;
+}
+
+export function createTask(db: Database, input: NewTaskInput, now = new Date()): [Database, ID] {
+  const id = newId();
+  const parent = input.parentId ? db.tasks[input.parentId] : undefined;
+  const projectId = parent ? parent.projectId : input.projectId ?? null;
+  const parentId = parent ? parent.id : null;
+  const task: Task = {
+    id,
+    title: input.title ?? '',
+    note: input.note ?? '',
+    tagIds: input.tagIds ?? [],
+    flagged: input.flagged ?? false,
+    deferDate: input.deferDate ?? null,
+    dueDate: input.dueDate ?? null,
+    estimatedMinutes: input.estimatedMinutes ?? null,
+    repeat: input.repeat ?? null,
+    completedAt: null,
+    droppedAt: null,
+    completeWithLastAction: input.completeWithLastAction ?? true,
+    projectId,
+    parentId,
+    order: 0,
+    childOrdering: input.childOrdering ?? 'parallel',
+    createdAt: nowISO(now),
+    modifiedAt: nowISO(now),
+  };
+  const sibs = siblingsOf(db, projectId, parentId);
+  const afterIdx = input.afterId ? sibs.findIndex((s) => s.id === input.afterId) : -1;
+  const ordered = [...sibs];
+  ordered.splice(afterIdx >= 0 ? afterIdx + 1 : ordered.length, 0, task);
+  const tasks = { ...db.tasks, [id]: task };
+  renumber(tasks, ordered, now);
+  return [{ ...db, tasks }, id];
+}
+
+export function updateTask(db: Database, id: ID, patch: Partial<Task>, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  const { id: _ignore, ...rest } = patch;
+  return setTask(db, { ...t, ...rest, modifiedAt: nowISO(now) });
+}
+
+export function deleteTask(db: Database, id: ID): Database {
+  if (!db.tasks[id]) return db;
+  const index = buildIndex(db);
+  const doomed = new Set([id, ...descendantIds(index, id)]);
+  const tasks: Record<ID, Task> = {};
+  for (const [k, v] of Object.entries(db.tasks)) if (!doomed.has(k)) tasks[k] = v;
+  return { ...db, tasks };
+}
+
+/** Moves a task (and its subtree) to a new container at `index` (default end). */
+export function moveTask(
+  db: Database,
+  id: ID,
+  dest: { projectId: ID | null; parentId: ID | null; index?: number },
+  now = new Date(),
+): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  const index = buildIndex(db);
+  if (dest.parentId && (dest.parentId === id || descendantIds(index, id).includes(dest.parentId))) return db;
+  const parent = dest.parentId ? db.tasks[dest.parentId] : undefined;
+  const projectId = parent ? parent.projectId : dest.projectId;
+  const parentId = parent ? parent.id : null;
+
+  const tasks = { ...db.tasks };
+  // Close the gap in the old container.
+  renumber(tasks, siblingsOf(db, t.projectId, t.parentId, id), now);
+  const moved: Task = { ...t, projectId, parentId, modifiedAt: nowISO(now) };
+  tasks[id] = moved;
+  // Project membership flows down the subtree.
+  if (projectId !== t.projectId) {
+    for (const d of descendantIds(index, id)) tasks[d] = { ...tasks[d], projectId, modifiedAt: nowISO(now) };
+  }
+  const newSibs = siblingsOf({ ...db, tasks }, projectId, parentId, id);
+  const at = dest.index === undefined ? newSibs.length : Math.max(0, Math.min(dest.index, newSibs.length));
+  newSibs.splice(at, 0, moved);
+  renumber(tasks, newSibs, now);
+  return { ...db, tasks };
+}
+
+/** Makes the task a child of its previous sibling (outline "indent"). */
+export function indentTask(db: Database, id: ID, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  const sibs = siblingsOf(db, t.projectId, t.parentId);
+  const i = sibs.findIndex((s) => s.id === id);
+  if (i <= 0) return db;
+  const newParent = sibs[i - 1];
+  return moveTask(db, id, { projectId: newParent.projectId, parentId: newParent.id }, now);
+}
+
+/** Moves the task out of its parent, placing it right after the parent. */
+export function outdentTask(db: Database, id: ID, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t || !t.parentId) return db;
+  const parent = db.tasks[t.parentId];
+  const parentSibs = siblingsOf(db, parent.projectId, parent.parentId);
+  const pi = parentSibs.findIndex((s) => s.id === parent.id);
+  return moveTask(db, id, { projectId: parent.projectId, parentId: parent.parentId, index: pi + 1 }, now);
+}
+
+export function shiftTask(db: Database, id: ID, delta: -1 | 1, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  const sibs = siblingsOf(db, t.projectId, t.parentId);
+  const i = sibs.findIndex((s) => s.id === id);
+  const j = i + delta;
+  if (j < 0 || j >= sibs.length) return db;
+  const ordered = [...sibs];
+  [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+  const tasks = { ...db.tasks };
+  renumber(tasks, ordered, now);
+  return { ...db, tasks };
+}
+
+/** Clones a task subtree as a fresh, uncompleted copy (used for repeats). */
+function cloneSubtree(db: Database, rootId: ID, rootPatch: Partial<Task>, now: Date): Database {
+  const index = buildIndex(db, now);
+  const idMap = new Map<ID, ID>();
+  const ids = [rootId, ...descendantIds(index, rootId)];
+  ids.forEach((old) => idMap.set(old, newId()));
+  const tasks = { ...db.tasks };
+  for (const old of ids) {
+    const src = db.tasks[old];
+    const copy: Task = {
+      ...src,
+      id: idMap.get(old)!,
+      parentId: old === rootId ? src.parentId : idMap.get(src.parentId!) ?? src.parentId,
+      completedAt: null,
+      droppedAt: null,
+      createdAt: nowISO(now),
+      modifiedAt: nowISO(now),
+      ...(old === rootId ? rootPatch : {}),
+    };
+    tasks[copy.id] = copy;
+  }
+  return { ...db, tasks };
+}
+
+/** If every child of a container is done, complete containers that opt in. */
+function cascadeCompletion(db: Database, task: Task, now: Date): Database {
+  let current: Database = db;
+  let parentId = task.parentId;
+  let projectId = task.projectId;
+  while (parentId) {
+    const parent = current.tasks[parentId];
+    if (!parent || parent.completedAt || parent.droppedAt || !parent.completeWithLastAction) return current;
+    const kids = Object.values(current.tasks).filter((k) => k.parentId === parentId);
+    if (kids.some((k) => !k.completedAt && !k.droppedAt)) return current;
+    current = completeTask(current, parentId, now, { cascade: false });
+    projectId = parent.projectId;
+    parentId = parent.parentId;
+  }
+  if (projectId) {
+    const p = current.projects[projectId];
+    if (p && p.status === 'active' && p.completeWithLastAction && p.type !== 'singleActions') {
+      const roots = Object.values(current.tasks).filter((k) => k.projectId === projectId && !k.parentId);
+      if (roots.length > 0 && roots.every((k) => k.completedAt || k.droppedAt)) {
+        current = completeProject(current, projectId, now);
+      }
+    }
+  }
+  return current;
+}
+
+export function completeTask(db: Database, id: ID, now = new Date(), opts = { cascade: true }): Database {
+  const t = db.tasks[id];
+  if (!t || t.completedAt) return db;
+  let next: Database = db;
+  // A repeating task spawns its next occurrence before being completed.
+  if (t.repeat) {
+    const dates = nextOccurrence(t.repeat, t, now);
+    next = cloneSubtree(next, id, { ...dates, order: t.order + 0.5 }, now);
+    renumber(next.tasks, siblingsOf(next, t.projectId, t.parentId), now);
+  }
+  // Completing a group completes its remaining children too.
+  const index = buildIndex(next, now);
+  const tasks = { ...next.tasks };
+  for (const d of descendantIds(index, id)) {
+    if (!tasks[d].completedAt && !tasks[d].droppedAt) tasks[d] = { ...tasks[d], completedAt: nowISO(now), modifiedAt: nowISO(now) };
+  }
+  tasks[id] = { ...tasks[id], completedAt: nowISO(now), modifiedAt: nowISO(now) };
+  next = { ...next, tasks };
+  return opts.cascade ? cascadeCompletion(next, t, now) : next;
+}
+
+export function uncompleteTask(db: Database, id: ID, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t || !t.completedAt) return db;
+  let next = updateTask(db, id, { completedAt: null }, now);
+  // Re-open completed ancestors so the task becomes visible again.
+  let pid = t.parentId;
+  while (pid) {
+    const p = next.tasks[pid];
+    if (!p) break;
+    if (p.completedAt) next = updateTask(next, pid, { completedAt: null }, now);
+    pid = p.parentId;
+  }
+  if (t.projectId) {
+    const p = next.projects[t.projectId];
+    if (p && p.status === 'completed') next = setProject(next, { ...p, status: 'active', completedAt: null, modifiedAt: nowISO(now) });
+  }
+  return next;
+}
+
+export function toggleTaskComplete(db: Database, id: ID, now = new Date()): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  return t.completedAt ? uncompleteTask(db, id, now) : completeTask(db, id, now);
+}
+
+export function setTaskDropped(db: Database, id: ID, dropped: boolean, now = new Date()): Database {
+  return updateTask(db, id, { droppedAt: dropped ? nowISO(now) : null }, now);
+}
+
+// ---------------------------------------------------------------- projects
+
+export function createProject(
+  db: Database,
+  input: Partial<Omit<Project, 'id' | 'createdAt' | 'modifiedAt'>>,
+  now = new Date(),
+): [Database, ID] {
+  const id = newId();
+  const folderId = input.folderId ?? null;
+  const sibs = Object.values(db.projects).filter((p) => (p.folderId ?? null) === folderId);
+  const interval = input.reviewIntervalDays ?? db.settings.defaultReviewIntervalDays;
+  const p: Project = {
+    id,
+    title: input.title ?? '',
+    note: input.note ?? '',
+    tagIds: input.tagIds ?? [],
+    flagged: input.flagged ?? false,
+    deferDate: input.deferDate ?? null,
+    dueDate: input.dueDate ?? null,
+    estimatedMinutes: input.estimatedMinutes ?? null,
+    repeat: null,
+    completedAt: null,
+    droppedAt: null,
+    completeWithLastAction: input.completeWithLastAction ?? false,
+    folderId,
+    order: input.order ?? sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    status: input.status ?? 'active',
+    type: input.type ?? 'parallel',
+    reviewIntervalDays: interval,
+    lastReviewedAt: null,
+    nextReviewAt: input.nextReviewAt ?? toISO(addDays(startOfDay(now), interval)),
+    createdAt: nowISO(now),
+    modifiedAt: nowISO(now),
+  };
+  return [setProject(db, p), id];
+}
+
+export function updateProject(db: Database, id: ID, patch: Partial<Project>, now = new Date()): Database {
+  const p = db.projects[id];
+  if (!p) return db;
+  const { id: _ignore, ...rest } = patch;
+  const next: Project = { ...p, ...rest, modifiedAt: nowISO(now) };
+  if (rest.status) {
+    next.completedAt = rest.status === 'completed' ? p.completedAt ?? nowISO(now) : null;
+    next.droppedAt = rest.status === 'dropped' ? p.droppedAt ?? nowISO(now) : null;
+  }
+  return setProject(db, next);
+}
+
+export function completeProject(db: Database, id: ID, now = new Date()): Database {
+  return updateProject(db, id, { status: 'completed' }, now);
+}
+
+export function deleteProject(db: Database, id: ID): Database {
+  if (!db.projects[id]) return db;
+  const projects = { ...db.projects };
+  delete projects[id];
+  const tasks: Record<ID, Task> = {};
+  for (const [k, v] of Object.entries(db.tasks)) if (v.projectId !== id) tasks[k] = v;
+  return { ...db, projects, tasks };
+}
+
+/** Marks a project reviewed and schedules the next review. */
+export function markReviewed(db: Database, id: ID, now = new Date()): Database {
+  const p = db.projects[id];
+  if (!p) return db;
+  return updateProject(
+    db,
+    id,
+    { lastReviewedAt: nowISO(now), nextReviewAt: toISO(addDays(startOfDay(now), Math.max(1, p.reviewIntervalDays))) },
+    now,
+  );
+}
+
+// ---------------------------------------------------------------- folders
+
+export function createFolder(db: Database, title: string, parentId: ID | null = null, now = new Date()): [Database, ID] {
+  const id = newId();
+  const sibs = Object.values(db.folders).filter((f) => f.parentId === parentId);
+  const f: Folder = {
+    id,
+    title,
+    parentId,
+    order: sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    status: 'active',
+    createdAt: nowISO(now),
+    modifiedAt: nowISO(now),
+  };
+  return [{ ...db, folders: { ...db.folders, [id]: f } }, id];
+}
+
+export function updateFolder(db: Database, id: ID, patch: Partial<Folder>, now = new Date()): Database {
+  const f = db.folders[id];
+  if (!f) return db;
+  if (patch.parentId !== undefined && wouldCycle(db.folders, id, patch.parentId)) return db;
+  return { ...db, folders: { ...db.folders, [id]: { ...f, ...patch, id, modifiedAt: nowISO(now) } } };
+}
+
+/** Deletes a folder, moving its projects and sub-folders up one level. */
+export function deleteFolder(db: Database, id: ID, now = new Date()): Database {
+  const f = db.folders[id];
+  if (!f) return db;
+  const folders = { ...db.folders };
+  delete folders[id];
+  for (const sub of Object.values(folders)) if (sub.parentId === id) folders[sub.id] = { ...sub, parentId: f.parentId, modifiedAt: nowISO(now) };
+  const projects = { ...db.projects };
+  for (const p of Object.values(projects)) if (p.folderId === id) projects[p.id] = { ...p, folderId: f.parentId, modifiedAt: nowISO(now) };
+  return { ...db, folders, projects };
+}
+
+// ---------------------------------------------------------------- tags
+
+export function createTag(db: Database, title: string, parentId: ID | null = null, now = new Date()): [Database, ID] {
+  const id = newId();
+  const sibs = Object.values(db.tags).filter((t) => t.parentId === parentId);
+  const tag: Tag = {
+    id,
+    title,
+    parentId,
+    order: sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    status: 'active',
+    createdAt: nowISO(now),
+    modifiedAt: nowISO(now),
+  };
+  return [{ ...db, tags: { ...db.tags, [id]: tag } }, id];
+}
+
+/** True if `ancestorId` is `id` or one of its ancestors in a parentId chain. */
+function wouldCycle<T extends { parentId: ID | null }>(items: Record<ID, T>, id: ID, newParentId: ID | null): boolean {
+  let cur = newParentId;
+  let guard = 0;
+  while (cur && guard++ < 256) {
+    if (cur === id) return true;
+    cur = items[cur]?.parentId ?? null;
+  }
+  return false;
+}
+
+export function updateTag(db: Database, id: ID, patch: Partial<Tag>, now = new Date()): Database {
+  const t = db.tags[id];
+  if (!t) return db;
+  if (patch.parentId !== undefined && wouldCycle(db.tags, id, patch.parentId)) return db;
+  return { ...db, tags: { ...db.tags, [id]: { ...t, ...patch, id, modifiedAt: nowISO(now) } } };
+}
+
+/** Deletes a tag (and its sub-tags), removing them from every task and project. */
+export function deleteTag(db: Database, id: ID): Database {
+  if (!db.tags[id]) return db;
+  const doomed = new Set<ID>([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const t of Object.values(db.tags)) {
+      if (t.parentId && doomed.has(t.parentId) && !doomed.has(t.id)) {
+        doomed.add(t.id);
+        grew = true;
+      }
+    }
+  }
+  const tags: Record<ID, Tag> = {};
+  for (const [k, v] of Object.entries(db.tags)) if (!doomed.has(k)) tags[k] = v;
+  const strip = <T extends { tagIds: ID[] }>(x: T): T =>
+    x.tagIds.some((t) => doomed.has(t)) ? { ...x, tagIds: x.tagIds.filter((t) => !doomed.has(t)) } : x;
+  const tasks: Record<ID, Task> = {};
+  for (const [k, v] of Object.entries(db.tasks)) tasks[k] = strip(v);
+  const projects: Record<ID, Project> = {};
+  for (const [k, v] of Object.entries(db.projects)) projects[k] = strip(v);
+  return { ...db, tags, tasks, projects };
+}
+
+/** Finds a tag by case-insensitive title, creating it if missing. */
+export function ensureTag(db: Database, title: string, now = new Date()): [Database, ID] {
+  const existing = Object.values(db.tags).find((t) => t.title.toLowerCase() === title.toLowerCase());
+  if (existing) return [db, existing.id];
+  return createTag(db, title, null, now);
+}

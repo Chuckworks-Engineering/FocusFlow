@@ -1,0 +1,247 @@
+/**
+ * Application store: the Database plus transient UI state.
+ *
+ * All data changes go through `commit`, which records undo history and
+ * schedules a save. Domain logic lives in `src/domain`; this file only wires
+ * it to React.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { create } from 'zustand';
+import * as ops from '../domain/ops';
+import { parseQuickEntry, matchProject } from '../domain/quickEntry';
+import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
+import { PERSPECTIVES } from '../domain/perspectives';
+import { buildIndex, type Index } from '../domain/status';
+import { toISO, withTime } from '../domain/dates';
+import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
+import { sampleDatabase } from './sample';
+import { loadRaw, saveRaw } from './storage';
+
+const UNDO_LIMIT = 100;
+
+export interface UIState {
+  /** Selected task (inspector target). */
+  selectedTaskId: ID | null;
+  /** Selected project when no task is selected (project inspector). */
+  selectedProjectId: ID | null;
+  /** Task whose title field should grab focus (after creation). */
+  focusTaskId: ID | null;
+  collapsed: Record<ID, true>;
+  filters: Partial<Record<PerspectiveId, ViewFilter>>;
+  quickEntryOpen: boolean;
+  inspectorOpen: boolean;
+  shortcutsOpen: boolean;
+}
+
+interface Store extends UIState {
+  db: Database;
+  hydrated: boolean;
+  past: Database[];
+  future: Database[];
+
+  hydrate(): Promise<void>;
+  /** Applies a pure Database transform and records undo history. */
+  commit(fn: (db: Database) => Database): void;
+  undo(): void;
+  redo(): void;
+  replaceDatabase(db: Database): void;
+
+  setUI(patch: Partial<UIState>): void;
+  select(taskId: ID | null): void;
+  selectProject(projectId: ID | null): void;
+  toggleCollapsed(id: ID): void;
+  setFilter(p: PerspectiveId, f: ViewFilter): void;
+
+  addTask(input: ops.NewTaskInput, focus?: boolean): ID;
+  quickAdd(text: string, extra?: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean }): ID | null;
+  addProject(input: Parameters<typeof ops.createProject>[1]): ID;
+}
+
+/** Normalises persisted data from older or partial saves. */
+export function migrate(raw: unknown): Database {
+  const base = emptyDatabase();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<Database>;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    tasks: r.tasks ?? {},
+    projects: r.projects ?? {},
+    folders: r.folders ?? {},
+    tags: r.tags ?? {},
+    settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
+  };
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSave(db: Database) {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveRaw(JSON.stringify(db)).catch((e) => console.warn('FocusFlow: save failed', e));
+  }, 300);
+}
+
+export const useStore = create<Store>((set, get) => ({
+  db: emptyDatabase(),
+  hydrated: false,
+  past: [],
+  future: [],
+
+  selectedTaskId: null,
+  selectedProjectId: null,
+  focusTaskId: null,
+  collapsed: {},
+  filters: {},
+  quickEntryOpen: false,
+  inspectorOpen: true,
+  shortcutsOpen: false,
+
+  async hydrate() {
+    if (get().hydrated) return;
+    let db: Database;
+    try {
+      const raw = await loadRaw();
+      db = raw ? migrate(JSON.parse(raw)) : sampleDatabase();
+      if (!raw) scheduleSave(db);
+    } catch (e) {
+      console.warn('FocusFlow: could not load data, starting fresh', e);
+      db = sampleDatabase();
+    }
+    set({ db, hydrated: true });
+  },
+
+  commit(fn) {
+    const prev = get().db;
+    const next = fn(prev);
+    if (next === prev) return;
+    set((s) => ({ db: next, past: [...s.past.slice(-UNDO_LIMIT + 1), prev], future: [] }));
+    scheduleSave(next);
+  },
+
+  undo() {
+    const { past, db, future } = get();
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    set({ db: prev, past: past.slice(0, -1), future: [db, ...future] });
+    scheduleSave(prev);
+  },
+
+  redo() {
+    const { past, db, future } = get();
+    if (!future.length) return;
+    const [next, ...rest] = future;
+    set({ db: next, past: [...past, db], future: rest });
+    scheduleSave(next);
+  },
+
+  replaceDatabase(db) {
+    set((s) => ({ db, past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    scheduleSave(db);
+  },
+
+  setUI(patch) {
+    set(patch);
+  },
+
+  select(taskId) {
+    set({ selectedTaskId: taskId, selectedProjectId: null });
+  },
+
+  selectProject(projectId) {
+    set({ selectedProjectId: projectId, selectedTaskId: null });
+  },
+
+  toggleCollapsed(id) {
+    set((s) => {
+      const collapsed = { ...s.collapsed };
+      if (collapsed[id]) delete collapsed[id];
+      else collapsed[id] = true;
+      return { collapsed };
+    });
+  },
+
+  setFilter(p, f) {
+    set((s) => ({ filters: { ...s.filters, [p]: f } }));
+  },
+
+  addTask(input, focus = true) {
+    let id = '';
+    get().commit((db) => {
+      const [next, newId] = ops.createTask(db, input);
+      id = newId;
+      return next;
+    });
+    set({ selectedTaskId: id, selectedProjectId: null, focusTaskId: focus ? id : null });
+    return id;
+  },
+
+  quickAdd(text, extra = {}) {
+    const { db } = get();
+    const parsed = parseQuickEntry(text, new Date(), {
+      dueTime: db.settings.defaultDueTime,
+      deferTime: db.settings.defaultDeferTime,
+    });
+    if (!parsed.title) return null;
+    let id: ID | null = null;
+    get().commit((cur) => {
+      let next = cur;
+      const tagIds = [...(extra.tagIds ?? [])];
+      for (const name of parsed.tagNames) {
+        let tid: ID;
+        [next, tid] = ops.ensureTag(next, name);
+        if (!tagIds.includes(tid)) tagIds.push(tid);
+      }
+      const projectId = parsed.projectQuery ? matchProject(next, parsed.projectQuery) : extra.projectId ?? null;
+      let newId: ID;
+      [next, newId] = ops.createTask(next, {
+        title: parsed.title,
+        projectId,
+        tagIds,
+        flagged: parsed.flagged || !!extra.flagged,
+        dueDate: parsed.due ? toISO(parsed.due) : null,
+        deferDate: parsed.defer ? toISO(parsed.defer) : null,
+        estimatedMinutes: parsed.estimatedMinutes,
+      });
+      id = newId;
+      return next;
+    });
+    return id;
+  },
+
+  addProject(input) {
+    let id = '';
+    get().commit((db) => {
+      const [next, newId] = ops.createProject(db, input);
+      id = newId;
+      return next;
+    });
+    set({ selectedProjectId: id, selectedTaskId: null });
+    return id;
+  },
+}));
+
+/** Memoised availability index for the current database. Recomputed per data change and once a minute. */
+export function useIndex(): Index {
+  const db = useStore((s) => s.db);
+  const minute = useMinuteTick();
+  return useMemo(() => buildIndex(db, new Date()), [db, minute]);
+}
+
+/** Ticks every minute so time-based states (overdue, deferred) refresh. */
+export function useMinuteTick(): number {
+  const [tick, setTick] = useState(() => Math.floor(Date.now() / 60000));
+  useEffect(() => {
+    const h = setInterval(() => setTick(Math.floor(Date.now() / 60000)), 15000);
+    return () => clearInterval(h);
+  }, []);
+  return tick;
+}
+
+export function useFilter(p: PerspectiveId): ViewFilter {
+  const f = useStore((s) => s.filters[p]);
+  return f ?? PERSPECTIVES.find((x) => x.id === p)?.defaultFilter ?? 'remaining';
+}
+
+/** Default time applied when a date is chosen from a quick-pick button. */
+export function applyDefaultTime(d: Date, kind: 'due' | 'defer', db: Database): Date {
+  return withTime(d, kind === 'due' ? db.settings.defaultDueTime : db.settings.defaultDeferTime);
+}

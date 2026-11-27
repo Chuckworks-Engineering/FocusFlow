@@ -1,0 +1,67 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useStore } from '../store/useStore';
+import { InspectorPane } from '../ui/components/Inspector';
+import { QuickEntry } from '../ui/components/QuickEntry';
+import { ShortcutsHelp, useKeyboardShortcuts } from '../ui/components/Shortcuts';
+import { Sidebar } from '../ui/components/Sidebar';
+import { useIsWide } from '../ui/primitives';
+import { useTheme } from '../ui/theme';
+
+export default function RootLayout() {
+  const t = useTheme();
+  const wide = useIsWide();
+  const hydrated = useStore((s) => s.hydrated);
+  const inspectorOpen = useStore((s) => s.inspectorOpen);
+  useKeyboardShortcuts();
+
+  useEffect(() => {
+    useStore.getState().hydrate();
+  }, []);
+
+  if (!hydrated) {
+    return (
+      <View style={[styles.loading, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={t.accent} />
+      </View>
+    );
+  }
+
+  const stack = (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: wide ? 'none' : 'default',
+        contentStyle: { backgroundColor: t.bg },
+      }}
+    />
+  );
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
+      <View style={[styles.root, { backgroundColor: t.bg }]}>
+        {wide ? (
+          <>
+            <Sidebar />
+            <View style={styles.main}>{stack}</View>
+            {inspectorOpen && <InspectorPane />}
+          </>
+        ) : (
+          stack
+        )}
+      </View>
+      <QuickEntry />
+      <ShortcutsHelp />
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

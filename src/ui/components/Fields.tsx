@@ -1,0 +1,384 @@
+import type React from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { addDays, formatRelative, fromISO, startOfDay, toISO, withTime } from '../../domain/dates';
+import { parseDate } from '../../domain/parseDate';
+import { describeRepeat } from '../../domain/repeat';
+import type { ISODate, RepeatMethod, RepeatRule, RepeatUnit } from '../../domain/types';
+import { useStore } from '../../store/useStore';
+import { Chip, FieldLabel, HoverPressable, Icon, type IconName, noOutline, Segmented } from '../primitives';
+import { font, radius, space, useTheme } from '../theme';
+
+/** A text input that keeps a local draft and commits on blur / submit. */
+export function CommitInput({
+  value,
+  onCommit,
+  placeholder,
+  multiline,
+  large,
+  autoFocus,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  large?: boolean;
+  autoFocus?: boolean;
+}) {
+  const t = useTheme();
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => draft !== value && onCommit(draft);
+  return (
+    <TextInput
+      value={draft}
+      onChangeText={setDraft}
+      onBlur={commit}
+      onSubmitEditing={multiline ? undefined : commit}
+      placeholder={placeholder}
+      placeholderTextColor={t.textTertiary}
+      multiline={multiline}
+      autoFocus={autoFocus}
+      style={[
+        styles.input,
+        { color: t.text, borderColor: t.border, backgroundColor: t.surface },
+        large && { fontSize: font.heading + 1, fontWeight: '600' },
+        multiline && { minHeight: large ? 44 : 110, textAlignVertical: 'top' },
+        noOutline,
+      ]}
+    />
+  );
+}
+
+/** Natural-language date field with quick picks. */
+export function DateField({
+  label,
+  value,
+  kind,
+  onChange,
+  inheritedHint,
+}: {
+  label: string;
+  value: ISODate | null;
+  kind: 'due' | 'defer';
+  onChange: (v: ISODate | null) => void;
+  /** Shown when the item has no own date but inherits one. */
+  inheritedHint?: string | null;
+}) {
+  const t = useTheme();
+  const settings = useStore((s) => s.db.settings);
+  const defaultTime = kind === 'due' ? settings.defaultDueTime : settings.defaultDeferTime;
+  const current = fromISO(value);
+  const shown = current ? formatRelative(current, new Date()) : '';
+  const [draft, setDraft] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(shown);
+  }, [shown, focused]);
+
+  const parsed = focused && draft.trim() && draft !== shown ? parseDate(draft, new Date(), defaultTime) : null;
+  const commit = () => {
+    setFocused(false);
+    const text = draft.trim();
+    if (!text) {
+      if (value) onChange(null);
+      return;
+    }
+    if (text === shown) return;
+    const d = parseDate(text, new Date(), defaultTime);
+    if (d) onChange(toISO(d));
+    else setDraft(shown);
+  };
+  const quick = (days: number) => onChange(toISO(withTime(addDays(startOfDay(new Date()), days), defaultTime)));
+  const nextWeekDays = ((8 - new Date().getDay()) % 7) || 7; // next Monday
+
+  return (
+    <View style={styles.field}>
+      <FieldLabel>{label}</FieldLabel>
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        onFocus={() => setFocused(true)}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        placeholder={inheritedHint ? `Inherits ${inheritedHint}` : 'e.g. tomorrow 5pm, fri, 3d, dec 24'}
+        placeholderTextColor={t.textTertiary}
+        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, noOutline]}
+      />
+      {focused && draft.trim() !== '' && draft !== shown && (
+        <Text style={[styles.hint, { color: parsed ? t.accent : t.overdue }]}>
+          {parsed ? `→ ${formatRelative(parsed, new Date())}` : 'Not a recognised date'}
+        </Text>
+      )}
+      <View style={styles.chips}>
+        <Chip label="Today" onPress={() => quick(0)} />
+        <Chip label="Tomorrow" onPress={() => quick(1)} />
+        <Chip label="Next Week" onPress={() => quick(nextWeekDays)} />
+        {current && <Chip label="+1 day" onPress={() => onChange(toISO(addDays(current, 1)))} />}
+        {current && <Chip label="Clear" icon="close" onPress={() => onChange(null)} />}
+      </View>
+    </View>
+  );
+}
+
+const METHODS: { value: RepeatMethod | 'none'; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'fixed', label: 'Every' },
+  { value: 'deferAgain', label: 'Defer again' },
+  { value: 'dueAgain', label: 'Due again' },
+];
+const UNITS: { value: RepeatUnit; label: string }[] = [
+  { value: 'day', label: 'Days' },
+  { value: 'week', label: 'Weeks' },
+  { value: 'month', label: 'Months' },
+  { value: 'year', label: 'Years' },
+];
+
+export function RepeatField({ value, onChange }: { value: RepeatRule | null; onChange: (r: RepeatRule | null) => void }) {
+  const t = useTheme();
+  const [interval, setInterval_] = useState(String(value?.interval ?? 1));
+  useEffect(() => setInterval_(String(value?.interval ?? 1)), [value?.interval]);
+  return (
+    <View style={styles.field}>
+      <FieldLabel>Repeat</FieldLabel>
+      <Segmented
+        options={METHODS}
+        value={value?.method ?? 'none'}
+        onChange={(m) => onChange(m === 'none' ? null : { method: m, unit: value?.unit ?? 'week', interval: value?.interval ?? 1 })}
+      />
+      {value && (
+        <>
+          <View style={[styles.row, { marginTop: space.sm }]}>
+            <TextInput
+              value={interval}
+              onChangeText={setInterval_}
+              onBlur={() => {
+                const n = Math.max(1, Math.min(999, Math.floor(Number(interval) || 1)));
+                onChange({ ...value, interval: n });
+              }}
+              keyboardType="number-pad"
+              style={[styles.input, styles.small, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, noOutline]}
+            />
+            <Segmented options={UNITS} value={value.unit} onChange={(u) => onChange({ ...value, unit: u })} />
+          </View>
+          <Text style={[styles.hint, { color: t.textSecondary }]}>{describeRepeat(value)}</Text>
+        </>
+      )}
+    </View>
+  );
+}
+
+export interface PickerItem {
+  id: string | null;
+  label: string;
+  sublabel?: string;
+  icon?: IconName;
+  color?: string;
+}
+
+/** A searchable list in a modal sheet. */
+export function PickerModal({
+  visible,
+  title,
+  items,
+  selectedId,
+  onPick,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  items: PickerItem[];
+  selectedId?: string | null;
+  onPick: (id: string | null) => void;
+  onClose: () => void;
+}) {
+  const t = useTheme();
+  const [q, setQ] = useState('');
+  const shown = useMemo(
+    () => items.filter((i) => !q || i.label.toLowerCase().includes(q.toLowerCase()) || i.sublabel?.toLowerCase().includes(q.toLowerCase())),
+    [items, q],
+  );
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border }]} onPress={() => {}}>
+          <Text style={[styles.sheetTitle, { color: t.text }]}>{title}</Text>
+          <TextInput
+            autoFocus
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search"
+            placeholderTextColor={t.textTertiary}
+            onSubmitEditing={() => shown[0] && (onPick(shown[0].id), onClose())}
+            style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
+          />
+          <FlatList
+            data={shown}
+            keyExtractor={(i) => i.id ?? '__none'}
+            style={{ maxHeight: 380, marginTop: space.sm }}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) => (
+              <HoverPressable
+                onPress={() => {
+                  onPick(item.id);
+                  onClose();
+                }}
+                style={[styles.pickRow, item.id === selectedId && { backgroundColor: t.selection }]}
+                hoverStyle={{ backgroundColor: t.hover }}
+              >
+                {item.icon && <Icon name={item.icon} size={16} color={item.color} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.text, fontSize: font.body }}>{item.label}</Text>
+                  {!!item.sublabel && <Text style={{ color: t.textTertiary, fontSize: font.small - 1 }}>{item.sublabel}</Text>}
+                </View>
+                {item.id === selectedId && <Icon name="checkmark" size={16} color={t.accent} />}
+              </HoverPressable>
+            )}
+          />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** A button that shows the current choice and opens a PickerModal. */
+export function PickerField(props: {
+  label: string;
+  valueLabel: string;
+  valueIcon?: IconName;
+  title: string;
+  items: PickerItem[];
+  selectedId: string | null;
+  onPick: (id: string | null) => void;
+}) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.field}>
+      <FieldLabel>{props.label}</FieldLabel>
+      <HoverPressable
+        onPress={() => setOpen(true)}
+        style={[styles.input, styles.row, { borderColor: t.border, backgroundColor: t.surface }]}
+        hoverStyle={{ backgroundColor: t.hover }}
+      >
+        {props.valueIcon && <Icon name={props.valueIcon} size={15} />}
+        <Text style={{ color: t.text, fontSize: font.body, flex: 1 }} numberOfLines={1}>
+          {props.valueLabel}
+        </Text>
+        <Icon name="chevron-down" size={14} color={t.textTertiary} />
+      </HoverPressable>
+      <PickerModal
+        visible={open}
+        title={props.title}
+        items={props.items}
+        selectedId={props.selectedId}
+        onPick={props.onPick}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+
+export const fieldStyles = StyleSheet.create({
+  field: { marginBottom: space.lg },
+});
+
+const styles = StyleSheet.create({
+  field: { marginBottom: space.lg },
+  input: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: font.body,
+  },
+  small: { width: 64, textAlign: 'center' },
+  hint: { fontSize: font.small, marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'flex-start', paddingTop: '12%', paddingHorizontal: space.lg },
+  sheet: {
+    width: '100%',
+    maxWidth: 460,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 12,
+  },
+  sheetTitle: { fontSize: font.heading, fontWeight: '700', marginBottom: space.md },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderRadius: radius.sm },
+});
+
+/** Simple modal asking for a name (React Native has no cross-platform prompt). */
+export function NameModal({
+  visible,
+  title,
+  initial = '',
+  confirmLabel = 'Save',
+  onSubmit,
+  onClose,
+  extra,
+}: {
+  visible: boolean;
+  title: string;
+  initial?: string;
+  confirmLabel?: string;
+  onSubmit: (name: string) => void;
+  onClose: () => void;
+  extra?: React.ReactNode;
+}) {
+  const t = useTheme();
+  const [name, setName] = useState(initial);
+  useEffect(() => {
+    if (visible) setName(initial);
+  }, [visible, initial]);
+  const submit = () => {
+    if (!name.trim()) return;
+    onSubmit(name.trim());
+    onClose();
+  };
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border }]} onPress={() => {}}>
+          <Text style={[styles.sheetTitle, { color: t.text }]}>{title}</Text>
+          <TextInput
+            autoFocus
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={submit}
+            onKeyPress={(e) => e.nativeEvent.key === 'Escape' && onClose()}
+            placeholder="Name"
+            placeholderTextColor={t.textTertiary}
+            style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
+          />
+          {extra}
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.lg }}>
+            <ModalButton label="Cancel" onPress={onClose} />
+            <ModalButton label={confirmLabel} onPress={submit} primary />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function ModalButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        paddingHorizontal: space.md,
+        paddingVertical: 8,
+        borderRadius: radius.sm,
+        backgroundColor: primary ? t.accent : t.surfaceAlt,
+      }}
+    >
+      <Text style={{ color: primary ? t.accentText : t.text, fontWeight: '600', fontSize: font.small }}>{label}</Text>
+    </Pressable>
+  );
+}

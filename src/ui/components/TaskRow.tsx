@@ -1,0 +1,209 @@
+import { type ComponentRef, memo, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { formatRelative, fromISO } from '../../domain/dates';
+import * as ops from '../../domain/ops';
+import type { Index } from '../../domain/status';
+import type { ID } from '../../domain/types';
+import { useStore } from '../../store/useStore';
+import { openTask } from '../nav';
+import { HoverPressable, Icon, noOutline, useIsWide } from '../primitives';
+import { font, space, useTheme } from '../theme';
+import { Checkbox } from './Checkbox';
+
+const INDENT = 22;
+
+export const TaskRow = memo(function TaskRow({
+  index,
+  taskId,
+  depth,
+  showProject,
+}: {
+  index: Index;
+  taskId: ID;
+  depth: number;
+  showProject: boolean;
+}) {
+  const t = useTheme();
+  const wide = useIsWide();
+  const task = index.db.tasks[taskId];
+  const status = index.status(taskId);
+  const selected = useStore((s) => s.selectedTaskId === taskId);
+  const editing = useStore((s) => s.focusTaskId === taskId);
+  const collapsed = useStore((s) => !!s.collapsed[taskId]);
+  const hasChildren = (index.childrenOfTask.get(taskId)?.length ?? 0) > 0;
+  const [draft, setDraft] = useState(task?.title ?? '');
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (!editing) setDraft(task?.title ?? '');
+  }, [task?.title, editing]);
+
+  if (!task) return null;
+  const store = useStore.getState();
+
+  const finishEditing = (createNext: boolean) => {
+    const title = draft.trim();
+    const s = useStore.getState();
+    if (!title && !task.note && !hasChildren) {
+      s.commit((db) => ops.deleteTask(db, taskId));
+      s.setUI({ focusTaskId: null, selectedTaskId: null });
+      return;
+    }
+    if (title !== task.title) s.commit((db) => ops.updateTask(db, taskId, { title }));
+    if (createNext && title) {
+      s.addTask({ projectId: task.projectId, parentId: task.parentId, afterId: taskId, tagIds: task.tagIds });
+    } else {
+      s.setUI({ focusTaskId: null });
+    }
+  };
+
+  const onPressRow = () => {
+    if (wide && selected && !editing) {
+      store.setUI({ focusTaskId: taskId });
+      return;
+    }
+    openTask(taskId, wide);
+  };
+
+  const meta: { text: string; color?: string; icon?: Parameters<typeof Icon>[0]['name'] }[] = [];
+  if (showProject) {
+    const p = task.projectId ? index.db.projects[task.projectId] : undefined;
+    meta.push({ text: p ? p.title || 'Untitled Project' : 'Inbox', icon: p ? 'folder-outline' : 'file-tray-outline' });
+  }
+  if (task.tagIds.length) {
+    const names = task.tagIds.map((id) => index.db.tags[id]?.title).filter(Boolean);
+    if (names.length) meta.push({ text: names.join(', '), icon: 'pricetag-outline' });
+  }
+  const defer = fromISO(task.deferDate);
+  if (defer && defer > index.now && !status.completed) {
+    meta.push({ text: `Defer ${formatRelative(defer, index.now)}`, color: t.textTertiary, icon: 'time-outline' });
+  }
+  if (status.effectiveDue && !status.completed) {
+    meta.push({
+      text: `Due ${formatRelative(status.effectiveDue, index.now)}`,
+      color: status.overdue ? t.overdue : status.dueSoon ? t.dueSoon : undefined,
+      icon: 'calendar-outline',
+    });
+  }
+  if (status.completed && task.completedAt) {
+    meta.push({ text: `Completed ${formatRelative(new Date(task.completedAt), index.now)}`, icon: 'checkmark-circle-outline' });
+  }
+  if (task.estimatedMinutes) meta.push({ text: `${task.estimatedMinutes}m`, icon: 'hourglass-outline' });
+  if (task.repeat) meta.push({ text: '', icon: 'repeat' });
+  if (task.note) meta.push({ text: '', icon: 'document-text-outline' });
+
+  const dim = status.blocked || !status.remaining;
+  return (
+    <HoverPressable
+      onPress={onPressRow}
+      style={[
+        styles.row,
+        { paddingLeft: 30 + depth * INDENT, borderBottomColor: t.border },
+        selected && { backgroundColor: t.selection },
+      ]}
+      hoverStyle={!selected && { backgroundColor: t.hover }}
+      accessibilityLabel={task.title || 'Untitled action'}
+    >
+      <View style={styles.disclosure}>
+        {hasChildren && (
+          <Pressable onPress={() => store.toggleCollapsed(taskId)} hitSlop={6} accessibilityLabel={collapsed ? 'Expand' : 'Collapse'}>
+            <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} size={14} color={t.textTertiary} />
+          </Pressable>
+        )}
+      </View>
+      <Checkbox
+        status={status}
+        flagged={status.effectiveFlagged}
+        onToggle={() => store.commit((db) => ops.toggleTaskComplete(db, taskId))}
+      />
+      <View style={styles.body}>
+        {editing ? (
+          <TextInput
+            ref={inputRef}
+            autoFocus
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="New action"
+            placeholderTextColor={t.textTertiary}
+            onSubmitEditing={() => finishEditing(true)}
+            onBlur={() => useStore.getState().focusTaskId === taskId && finishEditing(false)}
+            onKeyPress={(e) => {
+              const key = e.nativeEvent.key;
+              if (key === 'Escape') inputRef.current?.blur();
+              if (Platform.OS === 'web' && key === 'Tab') {
+                // Tab / Shift-Tab indent and outdent while typing, like an outliner.
+                const ev = e as unknown as { shiftKey?: boolean; nativeEvent: { shiftKey?: boolean }; preventDefault?: () => void };
+                ev.preventDefault?.();
+                const s = useStore.getState();
+                if (draft.trim() !== task.title) s.commit((db) => ops.updateTask(db, taskId, { title: draft.trim() }));
+                const shift = ev.shiftKey ?? ev.nativeEvent.shiftKey;
+                s.commit((db) => (shift ? ops.outdentTask(db, taskId) : ops.indentTask(db, taskId)));
+              }
+            }}
+            blurOnSubmit={false}
+            style={[styles.title, styles.input, { color: t.text }, noOutline]}
+          />
+        ) : (
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.title,
+              { color: dim ? t.textSecondary : t.text },
+              status.completed && { textDecorationLine: 'line-through', color: t.completed },
+              status.dropped && { textDecorationLine: 'line-through', color: t.textTertiary },
+              !task.title && { color: t.textTertiary, fontStyle: 'italic' },
+              status.isGroup && { fontWeight: '600' },
+            ]}
+          >
+            {task.title || 'Untitled'}
+          </Text>
+        )}
+        {meta.length > 0 && (
+          <View style={styles.meta}>
+            {meta.map((m, i) => (
+              <View key={i} style={styles.metaItem}>
+                {m.icon && <Icon name={m.icon} size={12} color={m.color ?? t.textTertiary} />}
+                {!!m.text && (
+                  <Text numberOfLines={1} style={[styles.metaText, { color: m.color ?? t.textTertiary }]}>
+                    {m.text}
+                  </Text>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+      <Pressable
+        onPress={() => store.commit((db) => ops.updateTask(db, taskId, { flagged: !task.flagged }))}
+        hitSlop={8}
+        accessibilityLabel={task.flagged ? 'Unflag' : 'Flag'}
+        style={styles.flag}
+      >
+        <Icon
+          name={task.flagged ? 'flag' : 'flag-outline'}
+          size={15}
+          color={task.flagged ? t.flag : status.effectiveFlagged ? `${t.flag}88` : t.border}
+        />
+      </Pressable>
+    </HoverPressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 9,
+    paddingRight: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  disclosure: { width: 14, height: 24, marginLeft: -22, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, minHeight: 24, justifyContent: 'center' },
+  title: { fontSize: font.body, lineHeight: 21 },
+  input: { padding: 0, margin: 0 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 260 },
+  metaText: { fontSize: font.small - 1 },
+  flag: { paddingTop: 3, paddingHorizontal: 2 },
+});

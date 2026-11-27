@@ -1,0 +1,280 @@
+/**
+ * Availability engine.
+ *
+ * Rules (FocusFlow's interpretation of classic GTD "available action" logic):
+ *  - A task is *remaining* if neither it, an ancestor task, nor its project
+ *    (or the project's folder chain) is completed or dropped.
+ *  - A remaining task is *blocked* if any of the following hold:
+ *      · its own or an inherited defer date is in the future;
+ *      · its project is on hold or deferred;
+ *      · any of its tags (or a parent of one of its tags) is on hold or dropped;
+ *      · it sits in a sequential container behind an earlier remaining sibling;
+ *      · its parent task is blocked.
+ *  - An *action* is a remaining task with no remaining children. Action
+ *    groups (tasks with remaining children) are containers, not actions.
+ *  - Due dates and the flag are inherited from ancestors: a task's effective
+ *    due date is the earliest of its own and its containers'.
+ */
+import { addDays, endOfDay, fromISO } from './dates';
+import type { Database, ID, Project, Tag, Task } from './types';
+
+export type BlockReason = 'deferred' | 'sequential' | 'onHold' | 'parent' | null;
+
+export interface TaskStatus {
+  remaining: boolean;
+  completed: boolean;
+  dropped: boolean;
+  /** True if this task has at least one remaining child. */
+  isGroup: boolean;
+  blocked: boolean;
+  blockReason: BlockReason;
+  /** Remaining, not blocked, and not a group with remaining children. */
+  available: boolean;
+  effectiveDue: Date | null;
+  effectiveDefer: Date | null;
+  effectiveFlagged: boolean;
+  overdue: boolean;
+  dueSoon: boolean;
+}
+
+export interface ProjectStatusInfo {
+  remaining: boolean;
+  blocked: boolean;
+  deferred: boolean;
+  overdue: boolean;
+  dueSoon: boolean;
+  remainingCount: number;
+  availableCount: number;
+  nextActionId: ID | null;
+  reviewDue: boolean;
+}
+
+export interface Index {
+  db: Database;
+  now: Date;
+  /** Children of a task, sorted by order. */
+  childrenOfTask: Map<ID, Task[]>;
+  /** Root tasks of a project, sorted by order. */
+  rootsOfProject: Map<ID, Task[]>;
+  /** Root inbox tasks (projectId === null, parentId === null), sorted. */
+  inboxRoots: Task[];
+  /** Projects grouped by folder id ('' for top level), sorted. */
+  projectsInFolder: Map<string, Project[]>;
+  status(taskId: ID): TaskStatus;
+  projectInfo(projectId: ID): ProjectStatusInfo;
+}
+
+const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
+
+function earliest(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a < b ? a : b;
+}
+
+function latest(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a > b ? a : b;
+}
+
+function tagChainBlocked(tags: Record<ID, Tag>, tagId: ID): boolean {
+  let t: Tag | undefined = tags[tagId];
+  let guard = 0;
+  while (t && guard++ < 64) {
+    if (t.status !== 'active') return true;
+    t = t.parentId ? tags[t.parentId] : undefined;
+  }
+  return false;
+}
+
+function folderChainDropped(db: Database, folderId: ID | null): boolean {
+  let f = folderId ? db.folders[folderId] : undefined;
+  let guard = 0;
+  while (f && guard++ < 64) {
+    if (f.status === 'dropped') return true;
+    f = f.parentId ? db.folders[f.parentId] : undefined;
+  }
+  return false;
+}
+
+export function buildIndex(db: Database, now: Date = new Date()): Index {
+  const childrenOfTask = new Map<ID, Task[]>();
+  const rootsOfProject = new Map<ID, Task[]>();
+  const inboxRoots: Task[] = [];
+  const projectsInFolder = new Map<string, Project[]>();
+
+  for (const t of Object.values(db.tasks)) {
+    if (t.parentId && db.tasks[t.parentId]) {
+      const arr = childrenOfTask.get(t.parentId) ?? [];
+      arr.push(t);
+      childrenOfTask.set(t.parentId, arr);
+    } else if (t.projectId && db.projects[t.projectId]) {
+      const arr = rootsOfProject.get(t.projectId) ?? [];
+      arr.push(t);
+      rootsOfProject.set(t.projectId, arr);
+    } else {
+      inboxRoots.push(t);
+    }
+  }
+  childrenOfTask.forEach((a) => a.sort(byOrder));
+  rootsOfProject.forEach((a) => a.sort(byOrder));
+  inboxRoots.sort(byOrder);
+
+  for (const p of Object.values(db.projects)) {
+    const key = p.folderId && db.folders[p.folderId] ? p.folderId : '';
+    const arr = projectsInFolder.get(key) ?? [];
+    arr.push(p);
+    projectsInFolder.set(key, arr);
+  }
+  projectsInFolder.forEach((a) => a.sort(byOrder));
+
+  const dueSoonCutoff = endOfDay(addDays(now, db.settings.dueSoonDays));
+  const statusCache = new Map<ID, TaskStatus>();
+  const projectCache = new Map<ID, ProjectStatusInfo>();
+
+  const projectRemaining = (p: Project) =>
+    p.status !== 'completed' && p.status !== 'dropped' && !folderChainDropped(db, p.folderId);
+
+  const siblingsOf = (t: Task): Task[] => {
+    if (t.parentId && db.tasks[t.parentId]) return childrenOfTask.get(t.parentId) ?? [];
+    if (t.projectId && db.projects[t.projectId]) return rootsOfProject.get(t.projectId) ?? [];
+    return inboxRoots;
+  };
+
+  const containerIsSequential = (t: Task): boolean => {
+    if (t.parentId && db.tasks[t.parentId]) return db.tasks[t.parentId].childOrdering === 'sequential';
+    if (t.projectId && db.projects[t.projectId]) return db.projects[t.projectId].type === 'sequential';
+    return false;
+  };
+
+  const ownDone = (t: Task) => !!t.completedAt || !!t.droppedAt;
+
+  function status(id: ID): TaskStatus {
+    const cached = statusCache.get(id);
+    if (cached) return cached;
+    const t = db.tasks[id];
+    const parent = t.parentId ? db.tasks[t.parentId] : undefined;
+    const project = !parent && t.projectId ? db.projects[t.projectId] : undefined;
+    const parentStatus = parent ? status(parent.id) : null;
+
+    const completed = !!t.completedAt;
+    const dropped = !!t.droppedAt;
+    let remaining = !completed && !dropped;
+    if (parentStatus && !parentStatus.remaining) remaining = false;
+    if (project && !projectRemaining(project)) remaining = false;
+
+    // Inherited dates/flag
+    let effectiveDue = fromISO(t.dueDate);
+    let effectiveDefer = fromISO(t.deferDate);
+    let effectiveFlagged = t.flagged;
+    if (parentStatus) {
+      effectiveDue = earliest(effectiveDue, parentStatus.effectiveDue);
+      effectiveDefer = latest(effectiveDefer, parentStatus.effectiveDefer);
+      effectiveFlagged = effectiveFlagged || parentStatus.effectiveFlagged;
+    } else if (project) {
+      effectiveDue = earliest(effectiveDue, fromISO(project.dueDate));
+      effectiveDefer = latest(effectiveDefer, fromISO(project.deferDate));
+      effectiveFlagged = effectiveFlagged || project.flagged;
+    }
+
+    let blockReason: BlockReason = null;
+    if (remaining) {
+      if (parentStatus?.blocked) blockReason = 'parent';
+      else if (project && project.status === 'onHold') blockReason = 'onHold';
+      else if (effectiveDefer && effectiveDefer > now) blockReason = 'deferred';
+      else if (t.tagIds.some((tid) => db.tags[tid] && tagChainBlocked(db.tags, tid))) blockReason = 'onHold';
+      else if (containerIsSequential(t)) {
+        const sibs = siblingsOf(t);
+        for (const s of sibs) {
+          if (s.id === t.id) break;
+          if (!ownDone(s)) {
+            blockReason = 'sequential';
+            break;
+          }
+        }
+      }
+    }
+
+    const kids = childrenOfTask.get(t.id) ?? [];
+    const isGroup = kids.some((k) => !ownDone(k));
+    const blocked = blockReason !== null;
+    const overdue = remaining && !!effectiveDue && effectiveDue < now;
+    const dueSoon = remaining && !overdue && !!effectiveDue && effectiveDue <= dueSoonCutoff;
+
+    const s: TaskStatus = {
+      remaining,
+      completed,
+      dropped,
+      isGroup,
+      blocked,
+      blockReason,
+      available: remaining && !blocked && !isGroup,
+      effectiveDue,
+      effectiveDefer,
+      effectiveFlagged,
+      overdue,
+      dueSoon,
+    };
+    statusCache.set(id, s);
+    return s;
+  }
+
+  function projectInfo(pid: ID): ProjectStatusInfo {
+    const cached = projectCache.get(pid);
+    if (cached) return cached;
+    const p = db.projects[pid];
+    const remaining = projectRemaining(p);
+    const defer = fromISO(p.deferDate);
+    const due = fromISO(p.dueDate);
+    const deferred = !!defer && defer > now;
+    let remainingCount = 0;
+    let availableCount = 0;
+    let nextActionId: ID | null = null;
+    const walk = (tasks: Task[]) => {
+      for (const t of tasks) {
+        const s = status(t.id);
+        if (s.remaining && !s.isGroup) remainingCount++;
+        if (s.available) {
+          availableCount++;
+          if (!nextActionId) nextActionId = t.id;
+        }
+        const kids = childrenOfTask.get(t.id);
+        if (kids) walk(kids);
+      }
+    };
+    walk(rootsOfProject.get(pid) ?? []);
+    const nextReview = fromISO(p.nextReviewAt);
+    const info: ProjectStatusInfo = {
+      remaining,
+      blocked: remaining && (p.status === 'onHold' || deferred),
+      deferred,
+      overdue: remaining && !!due && due < now,
+      dueSoon: remaining && !!due && due >= now && due <= dueSoonCutoff,
+      remainingCount,
+      availableCount,
+      nextActionId,
+      reviewDue: remaining && (!nextReview || nextReview <= endOfDay(now)),
+    };
+    projectCache.set(pid, info);
+    return info;
+  }
+
+  return { db, now, childrenOfTask, rootsOfProject, inboxRoots, projectsInFolder, status, projectInfo };
+}
+
+/** Depth-first walk over a task forest. */
+export function walkTasks(index: Index, roots: Task[], visit: (t: Task, depth: number) => void, depth = 0) {
+  for (const t of roots) {
+    visit(t, depth);
+    const kids = index.childrenOfTask.get(t.id);
+    if (kids) walkTasks(index, kids, visit, depth + 1);
+  }
+}
+
+/** Every task in the subtree rooted at `id` (excluding `id` itself). */
+export function descendantIds(index: Index, id: ID): ID[] {
+  const out: ID[] = [];
+  walkTasks(index, index.childrenOfTask.get(id) ?? [], (t) => out.push(t.id));
+  return out;
+}

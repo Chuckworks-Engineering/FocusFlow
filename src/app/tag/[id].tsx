@@ -1,0 +1,98 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import * as ops from '../../domain/ops';
+import { tagPath, tagSections } from '../../domain/perspectives';
+import type { ID, TagStatus } from '../../domain/types';
+import { useFilter, useIndex, useStore } from '../../store/useStore';
+import { NameModal, PickerField } from '../../ui/components/Fields';
+import { Outline } from '../../ui/components/Outline';
+import { Screen } from '../../ui/components/Screen';
+import { Button, IconButton, Segmented } from '../../ui/primitives';
+import { space, useTheme } from '../../ui/theme';
+
+export default function TagScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const tagId: ID | null = id === 'none' ? null : id;
+  const t = useTheme();
+  const index = useIndex();
+  const filter = useFilter('tags');
+  const [editing, setEditing] = useState(false);
+  const tag = tagId ? index.db.tags[tagId] : null;
+  const sections = useMemo(() => tagSections(index, filter, tagId), [index, filter, tagId]);
+  const commit = useStore.getState().commit;
+  const parentItems = useMemo(
+    () => [
+      { id: null, label: 'None (top level)' },
+      ...Object.values(index.db.tags)
+        .filter((x) => x.id !== tagId)
+        .map((x) => ({ id: x.id, label: tagPath(index, x.id), icon: 'pricetag-outline' as const })),
+    ],
+    [index, tagId],
+  );
+
+  return (
+    <Screen
+      title={tag ? tag.title : 'Untagged'}
+      icon="pricetag"
+      color={t.perspective.tags}
+      subtitle={tag?.status === 'onHold' ? 'On hold: actions with this tag are unavailable' : tag?.status === 'dropped' ? 'Dropped' : undefined}
+      filter={filter}
+      onFilter={(f) => useStore.getState().setFilter('tags', f)}
+      actions={
+        <>
+          {tag && <IconButton name="create-outline" label="Edit tag" onPress={() => setEditing(true)} />}
+          <IconButton name="add" label="New action" color={t.accent} onPress={() => useStore.getState().addTask({ tagIds: tagId ? [tagId] : [] })} />
+        </>
+      }
+    >
+      <Outline
+        index={index}
+        sections={sections}
+        empty={{ icon: 'pricetag-outline', title: 'No actions', message: 'Nothing here matches the current view.' }}
+      />
+      {tag && (
+        <NameModal
+          visible={editing}
+          title="Edit Tag"
+          initial={tag.title}
+          onClose={() => setEditing(false)}
+          onSubmit={(title) => commit((db) => ops.updateTag(db, tag.id, { title }))}
+          extra={
+            <View style={{ marginTop: space.md, gap: space.md }}>
+              <Segmented<TagStatus>
+                options={[
+                  { value: 'active', label: 'Active' },
+                  { value: 'onHold', label: 'On Hold' },
+                  { value: 'dropped', label: 'Dropped' },
+                ]}
+                value={tag.status}
+                onChange={(status) => commit((db) => ops.updateTag(db, tag.id, { status }))}
+              />
+              <PickerField
+                label="Parent tag"
+                title="Nest under"
+                items={parentItems}
+                selectedId={tag.parentId}
+                valueLabel={tag.parentId ? tagPath(index, tag.parentId) : 'None'}
+                onPick={(parentId) => commit((db) => ops.updateTag(db, tag.id, { parentId }))}
+              />
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button
+                  title="Delete tag"
+                  kind="danger"
+                  icon="trash-outline"
+                  onPress={() => {
+                    setEditing(false);
+                    commit((db) => ops.deleteTag(db, tag.id));
+                    router.replace('/tags');
+                  }}
+                />
+              </View>
+            </View>
+          }
+        />
+      )}
+    </Screen>
+  );
+}

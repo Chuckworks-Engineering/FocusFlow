@@ -1,0 +1,158 @@
+import { memo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { formatRelative, fromISO } from '../../domain/dates';
+import * as ops from '../../domain/ops';
+import type { Index } from '../../domain/status';
+import type { ID, ProjectType } from '../../domain/types';
+import { useStore } from '../../store/useStore';
+import { openProject, openTag } from '../nav';
+import { HoverPressable, Icon, type IconName } from '../primitives';
+import { font, space, useTheme } from '../theme';
+import { Checkbox } from './Checkbox';
+
+export const PROJECT_TYPE_ICON: Record<ProjectType, IconName> = {
+  parallel: 'git-network-outline',
+  sequential: 'list-outline',
+  singleActions: 'albums-outline',
+};
+
+export const PROJECT_TYPE_LABEL: Record<ProjectType, string> = {
+  parallel: 'Parallel',
+  sequential: 'Sequential',
+  singleActions: 'Single Actions',
+};
+
+export const ProjectRow = memo(function ProjectRow({
+  index,
+  projectId,
+  depth,
+  onPress,
+}: {
+  index: Index;
+  projectId: ID;
+  depth: number;
+  onPress?: () => void;
+}) {
+  const t = useTheme();
+  const p = index.db.projects[projectId];
+  const info = index.projectInfo(projectId);
+  const selected = useStore((s) => s.selectedProjectId === projectId);
+  if (!p) return null;
+  const due = fromISO(p.dueDate);
+  const next = info.nextActionId ? index.db.tasks[info.nextActionId] : undefined;
+  const statusLabel =
+    p.status === 'onHold' ? 'On Hold' : p.status === 'dropped' ? 'Dropped' : p.status === 'completed' ? 'Completed' : info.deferred ? 'Deferred' : null;
+  return (
+    <HoverPressable
+      onPress={onPress ?? (() => openProject(projectId))}
+      style={[styles.row, { paddingLeft: space.lg + depth * 20, borderBottomColor: t.border }, selected && { backgroundColor: t.selection }]}
+      hoverStyle={!selected && { backgroundColor: t.hover }}
+      accessibilityLabel={`Project ${p.title}`}
+    >
+      <Checkbox
+        square
+        status={{
+          completed: p.status === 'completed',
+          dropped: p.status === 'dropped',
+          blocked: info.blocked,
+          overdue: info.overdue,
+          dueSoon: info.dueSoon,
+          remaining: info.remaining,
+        }}
+        flagged={p.flagged}
+        onToggle={() =>
+          useStore.getState().commit((db) => ops.updateProject(db, projectId, { status: p.status === 'completed' ? 'active' : 'completed' }))
+        }
+      />
+      <View style={styles.body}>
+        <View style={styles.titleLine}>
+          <Text numberOfLines={1} style={[styles.title, { color: info.blocked || !info.remaining ? t.textSecondary : t.text }]}>
+            {p.title || 'Untitled Project'}
+          </Text>
+          {statusLabel && <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{statusLabel}</Text>}
+        </View>
+        <View style={styles.meta}>
+          <Icon name={PROJECT_TYPE_ICON[p.type]} size={12} color={t.textTertiary} />
+          <Text numberOfLines={1} style={[styles.metaText, { color: t.textTertiary }]}>
+            {info.remainingCount} remaining
+            {next ? ` · Next: ${next.title || 'Untitled'}` : ''}
+          </Text>
+          {due && info.remaining && (
+            <Text style={[styles.metaText, { color: info.overdue ? t.overdue : info.dueSoon ? t.dueSoon : t.textTertiary }]}>
+              · Due {formatRelative(due, index.now)}
+            </Text>
+          )}
+        </View>
+      </View>
+      {p.flagged && <Icon name="flag" size={14} color={t.flag} />}
+    </HoverPressable>
+  );
+});
+
+export function FolderRow({ index, folderId, depth, onPress }: { index: Index; folderId: ID; depth: number; onPress?: () => void }) {
+  const t = useTheme();
+  const f = index.db.folders[folderId];
+  if (!f) return null;
+  return (
+    <HoverPressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.folder, { paddingLeft: space.lg + depth * 20 }]}
+      hoverStyle={{ opacity: 0.7 }}
+      accessibilityLabel={`Folder ${f.title}`}
+    >
+      <Icon name="folder-open-outline" size={15} color={t.perspective.projects} />
+      <Text style={[styles.folderTitle, { color: f.status === 'dropped' ? t.textTertiary : t.textSecondary }]}>
+        {f.title}
+        {f.status === 'dropped' ? ' (dropped)' : ''}
+      </Text>
+      {onPress && <Icon name="ellipsis-horizontal" size={14} color={t.textTertiary} />}
+    </HoverPressable>
+  );
+}
+
+export function TagRow({ index, tagId, depth, count }: { index: Index; tagId: ID | null; depth: number; count?: number }) {
+  const t = useTheme();
+  const tag = tagId ? index.db.tags[tagId] : null;
+  return (
+    <HoverPressable
+      onPress={() => openTag(tagId ?? 'none')}
+      style={[styles.row, { paddingLeft: space.lg + depth * 20, borderBottomColor: t.border, alignItems: 'center' }]}
+      hoverStyle={{ backgroundColor: t.hover }}
+    >
+      <Icon
+        name={tag?.status === 'onHold' ? 'pause-circle-outline' : 'pricetag-outline'}
+        size={17}
+        color={tag ? t.perspective.tags : t.textTertiary}
+      />
+      <Text style={[styles.title, { color: tag?.status === 'active' || !tag ? t.text : t.textSecondary, flex: 1 }]}>
+        {tag ? tag.title : 'Untagged'}
+      </Text>
+      {tag && tag.status !== 'active' && (
+        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{tag.status === 'onHold' ? 'On Hold' : 'Dropped'}</Text>
+      )}
+      {count !== undefined && <Text style={[styles.count, { color: t.textTertiary }]}>{count}</Text>}
+      <Icon name="chevron-forward" size={14} color={t.textTertiary} />
+    </HoverPressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 10,
+    paddingRight: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  body: { flex: 1 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontSize: font.body, fontWeight: '500', flexShrink: 1 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, flexWrap: 'wrap' },
+  metaText: { fontSize: font.small - 1 },
+  pill: { fontSize: font.tiny, borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
+  folder: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space.lg, paddingBottom: 6 },
+  folderTitle: { fontSize: font.small, fontWeight: '700', letterSpacing: 0.3 },
+  count: { fontSize: font.small },
+});

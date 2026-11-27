@@ -1,0 +1,424 @@
+/**
+ * Built-in perspectives. Each perspective turns the database into a list of
+ * sections containing rows; the UI renders these without further logic.
+ */
+import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, startOfDay, WEEKDAYS } from './dates';
+import { type Index, walkTasks } from './status';
+import type { ID, Project, Tag, Task } from './types';
+
+export type PerspectiveId = 'inbox' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'review' | 'completed' | 'search';
+
+/** Which items a perspective shows. Mirrors the classic "View" options. */
+export type ViewFilter = 'available' | 'remaining' | 'all';
+
+export interface PerspectiveMeta {
+  id: PerspectiveId;
+  title: string;
+  icon: string;
+  defaultFilter: ViewFilter;
+  /** Whether the "View" filter applies to this perspective. */
+  filterable: boolean;
+}
+
+export const PERSPECTIVES: PerspectiveMeta[] = [
+  { id: 'inbox', title: 'Inbox', icon: 'file-tray', defaultFilter: 'remaining', filterable: true },
+  { id: 'projects', title: 'Projects', icon: 'folder', defaultFilter: 'remaining', filterable: true },
+  { id: 'tags', title: 'Tags', icon: 'pricetags', defaultFilter: 'available', filterable: true },
+  { id: 'forecast', title: 'Forecast', icon: 'calendar', defaultFilter: 'remaining', filterable: false },
+  { id: 'flagged', title: 'Flagged', icon: 'flag', defaultFilter: 'available', filterable: true },
+  { id: 'review', title: 'Review', icon: 'cafe', defaultFilter: 'remaining', filterable: false },
+  { id: 'completed', title: 'Completed', icon: 'checkmark-done-circle', defaultFilter: 'all', filterable: false },
+];
+
+export type Row =
+  | { kind: 'task'; key: string; taskId: ID; depth: number; showProject: boolean }
+  | { kind: 'project'; key: string; projectId: ID; depth: number }
+  | { kind: 'folder'; key: string; folderId: ID; depth: number }
+  | { kind: 'tag'; key: string; tagId: ID | null; depth: number };
+
+export interface Section {
+  key: string;
+  title: string | null;
+  subtitle?: string;
+  /** Where "add" in this section should put a new task. */
+  addTarget?: { projectId: ID | null; parentId: ID | null; tagIds?: ID[]; dueDate?: Date };
+  rows: Row[];
+  /** Visual accent for the section header. */
+  tone?: 'overdue' | 'today' | 'normal';
+}
+
+export function passesFilter(index: Index, t: Task, filter: ViewFilter): boolean {
+  const s = index.status(t.id);
+  if (filter === 'all') return true;
+  if (filter === 'remaining') return s.remaining;
+  // "available": show available actions, plus groups that contain one.
+  if (!s.remaining || s.blocked) return false;
+  if (!s.isGroup) return true;
+  let hasAvailable = false;
+  walkTasks(index, index.childrenOfTask.get(t.id) ?? [], (c) => {
+    if (index.status(c.id).available) hasAvailable = true;
+  });
+  return hasAvailable;
+}
+
+/** Outline rows for a task forest, honouring the filter and collapsed set. */
+export function outlineRows(
+  index: Index,
+  roots: Task[],
+  filter: ViewFilter,
+  collapsed: Set<ID>,
+  depth = 0,
+  showProject = false,
+): Row[] {
+  const out: Row[] = [];
+  for (const t of roots) {
+    if (!passesFilter(index, t, filter)) continue;
+    out.push({ kind: 'task', key: `t:${t.id}`, taskId: t.id, depth, showProject });
+    const kids = index.childrenOfTask.get(t.id);
+    if (kids && !collapsed.has(t.id)) out.push(...outlineRows(index, kids, filter, collapsed, depth + 1, showProject));
+  }
+  return out;
+}
+
+function projectVisible(index: Index, p: Project, filter: ViewFilter): boolean {
+  const info = index.projectInfo(p.id);
+  if (filter === 'all') return true;
+  if (filter === 'remaining') return info.remaining;
+  return info.remaining && !info.blocked;
+}
+
+// -------------------------------------------------------------- inbox
+
+export function inboxSections(index: Index, filter: ViewFilter, collapsed: Set<ID>): Section[] {
+  return [
+    {
+      key: 'inbox',
+      title: null,
+      addTarget: { projectId: null, parentId: null },
+      rows: outlineRows(index, index.inboxRoots, filter, collapsed),
+    },
+  ];
+}
+
+// -------------------------------------------------------------- projects
+
+/** The library tree: folders and projects (no tasks). */
+export function libraryRows(index: Index, filter: ViewFilter): Row[] {
+  const { db } = index;
+  const out: Row[] = [];
+  const folderVisible = (fid: ID): boolean =>
+    filter === 'all' || db.folders[fid].status === 'active';
+  const visit = (folderId: ID | null, depth: number) => {
+    const folders = Object.values(db.folders)
+      .filter((f) => f.parentId === folderId)
+      .sort((a, b) => a.order - b.order);
+    for (const f of folders) {
+      if (!folderVisible(f.id)) continue;
+      out.push({ kind: 'folder', key: `f:${f.id}`, folderId: f.id, depth });
+      visit(f.id, depth + 1);
+    }
+    for (const p of index.projectsInFolder.get(folderId ?? '') ?? []) {
+      if (projectVisible(index, p, filter)) out.push({ kind: 'project', key: `p:${p.id}`, projectId: p.id, depth });
+    }
+  };
+  visit(null, 0);
+  return out;
+}
+
+export function projectSections(index: Index, projectId: ID, filter: ViewFilter, collapsed: Set<ID>): Section[] {
+  return [
+    {
+      key: `p:${projectId}`,
+      title: null,
+      addTarget: { projectId, parentId: null },
+      rows: outlineRows(index, index.rootsOfProject.get(projectId) ?? [], filter, collapsed),
+    },
+  ];
+}
+
+/** All projects expanded with their tasks, grouped by folder path. */
+export function allProjectsSections(index: Index, filter: ViewFilter, collapsed: Set<ID>): Section[] {
+  const out: Section[] = [];
+  for (const row of libraryRows(index, filter)) {
+    if (row.kind !== 'project') continue;
+    const p = index.db.projects[row.projectId];
+    out.push({
+      key: `p:${p.id}`,
+      title: p.title || 'Untitled Project',
+      subtitle: folderPath(index, p.folderId),
+      addTarget: { projectId: p.id, parentId: null },
+      rows: collapsed.has(p.id)
+        ? []
+        : outlineRows(index, index.rootsOfProject.get(p.id) ?? [], filter, collapsed),
+    });
+  }
+  return out;
+}
+
+export function folderPath(index: Index, folderId: ID | null): string | undefined {
+  const parts: string[] = [];
+  let f = folderId ? index.db.folders[folderId] : undefined;
+  let guard = 0;
+  while (f && guard++ < 64) {
+    parts.unshift(f.title);
+    f = f.parentId ? index.db.folders[f.parentId] : undefined;
+  }
+  return parts.length ? parts.join(' ▸ ') : undefined;
+}
+
+// -------------------------------------------------------------- flat task lists
+
+function flatTasks(index: Index, pred: (t: Task) => boolean): Task[] {
+  return Object.values(index.db.tasks).filter(pred);
+}
+
+/** Sort for flat lists: by effective due date, then project, then order. */
+function flatSort(index: Index) {
+  return (a: Task, b: Task) => {
+    const da = index.status(a.id).effectiveDue?.getTime() ?? Infinity;
+    const dbb = index.status(b.id).effectiveDue?.getTime() ?? Infinity;
+    if (da !== dbb) return da - dbb;
+    const pa = a.projectId ? index.db.projects[a.projectId]?.title ?? '' : '';
+    const pb = b.projectId ? index.db.projects[b.projectId]?.title ?? '' : '';
+    return pa.localeCompare(pb) || a.order - b.order;
+  };
+}
+
+function actionFilter(index: Index, t: Task, filter: ViewFilter): boolean {
+  const s = index.status(t.id);
+  if (s.isGroup) return false;
+  if (filter === 'available') return s.available;
+  if (filter === 'remaining') return s.remaining;
+  return true;
+}
+
+const taskRow = (t: Task, showProject = true): Row => ({ kind: 'task', key: `t:${t.id}`, taskId: t.id, depth: 0, showProject });
+
+export function flaggedSections(index: Index, filter: ViewFilter): Section[] {
+  const tasks = flatTasks(index, (t) => index.status(t.id).effectiveFlagged && actionFilter(index, t, filter)).sort(
+    flatSort(index),
+  );
+  return [{ key: 'flagged', title: null, addTarget: { projectId: null, parentId: null }, rows: tasks.map((t) => taskRow(t)) }];
+}
+
+export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null): Section[] {
+  const { db } = index;
+  const tags = Object.values(db.tags)
+    .filter((t) => filter === 'all' || t.status !== 'dropped')
+    .sort((a, b) => a.order - b.order);
+  // Build tag paths depth-first so sub-tags follow their parents.
+  const ordered: { id: ID; depth: number }[] = [];
+  const visit = (parentId: ID | null, depth: number) => {
+    for (const t of tags.filter((x) => x.parentId === parentId)) {
+      ordered.push({ id: t.id, depth });
+      visit(t.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+
+  const sections: Section[] = [];
+  const add = (tagId: ID | null, title: string) => {
+    const tasks = flatTasks(index, (t) =>
+      (tagId ? t.tagIds.includes(tagId) : t.tagIds.length === 0) && actionFilter(index, t, filter),
+    ).sort(flatSort(index));
+    if (tasks.length === 0 && onlyTagId === undefined) return;
+    sections.push({
+      key: `tag:${tagId ?? 'none'}`,
+      title,
+      addTarget: { projectId: null, parentId: null, tagIds: tagId ? [tagId] : [] },
+      rows: tasks.map((t) => taskRow(t)),
+    });
+  };
+  if (onlyTagId !== undefined) {
+    add(onlyTagId, onlyTagId ? db.tags[onlyTagId]?.title ?? 'Tag' : 'Untagged');
+    return sections;
+  }
+  for (const { id } of ordered) add(id, tagPath(index, id));
+  add(null, 'Untagged');
+  return sections;
+}
+
+export function tagPath(index: Index, tagId: ID): string {
+  const parts: string[] = [];
+  let t: Tag | undefined = index.db.tags[tagId];
+  let guard = 0;
+  while (t && guard++ < 64) {
+    parts.unshift(t.title);
+    t = t.parentId ? index.db.tags[t.parentId] : undefined;
+  }
+  return parts.join(' ▸ ');
+}
+
+// -------------------------------------------------------------- forecast
+
+export interface ForecastDay {
+  key: string;
+  label: string;
+  /** Start of the day; null for "Past" and "Future" buckets. */
+  date: Date | null;
+  count: number;
+  tone: 'overdue' | 'today' | 'normal';
+}
+
+/** The strip of days shown along the top of Forecast. */
+export function forecastDays(index: Index, days = 7): ForecastDay[] {
+  const today = startOfDay(index.now);
+  const due = remainingDueTasks(index);
+  const countIn = (from: Date | null, to: Date | null) =>
+    due.filter((t) => {
+      const d = index.status(t.id).effectiveDue!;
+      return (!from || d >= from) && (!to || d <= to);
+    }).length;
+  const out: ForecastDay[] = [
+    { key: 'past', label: 'Past', date: null, count: countIn(null, new Date(today.getTime() - 1)), tone: 'overdue' },
+  ];
+  for (let i = 0; i < days; i++) {
+    const d = addDays(today, i);
+    out.push({
+      key: `d${i}`,
+      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WEEKDAYS[d.getDay()].slice(0, 3),
+      date: d,
+      count: countIn(d, endOfDay(d)),
+      tone: i === 0 ? 'today' : 'normal',
+    });
+  }
+  out.push({ key: 'future', label: 'Future', date: null, count: countIn(addDays(today, days), null), tone: 'normal' });
+  return out;
+}
+
+function remainingDueTasks(index: Index): Task[] {
+  return flatTasks(index, (t) => {
+    const s = index.status(t.id);
+    return s.remaining && !s.isGroup && !!s.effectiveDue;
+  });
+}
+
+/**
+ * Forecast sections. With no `dayKey`, shows Past (overdue), Today and the
+ * coming days. A `dayKey` from `forecastDays` narrows to that bucket.
+ * Today also lists items that become available (defer date) today.
+ */
+export function forecastSections(index: Index, dayKey?: string, days = 7): Section[] {
+  const today = startOfDay(index.now);
+  const due = remainingDueTasks(index).sort(flatSort(index));
+  const sections: Section[] = [];
+
+  const overdue = due.filter((t) => index.status(t.id).effectiveDue! < today);
+  if (!dayKey || dayKey === 'past') {
+    sections.push({ key: 'past', title: 'Past', tone: 'overdue', rows: overdue.map((t) => taskRow(t)) });
+  }
+
+  for (let i = 0; i < days; i++) {
+    if (dayKey && dayKey !== `d${i}`) continue;
+    const d = addDays(today, i);
+    const dayDue = due.filter((t) => dayDiff(d, index.status(t.id).effectiveDue!) === 0);
+    const rows = dayDue.map((t) => taskRow(t));
+    if (i === 0) {
+      // Deferred items that start today.
+      const starting = flatTasks(index, (t) => {
+        const s = index.status(t.id);
+        const defer = fromISO(t.deferDate);
+        return s.remaining && !s.isGroup && !!defer && dayDiff(d, defer) === 0 && !dayDue.includes(t);
+      });
+      rows.push(...starting.map((t) => taskRow(t)));
+    }
+    if (rows.length === 0 && !dayKey && i > 0) continue;
+    sections.push({
+      key: `d${i}`,
+      title: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatLongDate(d),
+      subtitle: i <= 1 ? formatLongDate(d) : undefined,
+      tone: i === 0 ? 'today' : 'normal',
+      addTarget: { projectId: null, parentId: null, dueDate: d },
+      rows,
+    });
+  }
+
+  if (!dayKey || dayKey === 'future') {
+    const future = due.filter((t) => index.status(t.id).effectiveDue! >= addDays(today, days));
+    if (future.length || dayKey === 'future') sections.push({ key: 'future', title: 'Future', rows: future.map((t) => taskRow(t)) });
+  }
+  return sections;
+}
+
+// -------------------------------------------------------------- review
+
+export function reviewProjects(index: Index): Project[] {
+  return Object.values(index.db.projects)
+    .filter((p) => index.projectInfo(p.id).reviewDue)
+    .sort((a, b) => (fromISO(a.nextReviewAt)?.getTime() ?? 0) - (fromISO(b.nextReviewAt)?.getTime() ?? 0));
+}
+
+// -------------------------------------------------------------- completed
+
+export function completedSections(index: Index): Section[] {
+  const today = startOfDay(index.now);
+  const done = flatTasks(index, (t) => !!t.completedAt).sort(
+    (a, b) => (fromISO(b.completedAt)?.getTime() ?? 0) - (fromISO(a.completedAt)?.getTime() ?? 0),
+  );
+  const buckets: { key: string; title: string; test: (d: Date) => boolean }[] = [
+    { key: 'today', title: 'Today', test: (d) => d >= today },
+    { key: 'yesterday', title: 'Yesterday', test: (d) => d >= addDays(today, -1) },
+    { key: 'week', title: 'Past Week', test: (d) => d >= addDays(today, -7) },
+    { key: 'month', title: 'Past Month', test: (d) => d >= addDays(today, -30) },
+    { key: 'older', title: 'Older', test: () => true },
+  ];
+  const sections: Section[] = buckets.map((b) => ({ key: b.key, title: b.title, rows: [] as Row[] }));
+  for (const t of done) {
+    const d = fromISO(t.completedAt)!;
+    const i = buckets.findIndex((b) => b.test(d));
+    sections[i].rows.push(taskRow(t));
+  }
+  return sections.filter((s) => s.rows.length > 0);
+}
+
+// -------------------------------------------------------------- search
+
+export function searchSections(index: Index, query: string, filter: ViewFilter): Section[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const { db } = index;
+  const projects = Object.values(db.projects).filter(
+    (p) => (p.title.toLowerCase().includes(q) || p.note.toLowerCase().includes(q)) && projectVisible(index, p, filter),
+  );
+  const tasks = flatTasks(
+    index,
+    (t) =>
+      (t.title.toLowerCase().includes(q) || t.note.toLowerCase().includes(q)) &&
+      (filter === 'all' || (filter === 'remaining' ? index.status(t.id).remaining : index.status(t.id).available)),
+  ).sort(flatSort(index));
+  const out: Section[] = [];
+  if (projects.length)
+    out.push({ key: 'projects', title: 'Projects', rows: projects.map((p) => ({ kind: 'project', key: `p:${p.id}`, projectId: p.id, depth: 0 })) });
+  if (tasks.length) out.push({ key: 'tasks', title: 'Actions', rows: tasks.map((t) => taskRow(t)) });
+  return out;
+}
+
+// -------------------------------------------------------------- badges
+
+export interface Badges {
+  inbox: number;
+  flagged: number;
+  forecast: number;
+  forecastOverdue: boolean;
+  review: number;
+}
+
+export function badgeCounts(index: Index): Badges {
+  let inbox = 0;
+  let flagged = 0;
+  let forecast = 0;
+  let forecastOverdue = false;
+  const endToday = endOfDay(index.now);
+  for (const t of Object.values(index.db.tasks)) {
+    const s = index.status(t.id);
+    if (!s.remaining) continue;
+    if (!t.projectId && !t.parentId) inbox++;
+    if (s.isGroup) continue;
+    if (s.available && s.effectiveFlagged) flagged++;
+    if (s.effectiveDue && s.effectiveDue <= endToday) {
+      forecast++;
+      if (s.overdue) forecastOverdue = true;
+    }
+  }
+  return { inbox, flagged, forecast, forecastOverdue, review: reviewProjects(index).length };
+}

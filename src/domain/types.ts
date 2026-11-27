@@ -1,0 +1,135 @@
+/**
+ * Core data model for FocusFlow.
+ *
+ * Everything here is plain, serialisable data (ISO date strings, id
+ * references) so it can be persisted locally today and synced later.
+ */
+
+export type ID = string;
+
+/** ISO-8601 timestamp string, e.g. "2026-11-27T17:00:00.000Z". */
+export type ISODate = string;
+
+/** How the children of a project or action group become available. */
+export type ChildOrdering = 'parallel' | 'sequential';
+
+/** A project's kind. Single-action lists hold loosely related tasks. */
+export type ProjectType = ChildOrdering | 'singleActions';
+
+export type ProjectStatus = 'active' | 'onHold' | 'completed' | 'dropped';
+export type TagStatus = 'active' | 'onHold' | 'dropped';
+export type FolderStatus = 'active' | 'dropped';
+
+export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
+
+/**
+ * Repeat method:
+ *  - `fixed`      Repeat every N units, counted from the item's assigned dates.
+ *  - `deferAgain` Start again N units after completion (new defer date).
+ *  - `dueAgain`   Due again N units after completion (new due date).
+ */
+export type RepeatMethod = 'fixed' | 'deferAgain' | 'dueAgain';
+
+export interface RepeatRule {
+  method: RepeatMethod;
+  unit: RepeatUnit;
+  interval: number;
+}
+
+interface Base {
+  id: ID;
+  createdAt: ISODate;
+  modifiedAt: ISODate;
+}
+
+/** Fields shared by tasks and projects ("actionable items"). */
+interface Actionable extends Base {
+  title: string;
+  note: string;
+  tagIds: ID[];
+  flagged: boolean;
+  deferDate: ISODate | null;
+  dueDate: ISODate | null;
+  estimatedMinutes: number | null;
+  repeat: RepeatRule | null;
+  completedAt: ISODate | null;
+  droppedAt: ISODate | null;
+  /** Complete automatically once all children are complete. */
+  completeWithLastAction: boolean;
+}
+
+export interface Task extends Actionable {
+  /** Owning project; `null` means the task lives in the Inbox. */
+  projectId: ID | null;
+  /** Parent task when this task is nested inside an action group. */
+  parentId: ID | null;
+  /** Sort position among siblings (ascending). */
+  order: number;
+  /** Ordering of this task's own children, if it has any. */
+  childOrdering: ChildOrdering;
+}
+
+export interface Project extends Actionable {
+  folderId: ID | null;
+  order: number;
+  status: ProjectStatus;
+  type: ProjectType;
+  reviewIntervalDays: number;
+  lastReviewedAt: ISODate | null;
+  nextReviewAt: ISODate | null;
+}
+
+export interface Folder extends Base {
+  title: string;
+  parentId: ID | null;
+  order: number;
+  status: FolderStatus;
+}
+
+export interface Tag extends Base {
+  title: string;
+  parentId: ID | null;
+  order: number;
+  status: TagStatus;
+}
+
+export interface Settings {
+  /** Items due within this many days count as "due soon". */
+  dueSoonDays: number;
+  /** Default time-of-day (HH:MM, 24h) applied to typed due dates. */
+  defaultDueTime: string;
+  /** Default time-of-day (HH:MM, 24h) applied to typed defer dates. */
+  defaultDeferTime: string;
+  defaultReviewIntervalDays: number;
+  theme: 'system' | 'light' | 'dark';
+}
+
+export interface Database {
+  schemaVersion: number;
+  tasks: Record<ID, Task>;
+  projects: Record<ID, Project>;
+  folders: Record<ID, Folder>;
+  tags: Record<ID, Tag>;
+  settings: Settings;
+}
+
+export const SCHEMA_VERSION = 1;
+
+export const DEFAULT_SETTINGS: Settings = {
+  dueSoonDays: 2,
+  defaultDueTime: '17:00',
+  defaultDeferTime: '00:00',
+  defaultReviewIntervalDays: 7,
+  theme: 'system',
+};
+
+export function emptyDatabase(): Database {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    tasks: {},
+    projects: {},
+    folders: {},
+    tags: {},
+    settings: { ...DEFAULT_SETTINGS },
+  };
+}
