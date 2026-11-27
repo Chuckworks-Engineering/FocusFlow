@@ -1,11 +1,12 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { addDays, formatRelative, fromISO, startOfDay, toISO, withTime } from '../../domain/dates';
 import { parseDate } from '../../domain/parseDate';
 import { describeRepeat } from '../../domain/repeat';
 import type { ISODate, RepeatMethod, RepeatRule, RepeatUnit } from '../../domain/types';
 import { useStore } from '../../store/useStore';
+import { useResettable } from '../useResettable';
 import { Chip, FieldLabel, HoverPressable, Icon, type IconName, noOutline, Segmented } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
@@ -26,8 +27,7 @@ export function CommitInput({
   autoFocus?: boolean;
 }) {
   const t = useTheme();
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const [draft, setDraft] = useResettable(value);
   const commit = () => draft !== value && onCommit(draft);
   return (
     <TextInput
@@ -70,11 +70,9 @@ export function DateField({
   const defaultTime = kind === 'due' ? settings.defaultDueTime : settings.defaultDeferTime;
   const current = fromISO(value);
   const shown = current ? formatRelative(current, new Date()) : '';
-  const [draft, setDraft] = useState(shown);
+  const [editing, setDraft] = useState(shown);
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) setDraft(shown);
-  }, [shown, focused]);
+  const draft = focused ? editing : shown;
 
   const parsed = focused && draft.trim() && draft !== shown ? parseDate(draft, new Date(), defaultTime) : null;
   const commit = () => {
@@ -98,7 +96,10 @@ export function DateField({
       <TextInput
         value={draft}
         onChangeText={setDraft}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setDraft(shown);
+          setFocused(true);
+        }}
         onBlur={commit}
         onSubmitEditing={commit}
         placeholder={inheritedHint ? `Inherits ${inheritedHint}` : 'e.g. tomorrow 5pm, fri, 3d, dec 24'}
@@ -136,8 +137,8 @@ const UNITS: { value: RepeatUnit; label: string }[] = [
 
 export function RepeatField({ value, onChange }: { value: RepeatRule | null; onChange: (r: RepeatRule | null) => void }) {
   const t = useTheme();
-  const [interval, setInterval_] = useState(String(value?.interval ?? 1));
-  useEffect(() => setInterval_(String(value?.interval ?? 1)), [value?.interval]);
+  const [intervalDraft, setInterval_] = useState<string | null>(null);
+  const interval = intervalDraft ?? String(value?.interval ?? 1);
   return (
     <View style={styles.field}>
       <FieldLabel>Repeat</FieldLabel>
@@ -154,6 +155,7 @@ export function RepeatField({ value, onChange }: { value: RepeatRule | null; onC
               onChangeText={setInterval_}
               onBlur={() => {
                 const n = Math.max(1, Math.min(999, Math.floor(Number(interval) || 1)));
+                setInterval_(null);
                 onChange({ ...value, interval: n });
               }}
               keyboardType="number-pad"
@@ -331,10 +333,7 @@ export function NameModal({
   extra?: React.ReactNode;
 }) {
   const t = useTheme();
-  const [name, setName] = useState(initial);
-  useEffect(() => {
-    if (visible) setName(initial);
-  }, [visible, initial]);
+  const [name, setName] = useResettable(initial, `${visible}:${initial}`);
   const submit = () => {
     if (!name.trim()) return;
     onSubmit(name.trim());

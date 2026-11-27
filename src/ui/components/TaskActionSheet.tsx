@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, startOfDay, toISO, withTime } from '../../domain/dates';
@@ -23,9 +23,9 @@ export function TaskActionSheet() {
   const [moving, setMoving] = useState<string | null>(null);
   const liveTask = taskId ? index.db.tasks[taskId] : undefined;
   // Keep rendering the last task while the sheet animates closed (e.g. after Delete).
-  const lastTask = useRef(liveTask);
-  if (liveTask) lastTask.current = liveTask;
-  const task = liveTask ?? lastTask.current;
+  const [lastTask, setLastTask] = useState(liveTask);
+  if (liveTask && liveTask !== lastTask) setLastTask(liveTask);
+  const task = liveTask ?? lastTask;
   const moveId = moving ?? taskId;
   const projects = useMemo<PickerItem[]>(
     () => [

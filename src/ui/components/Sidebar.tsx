@@ -1,9 +1,10 @@
 import { router, usePathname } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { perspectiveCount } from '../../domain/customPerspectives';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useIndex, useStore } from '../../store/useStore';
-import { HoverPressable, Icon, IconButton, type IconName } from '../primitives';
+import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
 export function PerspectiveList({ compact }: { compact: boolean }) {
@@ -12,6 +13,13 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
   const path = usePathname();
   const badges = useMemo(() => badgeCounts(index), [index]);
   const library = useMemo(() => libraryRows(index, 'remaining'), [index]);
+  const custom = useMemo(
+    () =>
+      Object.values(index.db.perspectives)
+        .sort((a, b) => a.order - b.order)
+        .map((p) => ({ p, count: perspectiveCount(index, p) })),
+    [index],
+  );
 
   const badgeFor = (id: PerspectiveId): { n: number; color?: string } | null => {
     switch (id) {
@@ -64,9 +72,14 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
         item(p.id, `/${p.id}`, p.title, p.icon as IconName, t.perspective[p.id], badgeFor(p.id)),
       )}
       {item('search', '/search', 'Search', 'search', t.perspective.search, null)}
+      <Text style={[styles.groupLabel, { color: t.textTertiary }, !compact && { marginLeft: space.lg }]}>PERSPECTIVES</Text>
+      {custom.map(({ p, count }) =>
+        item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', toIconName(p.icon), p.color, count ? { n: count } : null),
+      )}
+      {item('cp:new', '/perspective-edit/new', 'New Perspective…', 'add-circle-outline', t.textTertiary, null)}
       {library.length > 0 && (
         <>
-          <Text style={[styles.groupLabel, { color: t.textTertiary }]}>LIBRARY</Text>
+          <Text style={[styles.groupLabel, { color: t.textTertiary }, !compact && { marginLeft: space.lg }]}>LIBRARY</Text>
           {library.map((row) => {
             if (row.kind === 'folder') {
               const f = index.db.folders[row.folderId];

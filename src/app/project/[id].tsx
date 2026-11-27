@@ -24,11 +24,12 @@ export default function ProjectScreen() {
     () => (p ? projectSections(index, p.id, filter, new Set(Object.keys(collapsed))) : []),
     [index, p, filter, collapsed],
   );
+  const projectId = p?.id;
   useEffect(() => {
     // Show the project in the inspector when nothing else is selected.
     const s = useStore.getState();
-    if (wide && p && !s.selectedTaskId) s.selectProject(p.id);
-  }, [wide, p?.id]);
+    if (wide && projectId && !s.selectedTaskId) s.selectProject(projectId);
+  }, [wide, projectId]);
 
   if (!p) {
     return (

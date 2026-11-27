@@ -74,6 +74,7 @@ export function migrate(raw: unknown): Database {
     projects: r.projects ?? {},
     folders: r.folders ?? {},
     tags: r.tags ?? {},
+    perspectives: r.perspectives ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }
@@ -234,18 +235,22 @@ export const useStore = create<Store>((set, get) => ({
 /** Memoised availability index for the current database. Recomputed per data change and once a minute. */
 export function useIndex(): Index {
   const db = useStore((s) => s.db);
-  const minute = useMinuteTick();
-  return useMemo(() => buildIndex(db, new Date()), [db, minute]);
+  const now = useMinuteTick();
+  // Rebuilt on every data change and once a minute, so overdue/deferred states refresh.
+  return useMemo(() => buildIndex(db, new Date(now)), [db, now]);
 }
 
-/** Ticks every minute so time-based states (overdue, deferred) refresh. */
+/** Current time (ms), updated whenever the clock enters a new minute. */
 export function useMinuteTick(): number {
-  const [tick, setTick] = useState(() => Math.floor(Date.now() / 60000));
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const h = setInterval(() => setTick(Math.floor(Date.now() / 60000)), 15000);
+    const h = setInterval(() => {
+      const t = Date.now();
+      setNow((prev) => (Math.floor(t / 60000) !== Math.floor(prev / 60000) ? t : prev));
+    }, 5000);
     return () => clearInterval(h);
   }, []);
-  return tick;
+  return now;
 }
 
 export function useFilter(p: PerspectiveId): ViewFilter {

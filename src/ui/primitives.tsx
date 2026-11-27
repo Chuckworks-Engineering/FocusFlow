@@ -225,3 +225,8 @@ const styles = StyleSheet.create({
   },
   fieldLabel: { fontSize: font.tiny, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 6 },
 });
+
+/** Validates a stored icon name (e.g. from a custom perspective), falling back if unknown. */
+export function toIconName(name: string, fallback: IconName = 'telescope'): IconName {
+  return name in Ionicons.glyphMap ? (name as IconName) : fallback;
+}

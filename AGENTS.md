@@ -47,4 +47,4 @@ Docs: https://docs.expo.dev/eas/index.md
 - Platform storage: `src/store/storage.ts` (native) vs `storage.web.ts` (web), resolved by Metro's platform extensions.
 - Tests: `npm run test:domain` (vitest, `src/domain/**/*.test.ts`) and `npm run test:android` (jest-expo/android, `src/**/*.native.test.tsx`). In @testing-library/react-native v14, `fireEvent` is async: always `await` it.
 - `npx expo install` needs api.expo.dev; if it's blocked, `EXPO_OFFLINE=1 npx expo install <pkg>` uses the SDK's bundled version table.
-- Run `npm test`, `npm run typecheck`, and `npm run build:web` before declaring work done.
+- Run `npm run lint`, `npm test`, `npm run typecheck`, and `npm run build:web` before declaring work done. Lint includes React's compiler-era hook rules: no setState in effects for syncing props (use `src/ui/useResettable.ts`), no refs or `Date.now()` during render.

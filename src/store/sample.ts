@@ -67,6 +67,44 @@ export function sampleDatabase(now = new Date()): Database {
   });
 
   [db] = ops.createTask(db, { title: 'Look into standing desks', flagged: true });
-  [db] = ops.createTask(db, { title: 'Call the dentist', tagIds: [calls] });
+  [db] = ops.createTask(db, { title: 'Call the dentist', tagIds: [calls], estimatedMinutes: 5 });
+
+  // Custom perspectives
+  [db] = ops.createPerspective(db, {
+    title: 'Due This Week',
+    icon: 'time',
+    color: '#DB3E4B',
+    availability: 'remaining',
+    filter: { kind: 'group', match: 'all', rules: [{ kind: 'date', field: 'due', range: 'next', days: 7 }] },
+    groupBy: 'due',
+    sortBy: 'due',
+  });
+  [db] = ops.createPerspective(db, {
+    title: 'Errands & Calls',
+    icon: 'cart',
+    color: '#D98A1F',
+    availability: 'available',
+    filter: { kind: 'group', match: 'all', rules: [{ kind: 'tags', tagIds: [errands, calls], match: 'any' }] },
+    groupBy: 'tag',
+    sortBy: 'due',
+  });
+  [db] = ops.createPerspective(db, {
+    title: 'Quick Wins',
+    icon: 'flash',
+    color: '#3E9E4F',
+    availability: 'available',
+    filter: { kind: 'group', match: 'all', rules: [{ kind: 'estimate', op: 'atMost', minutes: 15 }] },
+    groupBy: 'none',
+    sortBy: 'estimate',
+  });
+  [db] = ops.createPerspective(db, {
+    title: 'Waiting For',
+    icon: 'hourglass',
+    color: '#6B7A8F',
+    availability: 'remaining',
+    filter: { kind: 'group', match: 'all', rules: [{ kind: 'tags', tagIds: [waiting], match: 'any' }] },
+    groupBy: 'project',
+    sortBy: 'added',
+  });
   return db;
 }

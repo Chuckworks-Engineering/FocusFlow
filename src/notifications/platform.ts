@@ -35,6 +35,7 @@ export function configureNotifications(): Promise<void> {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
         name: 'Reminders',
         description: 'Due dates and actions becoming available',
+        // eslint-disable-next-line import/namespace -- false positive: AndroidImportance is a runtime enum re-exported by expo-notifications' index (verified in build/NotificationChannelManager.types.js).
         importance: Notifications.AndroidImportance.HIGH,
         lightColor: '#1F6F80',
         vibrationPattern: [0, 200, 120, 200],

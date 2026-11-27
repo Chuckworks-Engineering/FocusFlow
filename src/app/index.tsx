@@ -1,11 +1,10 @@
 import { Redirect, router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
 import { PerspectiveList } from '../ui/components/Sidebar';
 import { Icon, IconButton, useIsWide } from '../ui/primitives';
 import { font, space, useTheme } from '../ui/theme';
-import { Pressable } from 'react-native';
 
 /** Phone home screen: the perspective list. Wide layouts go straight to the Inbox. */
 export default function Home() {

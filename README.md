@@ -17,6 +17,7 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 | **Flagged** | All available flagged actions (incl. inherited flags) |
 | **Review** | Per-project review interval, review queue, "Mark Reviewed and go to next" |
 | **Completed / Search** | Completed history grouped by date; full-text search over titles and notes |
+| **Custom perspectives** | Saved views in the sidebar (and on the phone home screen) with your own icon and colour: an availability setting (available, first available, remaining, completed, dropped, all), nested **All / Any / None** condition groups (status, tags incl. sub-tags, projects & folders incl. sub-folders, due/defer/completed/added/modified dates, estimate, text), grouping (project, folder, tag, due, defer, completion date, flagged) and sorting. Editor with a live match count. Four samples on first run |
 | **View filters** | Available / Remaining / All per perspective |
 | **Quick Entry** | One-line shorthand: `Call Alex #calls ::Quarterly ! @due(fri 3pm) @defer(wed) @est(15m)` |
 | **Keyboard (web)** | Q quick entry, N new, Enter edit, Space complete, F flag, arrows, Tab/Shift-Tab indent, Alt-arrows move, 1-7 perspectives, ⌘/Ctrl-Z undo/redo, `?` for the full list |
@@ -28,7 +29,6 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 ### Not built yet (known gaps vs. OmniFocus-class apps)
 
 - **Sync** across devices (the data model is plain JSON with ids and timestamps, ready for a sync layer)
-- **Custom perspectives** (user-defined filters, grouping, sorting)
 - Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
 - **Focus mode** (limit the whole app to selected projects/folders)
@@ -44,6 +44,18 @@ Implemented in `src/domain/reminders.ts` (pure, unit-tested); `src/notifications
 - Completed or dropped items, and items paused by an on-hold project or tag, never remind. Deferred or sequentially blocked actions still remind about their due date.
 - The soonest 60 reminders within 30 days are scheduled. The plan is recomputed after every change and whenever the app comes to the foreground, and only the differences are sent to the OS.
 - Without Android's exact-alarm permission, Android may deliver a reminder a few minutes late. Settings offers a button to grant it.
+
+## Custom perspective rules
+
+Implemented in `src/domain/customPerspectives.ts` (pure, unit-tested). These are FocusFlow's own definitions:
+
+- Perspectives list **actions**: tasks without remaining sub-tasks.
+- **Availability** is applied first. *First available* means each project's next action, plus available Inbox actions.
+- **Tag** conditions include sub-tags, and **folder** conditions include everything inside sub-folders.
+- **Due and defer** conditions use inherited dates, like Forecast. "Within the next N days" runs from the start of today; "within the last N days" runs up to now.
+- An empty condition group matches everything.
+- Grouping by tag lists an action under each of its tags; counts still count it once.
+- Deleting a tag, project or folder removes it from any perspective conditions that referenced it.
 
 ## Rules of the availability engine
 
@@ -72,6 +84,7 @@ src/
 npm install
 npm run web          # dev server for the browser
 npm test             # domain unit tests (vitest) + Android render tests (jest-expo)
+npm run lint
 npm run typecheck
 npm run build:web    # static export to dist/
 ```
@@ -112,5 +125,5 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 
 1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; ~~due-date notifications~~ done; still to do: run the on-device checklist above.
 2. **Sync**: e.g. a small server or a hosted backend with per-record timestamps and last-writer-wins merging.
-3. **Custom perspectives**, Focus mode, multi-select, drag-and-drop.
+3. ~~Custom perspectives~~ done. Next: Focus mode, multi-select, drag-and-drop.
 4. Repeating projects, notifications, calendar overlay in Forecast.

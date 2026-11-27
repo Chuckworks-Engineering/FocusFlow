@@ -5,9 +5,10 @@
  */
 import { addDays, startOfDay, toISO } from './dates';
 import { newId } from './ids';
+import { emptyGroup, pruneRule } from './customPerspectives';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
-import type { Database, Folder, ID, Project, Tag, Task } from './types';
+import type { Database, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
 
 const nowISO = (now: Date) => toISO(now);
 
@@ -318,7 +319,7 @@ export function deleteProject(db: Database, id: ID): Database {
   delete projects[id];
   const tasks: Record<ID, Task> = {};
   for (const [k, v] of Object.entries(db.tasks)) if (v.projectId !== id) tasks[k] = v;
-  return { ...db, projects, tasks };
+  return prunePerspectives({ ...db, projects, tasks }, { projects: new Set([id]) });
 }
 
 /** Marks a project reviewed and schedules the next review. */
@@ -366,7 +367,7 @@ export function deleteFolder(db: Database, id: ID, now = new Date()): Database {
   for (const sub of Object.values(folders)) if (sub.parentId === id) folders[sub.id] = { ...sub, parentId: f.parentId, modifiedAt: nowISO(now) };
   const projects = { ...db.projects };
   for (const p of Object.values(projects)) if (p.folderId === id) projects[p.id] = { ...p, folderId: f.parentId, modifiedAt: nowISO(now) };
-  return { ...db, folders, projects };
+  return prunePerspectives({ ...db, folders, projects }, { folders: new Set([id]) });
 }
 
 // ---------------------------------------------------------------- tags
@@ -426,7 +427,7 @@ export function deleteTag(db: Database, id: ID): Database {
   for (const [k, v] of Object.entries(db.tasks)) tasks[k] = strip(v);
   const projects: Record<ID, Project> = {};
   for (const [k, v] of Object.entries(db.projects)) projects[k] = strip(v);
-  return { ...db, tags, tasks, projects };
+  return prunePerspectives({ ...db, tags, tasks, projects }, { tags: doomed });
 }
 
 /** Finds a tag by case-insensitive title, creating it if missing. */
@@ -434,4 +435,69 @@ export function ensureTag(db: Database, title: string, now = new Date()): [Datab
   const existing = Object.values(db.tags).find((t) => t.title.toLowerCase() === title.toLowerCase());
   if (existing) return [db, existing.id];
   return createTag(db, title, null, now);
+}
+
+// ---------------------------------------------------------------- perspectives
+
+function prunePerspectives(db: Database, gone: { tags?: Set<ID>; projects?: Set<ID>; folders?: Set<ID> }): Database {
+  const perspectives: Record<ID, Perspective> = {};
+  for (const [k, p] of Object.entries(db.perspectives)) perspectives[k] = { ...p, filter: pruneRule(p.filter, gone) as RuleGroup };
+  return { ...db, perspectives };
+}
+
+export function createPerspective(
+  db: Database,
+  input: Partial<Omit<Perspective, 'id' | 'createdAt' | 'modifiedAt'>>,
+  now = new Date(),
+): [Database, ID] {
+  const id = newId();
+  const p: Perspective = {
+    id,
+    title: input.title ?? 'New Perspective',
+    icon: input.icon ?? 'telescope',
+    color: input.color ?? '#1F6F80',
+    order: input.order ?? Object.values(db.perspectives).reduce((m, x) => Math.max(m, x.order + 1), 0),
+    availability: input.availability ?? 'available',
+    filter: input.filter ?? emptyGroup('all'),
+    groupBy: input.groupBy ?? 'project',
+    sortBy: input.sortBy ?? 'due',
+    createdAt: nowISO(now),
+    modifiedAt: nowISO(now),
+  };
+  return [{ ...db, perspectives: { ...db.perspectives, [id]: p } }, id];
+}
+
+export function updatePerspective(db: Database, id: ID, patch: Partial<Perspective>, now = new Date()): Database {
+  const p = db.perspectives[id];
+  if (!p) return db;
+  const { id: _ignore, createdAt: _c, ...rest } = patch;
+  return { ...db, perspectives: { ...db.perspectives, [id]: { ...p, ...rest, modifiedAt: nowISO(now) } } };
+}
+
+export function deletePerspective(db: Database, id: ID): Database {
+  if (!db.perspectives[id]) return db;
+  const perspectives = { ...db.perspectives };
+  delete perspectives[id];
+  return { ...db, perspectives };
+}
+
+export function duplicatePerspective(db: Database, id: ID, now = new Date()): [Database, ID] {
+  const p = db.perspectives[id];
+  if (!p) return [db, id];
+  const { id: _i, createdAt: _c, modifiedAt: _m, order: _o, ...rest } = p;
+  return createPerspective(db, { ...rest, title: `${p.title} copy`, filter: JSON.parse(JSON.stringify(p.filter)) as RuleGroup }, now);
+}
+
+/** Moves a perspective up or down in the sidebar order. */
+export function shiftPerspective(db: Database, id: ID, delta: -1 | 1, now = new Date()): Database {
+  const ordered = Object.values(db.perspectives).sort((a, b) => a.order - b.order);
+  const i = ordered.findIndex((p) => p.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= ordered.length) return db;
+  [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+  const perspectives = { ...db.perspectives };
+  ordered.forEach((p, k) => {
+    if (p.order !== k) perspectives[p.id] = { ...p, order: k, modifiedAt: nowISO(now) };
+  });
+  return { ...db, perspectives };
 }

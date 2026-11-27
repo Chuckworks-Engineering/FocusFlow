@@ -112,12 +112,66 @@ export interface Settings {
   remindWhenAvailable: boolean;
 }
 
+// ---------------------------------------------------------------- custom perspectives
+
+/** Which actions a custom perspective considers before its rules apply. */
+export type PerspectiveAvailability = 'available' | 'firstAvailable' | 'remaining' | 'completed' | 'dropped' | 'all';
+
+export type RuleStatus =
+  | 'flagged'
+  | 'inInbox'
+  | 'hasNote'
+  | 'untagged'
+  | 'repeating'
+  | 'hasEstimate'
+  | 'dueSoon'
+  | 'overdue'
+  | 'deferred'
+  | 'blocked';
+
+export type RuleDateField = 'due' | 'defer' | 'completed' | 'added' | 'modified';
+
+/**
+ * past: before now · today: today · next: from today through N days ahead ·
+ * last: the past N days through now · any: has a date · none: no date
+ */
+export type RuleDateRange = 'past' | 'today' | 'next' | 'last' | 'any' | 'none';
+
+export type RuleMatch = 'all' | 'any' | 'none';
+
+export type PerspectiveRule =
+  | { kind: 'group'; match: RuleMatch; rules: PerspectiveRule[] }
+  | { kind: 'status'; status: RuleStatus }
+  | { kind: 'tags'; tagIds: ID[]; match: 'any' | 'all' }
+  | { kind: 'containers'; projectIds: ID[]; folderIds: ID[] }
+  | { kind: 'date'; field: RuleDateField; range: RuleDateRange; days: number }
+  | { kind: 'estimate'; op: 'atMost' | 'atLeast'; minutes: number }
+  | { kind: 'text'; text: string };
+
+export type RuleGroup = Extract<PerspectiveRule, { kind: 'group' }>;
+
+export type PerspectiveGroupBy = 'none' | 'project' | 'folder' | 'tag' | 'due' | 'defer' | 'completed' | 'flagged';
+export type PerspectiveSortBy = 'due' | 'defer' | 'added' | 'modified' | 'completed' | 'title' | 'estimate' | 'project';
+
+export interface Perspective extends Base {
+  title: string;
+  /** Ionicons glyph name. */
+  icon: string;
+  color: string;
+  order: number;
+  availability: PerspectiveAvailability;
+  filter: RuleGroup;
+  groupBy: PerspectiveGroupBy;
+  sortBy: PerspectiveSortBy;
+}
+
 export interface Database {
   schemaVersion: number;
   tasks: Record<ID, Task>;
   projects: Record<ID, Project>;
   folders: Record<ID, Folder>;
   tags: Record<ID, Tag>;
+  perspectives: Record<ID, Perspective>;
   settings: Settings;
 }
 
@@ -142,6 +196,7 @@ export function emptyDatabase(): Database {
     projects: {},
     folders: {},
     tags: {},
+    perspectives: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }

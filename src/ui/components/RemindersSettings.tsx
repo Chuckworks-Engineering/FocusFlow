@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import {
   getPermissionState,
@@ -41,21 +41,26 @@ export function RemindersSettings() {
   const [busy, setBusy] = useState(false);
   const update = (patch: Partial<Settings>) => useStore.getState().commit((db) => ({ ...db, settings: { ...db.settings, ...patch } }));
 
-  const refresh = useCallback(async () => {
-    if (!remindersSupported) return;
-    try {
-      setPermission(await getPermissionState());
-      setPrecise(await getPreciseTiming());
-    } catch (e) {
-      console.warn('FocusFlow: could not read notification permissions', e);
-    }
-  }, []);
-
   useEffect(() => {
+    if (!remindersSupported) return;
+    let alive = true;
+    const refresh = () => {
+      Promise.all([getPermissionState(), getPreciseTiming()])
+        .then(([p, exact]) => {
+          if (!alive) return;
+          setPermission(p);
+          setPrecise(exact);
+        })
+        .catch((e) => console.warn('FocusFlow: could not read notification permissions', e));
+    };
     refresh();
+    // Re-read when returning from system settings.
     const sub = AppState.addEventListener('change', (st) => st === 'active' && refresh());
-    return () => sub.remove();
-  }, [refresh]);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
 
   if (!remindersSupported) {
     return (
