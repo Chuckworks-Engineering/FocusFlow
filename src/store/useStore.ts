@@ -11,11 +11,13 @@ import * as ops from '../domain/ops';
 import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
+import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO, withTime } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
 import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
+import { PREFS_KEY } from './storageKeys';
 
 const UNDO_LIMIT = 100;
 
@@ -35,6 +37,9 @@ export interface UIState {
   actionSheetTaskId: ID | null;
   /** Transient message with an Undo action (Material "snackbar"). */
   toast: { id: number; message: string } | null;
+  /** Limits every view to some projects/folders. Persisted as a preference, not data. */
+  focus: Focus | null;
+  focusPickerOpen: boolean;
 }
 
 interface Store extends UIState {
@@ -57,6 +62,7 @@ interface Store extends UIState {
   selectProject(projectId: ID | null): void;
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
+  setFocus(focus: Focus | null): void;
 
   addTask(input: ops.NewTaskInput, focus?: boolean): ID;
   quickAdd(text: string, extra?: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean }): ID | null;
@@ -77,6 +83,29 @@ export function migrate(raw: unknown): Database {
     perspectives: r.perspectives ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
+}
+
+interface Prefs {
+  focus?: Focus | null;
+  filters?: UIState['filters'];
+}
+
+async function loadPrefs(): Promise<Prefs> {
+  try {
+    const raw = await loadRaw(PREFS_KEY);
+    const p = raw ? (JSON.parse(raw) as Prefs) : {};
+    const f = p.focus;
+    const validFocus =
+      f && Array.isArray(f.projectIds) && Array.isArray(f.folderIds) ? { projectIds: f.projectIds, folderIds: f.folderIds, includeInbox: f.includeInbox !== false } : null;
+    return { focus: validFocus, filters: p.filters && typeof p.filters === 'object' ? p.filters : {} };
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs() {
+  const { focus, filters } = useStore.getState();
+  saveRaw(JSON.stringify({ focus, filters }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -103,6 +132,8 @@ export const useStore = create<Store>((set, get) => ({
   shortcutsOpen: false,
   actionSheetTaskId: null,
   toast: null,
+  focus: null,
+  focusPickerOpen: false,
 
   async hydrate() {
     if (get().hydrated) return;
@@ -115,7 +146,8 @@ export const useStore = create<Store>((set, get) => ({
       console.warn('FocusFlow: could not load data, starting fresh', e);
       db = sampleDatabase();
     }
-    set({ db, hydrated: true });
+    const prefs = await loadPrefs();
+    set({ db, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {} });
   },
 
   commit(fn) {
@@ -174,6 +206,12 @@ export const useStore = create<Store>((set, get) => ({
 
   setFilter(p, f) {
     set((s) => ({ filters: { ...s.filters, [p]: f } }));
+    savePrefs();
+  },
+
+  setFocus(focus) {
+    set({ focus, selectedTaskId: null, selectedProjectId: null });
+    savePrefs();
   },
 
   addTask(input, focus = true) {
@@ -233,11 +271,29 @@ export const useStore = create<Store>((set, get) => ({
 }));
 
 /** Memoised availability index for the current database. Recomputed per data change and once a minute. */
+/**
+ * Availability index for display: respects Focus. Rebuilt on every data or
+ * focus change and once a minute, so overdue/deferred states refresh.
+ */
 export function useIndex(): Index {
   const db = useStore((s) => s.db);
+  const focus = useStore((s) => s.focus);
   const now = useMinuteTick();
-  // Rebuilt on every data change and once a minute, so overdue/deferred states refresh.
+  return useMemo(() => buildIndex(focusDatabase(db, focus), new Date(now)), [db, focus, now]);
+}
+
+/** Index over all data, ignoring Focus (inspectors, pickers). */
+export function useFullIndex(): Index {
+  const db = useStore((s) => s.db);
+  const now = useMinuteTick();
   return useMemo(() => buildIndex(db, new Date(now)), [db, now]);
+}
+
+/** The active focus, ignoring references to deleted items; null when not focused. */
+export function useActiveFocus(): Focus | null {
+  const db = useStore((s) => s.db);
+  const focus = useStore((s) => s.focus);
+  return useMemo(() => pruneFocus(db, focus), [db, focus]);
 }
 
 /** Current time (ms), updated whenever the clock enters a new minute. */

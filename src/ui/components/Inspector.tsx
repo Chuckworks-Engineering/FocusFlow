@@ -7,7 +7,7 @@ import { folderPath, tagPath } from '../../domain/perspectives';
 import { parseEstimate } from '../../domain/quickEntry';
 import type { Index } from '../../domain/status';
 import type { ID, ProjectStatus, ProjectType, Task } from '../../domain/types';
-import { useIndex, useStore } from '../../store/useStore';
+import { useFullIndex, useStore } from '../../store/useStore';
 import { Button, Chip, Divider, FieldLabel, Icon, IconButton, noOutline, Segmented, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { CommitInput, DateField, PickerField, type PickerItem, RepeatField } from './Fields';
@@ -33,7 +33,7 @@ function projectItems(index: Index): PickerItem[] {
 
 export function TagsField({ tagIds, onChange }: { tagIds: ID[]; onChange: (ids: ID[]) => void }) {
   const t = useTheme();
-  const index = useIndex();
+  const index = useFullIndex();
   const [newTag, setNewTag] = useState('');
   const tags = Object.values(index.db.tags)
     .filter((tag) => tag.status !== 'dropped' || tagIds.includes(tag.id))
@@ -133,7 +133,7 @@ function Timestamps({ item }: { item: { createdAt: string; modifiedAt: string; c
 
 export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () => void }) {
   const t = useTheme();
-  const index = useIndex();
+  const index = useFullIndex();
   const commit = useCommit();
   const wide = useIsWide();
   const task = index.db.tasks[taskId] as Task | undefined;
@@ -286,7 +286,7 @@ const TYPE_OPTIONS: { value: ProjectType; label: string }[] = (['parallel', 'seq
 
 export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClose?: () => void }) {
   const t = useTheme();
-  const index = useIndex();
+  const index = useFullIndex();
   const commit = useCommit();
   const p = index.db.projects[projectId];
   const folderItems = useMemo<PickerItem[]>(

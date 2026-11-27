@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { perspectiveCount } from '../../domain/customPerspectives';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
-import { useIndex, useStore } from '../../store/useStore';
+import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
@@ -116,6 +116,7 @@ export function Sidebar() {
   const store = useStore.getState();
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
+  const focused = !!useActiveFocus();
   return (
     <View style={[styles.sidebar, { backgroundColor: t.sidebar, borderRightColor: t.border }]}>
       <View style={styles.brand}>
@@ -129,6 +130,12 @@ export function Sidebar() {
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: t.border }]}>
         <IconButton name="add-circle-outline" label="Quick entry (Q)" onPress={() => store.setUI({ quickEntryOpen: true })} color={t.accent} />
+        <IconButton
+          name={focused ? 'scan' : 'scan-outline'}
+          label="Focus (Shift+F)"
+          color={focused ? t.accent : undefined}
+          onPress={() => store.setUI({ focusPickerOpen: true })}
+        />
         <IconButton name="arrow-undo" label="Undo" onPress={store.undo} disabled={!canUndo} />
         <IconButton name="arrow-redo" label="Redo" onPress={store.redo} disabled={!canRedo} />
         <View style={{ flex: 1 }} />

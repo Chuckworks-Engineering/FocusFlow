@@ -3,8 +3,9 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as ops from '../../domain/ops';
 import { folderPath, projectSections, reviewProjects } from '../../domain/perspectives';
+import { focusDatabase, projectInFocus } from '../../domain/focus';
 import { buildIndex } from '../../domain/status';
-import { useFilter, useIndex, useStore } from '../../store/useStore';
+import { useActiveFocus, useFilter, useFullIndex, useStore } from '../../store/useStore';
 import { Outline } from '../../ui/components/Outline';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from '../../ui/components/Rows';
 import { Screen } from '../../ui/components/Screen';
@@ -16,7 +17,9 @@ export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const wide = useIsWide();
-  const index = useIndex();
+  // Full index: a project opened directly (e.g. from a reminder) works even outside the current focus.
+  const index = useFullIndex();
+  const focus = useActiveFocus();
   const filter = useFilter('projects');
   const collapsed = useStore((s) => s.collapsed);
   const p = index.db.projects[id];
@@ -39,6 +42,8 @@ export default function ProjectScreen() {
     );
   }
   const info = index.projectInfo(p.id);
+  const focusedOnThis = !!focus && focus.folderIds.length === 0 && focus.projectIds.length === 1 && focus.projectIds[0] === p.id;
+  const outsideFocus = !!focus && !projectInFocus(index.db, p.id, focus);
   const subtitle = [
     folderPath(index, p.folderId),
     PROJECT_TYPE_LABEL[p.type],
@@ -51,7 +56,8 @@ export default function ProjectScreen() {
   const markReviewedAndNext = () => {
     const s = useStore.getState();
     s.commit((db) => ops.markReviewed(db, p.id));
-    const next = reviewProjects(buildIndex(useStore.getState().db)).find((x) => x.id !== p.id);
+    const st = useStore.getState();
+    const next = reviewProjects(buildIndex(focusDatabase(st.db, st.focus))).find((x) => x.id !== p.id);
     if (next) router.replace({ pathname: '/project/[id]', params: { id: next.id } });
     else router.replace('/review');
   };
@@ -66,11 +72,25 @@ export default function ProjectScreen() {
       onFilter={(f) => useStore.getState().setFilter('projects', f)}
       actions={
         <>
+          <IconButton
+            name={focusedOnThis ? 'scan' : 'scan-outline'}
+            label={focusedOnThis ? 'Leave focus on this project' : 'Focus on this project'}
+            color={focusedOnThis ? t.accent : undefined}
+            onPress={() =>
+              useStore.getState().setFocus(focusedOnThis ? null : { projectIds: [p.id], folderIds: [], includeInbox: focus?.includeInbox ?? true })
+            }
+          />
           <IconButton name="information-circle-outline" label="Project info" onPress={() => openProjectInfo(p.id, wide)} />
           <IconButton name="add" label="New action" color={t.accent} onPress={() => useStore.getState().addTask({ projectId: p.id })} />
         </>
       }
     >
+      {outsideFocus && (
+        <View style={[styles.banner, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+          <Text style={{ color: t.textSecondary, flex: 1, fontSize: font.small }}>This project is outside your current focus.</Text>
+          <Button title="Focus on it" icon="scan-outline" onPress={() => useStore.getState().setFocus({ projectIds: [p.id], folderIds: [], includeInbox: focus?.includeInbox ?? true })} />
+        </View>
+      )}
       {info.reviewDue && (
         <View style={[styles.banner, { backgroundColor: `${t.perspective.review}18`, borderColor: `${t.perspective.review}55` }]}>
           <Text style={{ color: t.text, flex: 1, fontSize: font.small }}>

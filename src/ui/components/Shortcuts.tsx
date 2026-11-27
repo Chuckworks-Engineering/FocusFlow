@@ -13,6 +13,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Enter', 'Edit selected action title'],
   ['Space', 'Complete / uncomplete selected action'],
   ['F', 'Flag / unflag selected action'],
+  ['Shift + F', 'Focus on projects / folders (or change focus)'],
   ['↑ / ↓', 'Select previous / next action'],
   ['Tab / Shift + Tab', 'Indent / outdent (also while editing)'],
   ['Alt + ↑ / ↓', 'Move selected action up / down'],
@@ -49,7 +50,7 @@ export function useKeyboardShortcuts() {
         return;
       }
       if (typing || mod) return;
-      if (s.quickEntryOpen) return;
+      if (s.quickEntryOpen || s.focusPickerOpen) return;
       if (s.shortcutsOpen) {
         if (e.key === 'Escape' || e.key === '?') s.setUI({ shortcutsOpen: false });
         return;
@@ -62,6 +63,7 @@ export function useKeyboardShortcuts() {
 
       if (key === 'q' || key === 'Q') return handled(), s.setUI({ quickEntryOpen: true });
       if (key === '?') return handled(), s.setUI({ shortcutsOpen: true });
+      if (key === 'F') return handled(), s.setUI({ focusPickerOpen: true });
       if (key === '/') return handled(), router.push('/search');
       if (key === 'i' || key === 'I') return handled(), s.setUI({ inspectorOpen: !s.inspectorOpen });
       if (/^[1-7]$/.test(key)) return handled(), router.replace(`/${PERSPECTIVES[Number(key) - 1].id}` as never);
@@ -91,7 +93,7 @@ export function useKeyboardShortcuts() {
       if (!task || !sel) return;
       if (key === 'Enter') return handled(), s.setUI({ focusTaskId: sel });
       if (key === ' ') return handled(), s.commit((db) => ops.toggleTaskComplete(db, sel));
-      if (key === 'f' || key === 'F') return handled(), s.commit((db) => ops.updateTask(db, sel, { flagged: !task.flagged }));
+      if (key === 'f') return handled(), s.commit((db) => ops.updateTask(db, sel, { flagged: !task.flagged }));
       if (key === 'Tab') return handled(), s.commit((db) => (e.shiftKey ? ops.outdentTask(db, sel) : ops.indentTask(db, sel)));
       if (key === 'Delete' || key === 'Backspace') {
         handled();

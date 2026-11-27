@@ -4,12 +4,12 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const KEY = 'focusflow.db.v1';
+import { DB_KEY } from './storageKeys';
 
-export async function loadRaw(): Promise<string | null> {
-  return AsyncStorage.getItem(KEY);
+export async function loadRaw(key: string = DB_KEY): Promise<string | null> {
+  return AsyncStorage.getItem(key);
 }
 
-export async function saveRaw(json: string): Promise<void> {
-  await AsyncStorage.setItem(KEY, json);
+export async function saveRaw(json: string, key: string = DB_KEY): Promise<void> {
+  await AsyncStorage.setItem(key, json);
 }

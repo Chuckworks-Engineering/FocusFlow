@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReminderBridge } from '../notifications/ReminderBridge';
 import { useStore } from '../store/useStore';
+import { FocusPicker } from '../ui/components/FocusPicker';
 import { InspectorPane } from '../ui/components/Inspector';
 import { QuickEntry } from '../ui/components/QuickEntry';
 import { ShortcutsHelp, useKeyboardShortcuts } from '../ui/components/Shortcuts';
@@ -62,6 +63,7 @@ export default function RootLayout() {
       <QuickEntry />
       <ShortcutsHelp />
       <TaskActionSheet />
+      <FocusPicker />
     </SafeAreaProvider>
   );
 }

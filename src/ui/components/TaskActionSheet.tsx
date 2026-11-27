@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, startOfDay, toISO, withTime } from '../../domain/dates';
 import * as ops from '../../domain/ops';
 import { folderPath } from '../../domain/perspectives';
-import { useIndex, useStore } from '../../store/useStore';
+import { useFullIndex, useStore } from '../../store/useStore';
 import { openTask } from '../nav';
 import { HoverPressable, Icon, type IconName, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
@@ -18,7 +18,7 @@ export function TaskActionSheet() {
   const t = useTheme();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
-  const index = useIndex();
+  const index = useFullIndex();
   const taskId = useStore((s) => s.actionSheetTaskId);
   const [moving, setMoving] = useState<string | null>(null);
   const liveTask = taskId ? index.db.tasks[taskId] : undefined;

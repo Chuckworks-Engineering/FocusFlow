@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ViewFilter } from '../../domain/perspectives';
 import { useStore } from '../../store/useStore';
+import { FocusPill } from './FocusPicker';
 import { Icon, IconButton, type IconName, Segmented, useIsWide } from '../primitives';
 import { font, space, useTheme } from '../theme';
 
@@ -59,6 +60,7 @@ export function Screen({
           <View style={styles.actions}>{actions}</View>
         </View>
         {!!subtitle && <Text style={[styles.subtitle, { color: t.textSecondary }]}>{subtitle}</Text>}
+        <FocusPill />
         {filter && onFilter && (
           <View style={{ marginTop: space.md, alignSelf: 'flex-start' }}>
             <Segmented options={FILTER_OPTIONS} value={filter} onChange={onFilter} />

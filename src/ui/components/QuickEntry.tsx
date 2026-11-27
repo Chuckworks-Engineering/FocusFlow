@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatRelative } from '../../domain/dates';
 import { matchProject, parseQuickEntry } from '../../domain/quickEntry';
-import { useStore } from '../../store/useStore';
+import { useActiveFocus, useStore } from '../../store/useStore';
 import { Button, Chip, Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
@@ -13,6 +13,8 @@ export function QuickEntry() {
   const db = useStore((s) => s.db);
   const [text, setText] = useState('');
   const [added, setAdded] = useState(0);
+  const focus = useActiveFocus();
+  const inboxHidden = !!focus && !focus.includeInbox;
   const close = () => {
     useStore.getState().setUI({ quickEntryOpen: false });
     setText('');
@@ -39,7 +41,11 @@ export function QuickEntry() {
             <View style={styles.titleRow}>
               <Icon name="file-tray" size={18} color={t.perspective.inbox} />
               <Text style={[styles.title, { color: t.text }]}>Quick Entry</Text>
-              {added > 0 && <Text style={{ color: t.accent, fontSize: font.small }}>{added} added to Inbox</Text>}
+              {added > 0 && (
+                <Text style={{ color: t.accent, fontSize: font.small }}>
+                  {added} added{inboxHidden ? ' (Inbox is hidden by Focus)' : ''}
+                </Text>
+              )}
             </View>
             <TextInput
               autoFocus

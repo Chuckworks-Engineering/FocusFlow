@@ -18,6 +18,7 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 | **Review** | Per-project review interval, review queue, "Mark Reviewed and go to next" |
 | **Completed / Search** | Completed history grouped by date; full-text search over titles and notes |
 | **Custom perspectives** | Saved views in the sidebar (and on the phone home screen) with your own icon and colour: an availability setting (available, first available, remaining, completed, dropped, all), nested **All / Any / None** condition groups (status, tags incl. sub-tags, projects & folders incl. sub-folders, due/defer/completed/added/modified dates, estimate, text), grouping (project, folder, tag, due, defer, completion date, flagged) and sorting. Editor with a live match count. Four samples on first run |
+| **Focus mode** | Limit the whole app to chosen folders and projects (sidebar or phone-home button, Shift+F, or "Focus on this project/folder"). Every perspective, badge, custom perspective and the library respect it; a pill under each title shows the focus and leaves it with one tap. Optionally hide the Inbox. Remembered across restarts; not part of undo |
 | **View filters** | Available / Remaining / All per perspective |
 | **Quick Entry** | One-line shorthand: `Call Alex #calls ::Quarterly ! @due(fri 3pm) @defer(wed) @est(15m)` |
 | **Keyboard (web)** | Q quick entry, N new, Enter edit, Space complete, F flag, arrows, Tab/Shift-Tab indent, Alt-arrows move, 1-7 perspectives, ⌘/Ctrl-Z undo/redo, `?` for the full list |
@@ -31,7 +32,6 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 - **Sync** across devices (the data model is plain JSON with ids and timestamps, ready for a sync layer)
 - Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
-- **Focus mode** (limit the whole app to selected projects/folders)
 - Multi-select and batch editing
 - Repeating **projects** (repeating actions work)
 - Calendar events in Forecast, location-based tags, attachments, scripting/automation, TaskPaper import/export
@@ -56,6 +56,16 @@ Implemented in `src/domain/customPerspectives.ts` (pure, unit-tested). These are
 - An empty condition group matches everything.
 - Grouping by tag lists an action under each of its tags; counts still count it once.
 - Deleting a tag, project or folder removes it from any perspective conditions that referenced it.
+
+## Focus rules
+
+Implemented in `src/domain/focus.ts` (pure, unit-tested):
+
+- A project is in focus if it's listed or sits inside a listed folder (at any depth). Actions follow their project, and Inbox actions stay visible unless "Keep showing the Inbox" is off.
+- Focus applies to what's **displayed**, through a filtered copy of the data that every screen reads. Edits always go to the full data.
+- The inspector and pickers ignore focus, so you can still move an action to a project outside it, and reminders still fire for everything.
+- A project opened directly (from a reminder, say) shows even when it's outside the focus, with a note.
+- Focus is a view preference, saved separately from your data: it's restored on restart, isn't part of undo, and isn't in backups. Deleted projects or folders drop out of the focus, and a focus with nothing left in it switches off.
 
 ## Rules of the availability engine
 
@@ -125,5 +135,5 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 
 1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; ~~due-date notifications~~ done; still to do: run the on-device checklist above.
 2. **Sync**: e.g. a small server or a hosted backend with per-record timestamps and last-writer-wins merging.
-3. ~~Custom perspectives~~ done. Next: Focus mode, multi-select, drag-and-drop.
+3. ~~Custom perspectives~~ and ~~Focus mode~~ done. Next: multi-select, drag-and-drop.
 4. Repeating projects, notifications, calendar overlay in Forecast.

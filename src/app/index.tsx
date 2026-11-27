@@ -1,7 +1,8 @@
 import { Redirect, router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../store/useStore';
+import { useActiveFocus, useStore } from '../store/useStore';
+import { FocusPill } from '../ui/components/FocusPicker';
 import { PerspectiveList } from '../ui/components/Sidebar';
 import { Icon, IconButton, useIsWide } from '../ui/primitives';
 import { font, space, useTheme } from '../ui/theme';
@@ -11,6 +12,7 @@ export default function Home() {
   const t = useTheme();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
+  const focused = !!useActiveFocus();
   if (wide) return <Redirect href="/inbox" />;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -19,9 +21,20 @@ export default function Home() {
           <Icon name="checkmark" size={16} color={t.accentText} />
         </View>
         <Text style={[styles.title, { color: t.text }]}>FocusFlow</Text>
+        <IconButton
+          name={focused ? 'scan' : 'scan-outline'}
+          label="Focus"
+          color={focused ? t.accent : undefined}
+          onPress={() => useStore.getState().setUI({ focusPickerOpen: true })}
+        />
         <IconButton name="search" label="Search" onPress={() => router.push('/search')} />
         <IconButton name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
       </View>
+      {focused && (
+        <View style={{ paddingHorizontal: space.lg, marginTop: -space.sm, marginBottom: space.sm }}>
+          <FocusPill />
+        </View>
+      )}
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <PerspectiveList compact={false} />
       </ScrollView>

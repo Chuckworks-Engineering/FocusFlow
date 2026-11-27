@@ -27,7 +27,7 @@ import type {
   RuleGroup,
   RuleStatus,
 } from '../../domain/types';
-import { useIndex, useStore } from '../../store/useStore';
+import { useFullIndex, useIndex, useStore } from '../../store/useStore';
 import { confirm } from '../confirm';
 import { PERSPECTIVE_COLORS, PERSPECTIVE_ICONS } from '../perspectiveStyle';
 import { Button, Chip, FieldLabel, Icon, IconButton, type IconName, noOutline, Segmented, toIconName } from '../primitives';
@@ -87,7 +87,7 @@ function NumberInput({ value, onChange, width = 64 }: { value: number; onChange:
 
 function RuleBody({ rule, onChange, depth }: { rule: PerspectiveRule; onChange: (r: PerspectiveRule) => void; depth: number }) {
   const t = useTheme();
-  const index = useIndex();
+  const index = useFullIndex();
   switch (rule.kind) {
     case 'group':
       return <GroupEditor group={rule} onChange={onChange} depth={depth + 1} />;
@@ -224,7 +224,7 @@ function RuleBody({ rule, onChange, depth }: { rule: PerspectiveRule; onChange: 
 
 function GroupEditor({ group, onChange, depth }: { group: RuleGroup; onChange: (g: RuleGroup) => void; depth: number }) {
   const t = useTheme();
-  const index = useIndex();
+  const index = useFullIndex();
   const [adding, setAdding] = useState(false);
   const setRule = (i: number, r: PerspectiveRule) => onChange({ ...group, rules: group.rules.map((x, j) => (j === i ? r : x)) });
   const removeRule = (i: number) => onChange({ ...group, rules: group.rules.filter((_, j) => j !== i) });

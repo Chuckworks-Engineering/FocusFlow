@@ -75,6 +75,14 @@ export default function Projects() {
                 onChange={(status) => commit((db) => ops.updateFolder(db, folder.id, { status }))}
               />
               <Button
+                title="Focus on this folder"
+                icon="scan-outline"
+                onPress={() => {
+                  useStore.getState().setFocus({ projectIds: [], folderIds: [folder.id], includeInbox: useStore.getState().focus?.includeInbox ?? true });
+                  setEditingFolder(null);
+                }}
+              />
+              <Button
                 title="New project in folder"
                 icon="add"
                 onPress={() => {
