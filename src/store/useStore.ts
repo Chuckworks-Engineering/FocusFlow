@@ -18,6 +18,7 @@ import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION
 import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
 import { PREFS_KEY } from './storageKeys';
+import { getVisibleOrder } from './visibleOrder';
 
 const UNDO_LIMIT = 100;
 
@@ -33,13 +34,15 @@ export interface UIState {
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
-  /** Task whose long-press action menu is open. */
-  actionSheetTaskId: ID | null;
   /** Transient message with an Undo action (Material "snackbar"). */
   toast: { id: number; message: string } | null;
   /** Limits every view to some projects/folders. Persisted as a preference, not data. */
   focus: Focus | null;
   focusPickerOpen: boolean;
+  /** Multi-selection, in selection order. Batch actions apply to these. */
+  selectedIds: ID[];
+  /** Touch selection mode (entered by long-press): taps toggle selection. */
+  selecting: boolean;
 }
 
 interface Store extends UIState {
@@ -63,6 +66,15 @@ interface Store extends UIState {
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setFocus(focus: Focus | null): void;
+
+  /** Ctrl/⌘-click or tap in selection mode: add/remove one action. */
+  toggleSelected(id: ID): void;
+  /** Shift-click / Shift+arrow: select the visible range from the anchor to `id`. */
+  selectRange(id: ID): void;
+  /** Long-press: enter selection mode with this action selected. */
+  startSelecting(id: ID): void;
+  selectAllVisible(): void;
+  clearSelection(): void;
 
   addTask(input: ops.NewTaskInput, focus?: boolean): ID;
   quickAdd(text: string, extra?: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean }): ID | null;
@@ -130,10 +142,11 @@ export const useStore = create<Store>((set, get) => ({
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
-  actionSheetTaskId: null,
   toast: null,
   focus: null,
   focusPickerOpen: false,
+  selectedIds: [],
+  selecting: false,
 
   async hydrate() {
     if (get().hydrated) return;
@@ -188,7 +201,42 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   select(taskId) {
-    set({ selectedTaskId: taskId, selectedProjectId: null });
+    set({ selectedTaskId: taskId, selectedProjectId: null, selectedIds: [], selecting: false });
+  },
+
+  toggleSelected(id) {
+    const { selectedIds, selectedTaskId, selecting } = get();
+    let ids = selectedIds.length ? [...selectedIds] : selectedTaskId && selectedTaskId !== id ? [selectedTaskId] : [];
+    ids = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    if (ids.length === 0) return set({ selectedIds: [], selecting: false, selectedTaskId: null });
+    // With a mouse, a selection of one is just the ordinary single selection.
+    if (ids.length === 1 && !selecting) return set({ selectedIds: [], selectedTaskId: ids[0], selectedProjectId: null });
+    set({ selectedIds: ids, selectedTaskId: ids.includes(id) ? id : ids[ids.length - 1], selectedProjectId: null });
+  },
+
+  selectRange(id) {
+    const { selectedIds, selectedTaskId } = get();
+    const order = getVisibleOrder();
+    const anchor = selectedTaskId ?? selectedIds[selectedIds.length - 1];
+    const i = anchor ? order.indexOf(anchor) : -1;
+    const j = order.indexOf(id);
+    if (i < 0 || j < 0) return get().toggleSelected(id);
+    const range = order.slice(Math.min(i, j), Math.max(i, j) + 1);
+    // Keep the anchor as selectedTaskId so further shift-clicks extend from it.
+    set({ selectedIds: range.length > 1 ? range : [], selectedTaskId: anchor, selectedProjectId: null });
+  },
+
+  startSelecting(id) {
+    set({ selecting: true, selectedIds: [id], selectedTaskId: null, selectedProjectId: null, focusTaskId: null });
+  },
+
+  selectAllVisible() {
+    const order = getVisibleOrder();
+    if (order.length) set({ selectedIds: [...order], selectedTaskId: order[0], selectedProjectId: null });
+  },
+
+  clearSelection() {
+    set({ selectedIds: [], selecting: false });
   },
 
   selectProject(projectId) {

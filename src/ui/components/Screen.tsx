@@ -39,6 +39,7 @@ export function Screen({
   const t = useTheme();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
+  const selecting = useStore((s) => s.selecting || s.selectedIds.length > 1);
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <View style={[styles.header, { paddingTop: (wide ? space.lg : insets.top + space.sm) }]}>
@@ -68,7 +69,7 @@ export function Screen({
         )}
       </View>
       <View style={{ flex: 1 }}>{children}</View>
-      {!wide && fab && (
+      {!wide && fab && !selecting && (
         <Pressable
           onPress={() => useStore.getState().setUI({ quickEntryOpen: true })}
           accessibilityLabel="Quick entry"

@@ -12,6 +12,9 @@ import { Checkbox } from './Checkbox';
 
 const INDENT = 22;
 
+/** DOM id prefix for rows on web, so keyboard shortcuts can tell a focused row from other controls. */
+export const TASK_ROW_ID_PREFIX = 'task-row-';
+
 export const TaskRow = memo(function TaskRow({
   index,
   taskId,
@@ -27,7 +30,9 @@ export const TaskRow = memo(function TaskRow({
   const wide = useIsWide();
   const task = index.db.tasks[taskId];
   const status = index.status(taskId);
-  const selected = useStore((s) => s.selectedTaskId === taskId);
+  // In a multi-selection, membership decides; otherwise the single selection.
+  const selected = useStore((s) => (s.selectedIds.length ? s.selectedIds.includes(taskId) : s.selectedTaskId === taskId));
+  const selecting = useStore((s) => s.selecting);
   const editing = useStore((s) => s.focusTaskId === taskId);
   const collapsed = useStore((s) => !!s.collapsed[taskId]);
   const hasChildren = (index.childrenOfTask.get(taskId)?.length ?? 0) > 0;
@@ -57,8 +62,17 @@ export const TaskRow = memo(function TaskRow({
     }
   };
 
-  const onPressRow = () => {
-    if (wide && selected && !editing) {
+  const onPressRow = (e?: unknown) => {
+    // Web: Ctrl/⌘-click toggles, Shift-click selects a range (the event is the DOM click).
+    const mods = (e ?? {}) as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean };
+    if (selecting) return store.toggleSelected(taskId);
+    if (mods.shiftKey) {
+      // Shift-click also starts a browser text selection across rows; clear it.
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.getSelection?.()?.removeAllRanges();
+      return store.selectRange(taskId);
+    }
+    if (mods.metaKey || mods.ctrlKey) return store.toggleSelected(taskId);
+    if (wide && selected && !editing && store.selectedIds.length === 0) {
       store.setUI({ focusTaskId: taskId });
       return;
     }
@@ -96,7 +110,8 @@ export const TaskRow = memo(function TaskRow({
   return (
     <HoverPressable
       onPress={onPressRow}
-      onLongPress={() => store.setUI({ actionSheetTaskId: taskId })}
+      onLongPress={() => (selecting ? store.toggleSelected(taskId) : store.startSelecting(taskId))}
+      nativeID={`${TASK_ROW_ID_PREFIX}${taskId}`}
       delayLongPress={350}
       style={[
         styles.row,
@@ -105,7 +120,8 @@ export const TaskRow = memo(function TaskRow({
       ]}
       hoverStyle={!selected && { backgroundColor: t.hover }}
       accessibilityLabel={task.title || 'Untitled action'}
-      accessibilityHint="Long press for more actions"
+      accessibilityHint={selecting ? 'Tap to select or deselect' : 'Long press to select'}
+      accessibilityState={{ selected }}
     >
       <View style={styles.disclosure}>
         {hasChildren && (
@@ -114,14 +130,20 @@ export const TaskRow = memo(function TaskRow({
           </Pressable>
         )}
       </View>
-      <Checkbox
-        status={status}
-        flagged={status.effectiveFlagged}
-        onToggle={() => {
-          store.commit((db) => ops.toggleTaskComplete(db, taskId));
-          if (!task.completedAt) store.notify(`Completed “${task.title || 'Untitled'}”${task.repeat ? ' (next one scheduled)' : ''}`);
-        }}
-      />
+      {selecting ? (
+        <Pressable onPress={() => store.toggleSelected(taskId)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={selected ? 'Deselect' : 'Select'} style={{ padding: 2 }}>
+          <Icon name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={selected ? t.accent : t.textTertiary} />
+        </Pressable>
+      ) : (
+        <Checkbox
+          status={status}
+          flagged={status.effectiveFlagged}
+          onToggle={() => {
+            store.commit((db) => ops.toggleTaskComplete(db, taskId));
+            if (!task.completedAt) store.notify(`Completed “${task.title || 'Untitled'}”${task.repeat ? ' (next one scheduled)' : ''}`);
+          }}
+        />
+      )}
       <View style={styles.body}>
         {editing ? (
           <TextInput

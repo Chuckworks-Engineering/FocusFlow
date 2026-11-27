@@ -19,6 +19,7 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 | **Completed / Search** | Completed history grouped by date; full-text search over titles and notes |
 | **Custom perspectives** | Saved views in the sidebar (and on the phone home screen) with your own icon and colour: an availability setting (available, first available, remaining, completed, dropped, all), nested **All / Any / None** condition groups (status, tags incl. sub-tags, projects & folders incl. sub-folders, due/defer/completed/added/modified dates, estimate, text), grouping (project, folder, tag, due, defer, completion date, flagged) and sorting. Editor with a live match count. Four samples on first run |
 | **Focus mode** | Limit the whole app to chosen folders and projects (sidebar or phone-home button, Shift+F, or "Focus on this project/folder"). Every perspective, badge, custom perspective and the library respect it; a pill under each title shows the focus and leaves it with one tap. Optionally hide the Inbox. Remembered across restarts; not part of undo |
+| **Multi-select** | Phones: long-press to enter selection mode, tap to add/remove, a bottom bar with Complete / Flag / Due today / More (dates, move, add/remove tags, drop, delete). Web: Ctrl/⌘-click, Shift-click ranges, Ctrl/⌘-A, Shift+↑/↓; the inspector shows batch actions; Space / F / Delete act on the whole selection. Every batch action is one undo step |
 | **View filters** | Available / Remaining / All per perspective |
 | **Quick Entry** | One-line shorthand: `Call Alex #calls ::Quarterly ! @due(fri 3pm) @defer(wed) @est(15m)` |
 | **Keyboard (web)** | Q quick entry, N new, Enter edit, Space complete, F flag, arrows, Tab/Shift-Tab indent, Alt-arrows move, 1-7 perspectives, ⌘/Ctrl-Z undo/redo, `?` for the full list |
@@ -32,7 +33,6 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 - **Sync** across devices (the data model is plain JSON with ids and timestamps, ready for a sync layer)
 - Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
-- Multi-select and batch editing
 - Repeating **projects** (repeating actions work)
 - Calendar events in Forecast, location-based tags, attachments, scripting/automation, TaskPaper import/export
 
@@ -101,7 +101,7 @@ npm run build:web    # static export to dist/
 
 ### Android
 
-Android uses the same codebase. Android-specific additions so far: long-press action menu, an Undo snackbar after completing or deleting, Material ripple feedback, native confirmation dialogs, backup export through the system share sheet and import through the system file picker, edge-to-edge dialogs, FocusFlow launcher/adaptive/themed icons, light and dark splash screens, and a trimmed permission list.
+Android uses the same codebase. Android-specific additions so far: long-press selection mode with a bottom action bar, an Undo snackbar after completing or deleting, Material ripple feedback, native confirmation dialogs, backup export through the system share sheet and import through the system file picker, edge-to-edge dialogs, FocusFlow launcher/adaptive/themed icons, light and dark splash screens, and a trimmed permission list.
 
 **How it's verified without a device:** `npm run test:android` renders every route with the `jest-expo/android` preset (Platform.OS = android, native-module mocks, phone-sized window) and exercises completion, quick entry, the long-press menu, Undo and confirmation dialogs. `npx expo export --platform android` checks the Hermes bundle compiles, and `npx expo prebuild -p android` was used to inspect the generated manifest and resources.
 
@@ -123,7 +123,7 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 - [ ] Return key on the inline editor creates the next action and the keyboard stays up
 - [ ] System back closes the action menu / dialogs, returns from action details, exits from Home
 - [ ] Blocked actions show a dashed checkbox ring (Android dashed borders with radius)
-- [ ] Ripple and long-press (350 ms) feel right
+- [ ] Ripple and long-press (350 ms) feel right; long-press enters selection mode, system back leaves it
 - [ ] Export backup → share sheet → save to Files/Drive; Import backup → pick that file
 - [ ] Icons (Ionicons font) load in a release build; launcher, themed (monochrome) icon and splash look right
 - [ ] Dark mode follows the system setting
@@ -135,5 +135,5 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 
 1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; ~~due-date notifications~~ done; still to do: run the on-device checklist above.
 2. **Sync**: e.g. a small server or a hosted backend with per-record timestamps and last-writer-wins merging.
-3. ~~Custom perspectives~~ and ~~Focus mode~~ done. Next: multi-select, drag-and-drop.
+3. ~~Custom perspectives~~, ~~Focus mode~~ and ~~multi-select~~ done. Next: drag-and-drop.
 4. Repeating projects, notifications, calendar overlay in Forecast.

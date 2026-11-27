@@ -12,6 +12,7 @@ import { Button, Chip, Divider, FieldLabel, Icon, IconButton, noOutline, Segment
 import { font, radius, space, useTheme } from '../theme';
 import { CommitInput, DateField, PickerField, type PickerItem, RepeatField } from './Fields';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from './Rows';
+import { BatchInspector, useSelectionTargets } from './Selection';
 
 function useCommit() {
   return useStore.getState().commit;
@@ -413,10 +414,13 @@ export function InspectorPane() {
   const t = useTheme();
   const taskId = useStore((s) => s.selectedTaskId);
   const projectId = useStore((s) => s.selectedProjectId);
+  const batch = useSelectionTargets();
   const close = () => useStore.getState().setUI({ inspectorOpen: false });
   return (
     <View style={[styles.pane, { backgroundColor: t.sidebar, borderLeftColor: t.border }]}>
-      {taskId ? (
+      {batch.length > 1 ? (
+        <BatchInspector ids={batch} />
+      ) : taskId ? (
         <TaskInspector key={taskId} taskId={taskId} onClose={close} />
       ) : projectId ? (
         <ProjectInspector key={projectId} projectId={projectId} onClose={close} />

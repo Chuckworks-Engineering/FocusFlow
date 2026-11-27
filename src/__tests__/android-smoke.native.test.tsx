@@ -97,14 +97,18 @@ test('quick entry from the floating button adds to the inbox', async () => {
   expect(added!.dueDate).not.toBeNull();
 });
 
-test('long-press opens the action menu; delete shows a snackbar whose Undo restores the action', async () => {
+test('long-press starts selection; More > Delete shows a snackbar whose Undo restores the action', async () => {
   await boot('/inbox');
   const row = await screen.findByLabelText('Call the dentist');
   await fireEvent(row, 'longPress');
-  expect(useStore.getState().actionSheetTaskId).not.toBeNull();
-  await fireEvent.press(await screen.findByText('Delete'));
+  expect(useStore.getState().selecting).toBe(true);
+  expect(useStore.getState().selectedIds).toHaveLength(1);
+  expect(await screen.findByText('1 selected')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(await screen.findByLabelText('Delete'));
   const gone = () => !Object.values(useStore.getState().db.tasks).some((x) => x.title === 'Call the dentist');
   expect(gone()).toBe(true);
+  expect(useStore.getState().selecting).toBe(false);
   expect(await screen.findByText('Deleted “Call the dentist”')).toBeOnTheScreen();
   await fireEvent.press(screen.getByLabelText('Undo'));
   expect(gone()).toBe(false);

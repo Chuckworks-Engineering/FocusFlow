@@ -7,7 +7,7 @@ import { useStore } from '../../store/useStore';
 import { Icon } from '../primitives';
 import { font, space, useTheme } from '../theme';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
-import { setVisibleOrder } from './Shortcuts';
+import { setVisibleOrder } from '../../store/visibleOrder';
 import { TaskRow } from './TaskRow';
 
 export function RowView({ index, row }: { index: Index; row: Row }) {

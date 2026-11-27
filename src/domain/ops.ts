@@ -501,3 +501,88 @@ export function shiftPerspective(db: Database, id: ID, delta: -1 | 1, now = new 
   });
   return { ...db, perspectives };
 }
+
+// ---------------------------------------------------------------- batch (multi-select)
+
+/**
+ * The selected ids whose ancestors are not also selected, in the given
+ * order. Moving or deleting a parent already carries its children.
+ */
+export function topLevelIds(db: Database, ids: ID[]): ID[] {
+  const set = new Set(ids.filter((id) => db.tasks[id]));
+  return [...set].filter((id) => {
+    let p = db.tasks[id].parentId;
+    let guard = 0;
+    while (p && guard++ < 256) {
+      if (set.has(p)) return false;
+      p = db.tasks[p]?.parentId ?? null;
+    }
+    return true;
+  });
+}
+
+const existing = (db: Database, ids: ID[]) => ids.filter((id) => db.tasks[id]);
+
+/** Applies the same patch to every task. */
+export function updateMany(db: Database, ids: ID[], patch: Partial<Task>, now = new Date()): Database {
+  return existing(db, ids).reduce((acc, id) => updateTask(acc, id, patch, now), db);
+}
+
+/**
+ * Completes every incomplete task; if all are already complete, marks them
+ * incomplete instead (so the same control toggles a batch).
+ */
+export function toggleCompleteMany(db: Database, ids: ID[], now = new Date()): Database {
+  const list = existing(db, ids);
+  if (list.length === 0) return db;
+  const allDone = list.every((id) => db.tasks[id].completedAt);
+  if (allDone) return list.reduce((acc, id) => uncompleteTask(acc, id, now), db);
+  // Children first, so a group's cascade sees its children already done.
+  const depth = (id: ID) => {
+    let d = 0;
+    let p = db.tasks[id].parentId;
+    while (p && d < 256) {
+      d++;
+      p = db.tasks[p]?.parentId ?? null;
+    }
+    return d;
+  };
+  return [...list]
+    .sort((a, b) => depth(b) - depth(a))
+    .reduce((acc, id) => (acc.tasks[id] && !acc.tasks[id].completedAt ? completeTask(acc, id, now) : acc), db);
+}
+
+/** Flags all, unless all are already flagged, in which case unflags all. */
+export function toggleFlagMany(db: Database, ids: ID[], now = new Date()): Database {
+  const list = existing(db, ids);
+  const allFlagged = list.length > 0 && list.every((id) => db.tasks[id].flagged);
+  return updateMany(db, list, { flagged: !allFlagged }, now);
+}
+
+export function setDroppedMany(db: Database, ids: ID[], dropped: boolean, now = new Date()): Database {
+  return existing(db, ids).reduce((acc, id) => setTaskDropped(acc, id, dropped, now), db);
+}
+
+export function deleteMany(db: Database, ids: ID[]): Database {
+  return topLevelIds(db, ids).reduce((acc, id) => deleteTask(acc, id), db);
+}
+
+/** Moves the tasks (with their sub-tasks) to the end of a project or the Inbox, keeping their order. */
+export function moveMany(db: Database, ids: ID[], projectId: ID | null, now = new Date()): Database {
+  return topLevelIds(db, ids).reduce((acc, id) => moveTask(acc, id, { projectId, parentId: null }, now), db);
+}
+
+export function addTagMany(db: Database, ids: ID[], tagId: ID, now = new Date()): Database {
+  if (!db.tags[tagId]) return db;
+  return existing(db, ids).reduce(
+    (acc, id) => (acc.tasks[id].tagIds.includes(tagId) ? acc : updateTask(acc, id, { tagIds: [...acc.tasks[id].tagIds, tagId] }, now)),
+    db,
+  );
+}
+
+export function removeTagMany(db: Database, ids: ID[], tagId: ID, now = new Date()): Database {
+  return existing(db, ids).reduce(
+    (acc, id) => (acc.tasks[id].tagIds.includes(tagId) ? updateTask(acc, id, { tagIds: acc.tasks[id].tagIds.filter((t) => t !== tagId) }, now) : acc),
+    db,
+  );
+}

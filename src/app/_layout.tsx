@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -11,7 +11,7 @@ import { QuickEntry } from '../ui/components/QuickEntry';
 import { ShortcutsHelp, useKeyboardShortcuts } from '../ui/components/Shortcuts';
 import { Sidebar } from '../ui/components/Sidebar';
 import { Snackbar } from '../ui/components/Snackbar';
-import { TaskActionSheet } from '../ui/components/TaskActionSheet';
+import { SelectionBar, useClearSelectionOnNavigate } from '../ui/components/Selection';
 import { useIsWide } from '../ui/primitives';
 import { useTheme } from '../ui/theme';
 
@@ -21,6 +21,7 @@ export default function RootLayout() {
   const hydrated = useStore((s) => s.hydrated);
   const inspectorOpen = useStore((s) => s.inspectorOpen);
   useKeyboardShortcuts();
+  useClearSelectionOnNavigate(usePathname());
 
   useEffect(() => {
     useStore.getState().hydrate();
@@ -62,7 +63,7 @@ export default function RootLayout() {
       <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />
-      <TaskActionSheet />
+      <SelectionBar />
       <FocusPicker />
     </SafeAreaProvider>
   );
