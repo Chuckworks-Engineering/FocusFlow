@@ -152,4 +152,12 @@ Done so far: core GTD (web), the Android parity pass (touch idioms, backups, ico
 
 ## License
 
-No license has been chosen yet, so nobody else has explicit permission to reuse the code. Add a `LICENSE` file once you decide.
+FocusFlow is licensed under the [Apache License, Version 2.0](LICENSE). Copyright 2026 smith8ca.
+
+You may use, modify and redistribute it, including commercially. If you redistribute it, modified or not, you must:
+
+- include a copy of the license;
+- keep the copyright and attribution notices, including the contents of the [NOTICE](NOTICE) file;
+- state that you changed any files you modified.
+
+The license doesn't grant rights to the FocusFlow name or branding (Section 6).
