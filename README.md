@@ -21,6 +21,7 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 | **Quick Entry** | One-line shorthand: `Call Alex #calls ::Quarterly ! @due(fri 3pm) @defer(wed) @est(15m)` |
 | **Keyboard (web)** | Q quick entry, N new, Enter edit, Space complete, F flag, arrows, Tab/Shift-Tab indent, Alt-arrows move, 1-7 perspectives, ⌘/Ctrl-Z undo/redo, `?` for the full list |
 | **Undo / redo** | For every data change (100 steps) |
+| **Reminders (Android)** | Local notifications at the due time, optionally 15 min / 1 h / 1 day before, and when a deferred action becomes available; **Complete** and **Snooze 1 hour** buttons; tapping opens the action. Off by default (Settings → Reminders). Optional precise timing via Android's "Alarms & reminders" permission. Not available on web |
 | **Storage** | Local-first: IndexedDB on web, AsyncStorage on Android. JSON backup export/import on web |
 | **Layout** | Three panes (sidebar, outline, inspector) at ≥ 900 px wide; stack navigation with floating "+" on phones |
 
@@ -28,12 +29,21 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 
 - **Sync** across devices (the data model is plain JSON with ids and timestamps, ready for a sync layer)
 - **Custom perspectives** (user-defined filters, grouping, sorting)
-- **Notifications / reminders** for due items
+- Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
 - **Focus mode** (limit the whole app to selected projects/folders)
 - Multi-select and batch editing
 - Repeating **projects** (repeating actions work)
 - Calendar events in Forecast, location-based tags, attachments, scripting/automation, TaskPaper import/export
+
+## Reminder rules
+
+Implemented in `src/domain/reminders.ts` (pure, unit-tested); `src/notifications/` applies the plan to the OS.
+
+- Actions remind on their **own** due date. A project with a due date gets one reminder of its own; its actions don't each inherit it, which would fire a burst at once.
+- Completed or dropped items, and items paused by an on-hold project or tag, never remind. Deferred or sequentially blocked actions still remind about their due date.
+- The soonest 60 reminders within 30 days are scheduled. The plan is recomputed after every change and whenever the app comes to the foreground, and only the differences are sent to the OS.
+- Without Android's exact-alarm permission, Android may deliver a reminder a few minutes late. Settings offers a button to grant it.
 
 ## Rules of the availability engine
 
@@ -94,10 +104,11 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 - [ ] Dark mode follows the system setting
 - [ ] Tablets/foldables at ≥ 900 dp switch to the three-pane layout
 - [ ] Scrolling stays smooth with a few hundred actions
+- [ ] Reminders: enabling asks for notification permission (Android 13+); a reminder fires at the due time with the app closed and after a reboot; **Complete** and **Snooze** work from the notification; tapping opens the action; "Allow precise timing" opens the Alarms & reminders screen
 
 ## Roadmap (proposed)
 
-1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; still to do: run the on-device checklist above, then **due-date notifications** (needs `expo-notifications` and on-device testing).
+1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; ~~due-date notifications~~ done; still to do: run the on-device checklist above.
 2. **Sync**: e.g. a small server or a hosted backend with per-record timestamps and last-writer-wins merging.
 3. **Custom perspectives**, Focus mode, multi-select, drag-and-drop.
 4. Repeating projects, notifications, calendar overlay in Forecast.

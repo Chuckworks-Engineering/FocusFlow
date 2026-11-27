@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ReminderBridge } from '../notifications/ReminderBridge';
 import { useStore } from '../store/useStore';
 import { InspectorPane } from '../ui/components/Inspector';
 import { QuickEntry } from '../ui/components/QuickEntry';
@@ -56,6 +57,7 @@ export default function RootLayout() {
           stack
         )}
       </View>
+      <ReminderBridge />
       <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />

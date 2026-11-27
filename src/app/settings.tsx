@@ -8,6 +8,7 @@ import { exportBackup, importBackup } from '../ui/backup';
 import { confirm } from '../ui/confirm';
 import { sampleDatabase } from '../store/sample';
 import { CommitInput } from '../ui/components/Fields';
+import { RemindersSettings } from '../ui/components/RemindersSettings';
 import { Screen } from '../ui/components/Screen';
 import { SHORTCUTS } from '../ui/components/Shortcuts';
 import { Button, FieldLabel, Segmented } from '../ui/primitives';
@@ -57,6 +58,10 @@ export default function SettingsScreen() {
               <CommitInput value={settings.defaultDeferTime} onCommit={(v) => timeValid(v) && update({ defaultDeferTime: normTime(v) })} />
             </View>
           </View>
+        </Section>
+
+        <Section title="Reminders">
+          <RemindersSettings />
         </Section>
 
         <Section title="Review">

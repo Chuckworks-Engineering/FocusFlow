@@ -102,6 +102,14 @@ export interface Settings {
   defaultDeferTime: string;
   defaultReviewIntervalDays: number;
   theme: 'system' | 'light' | 'dark';
+  /** Local reminders (Android/iOS). Off until the user enables them and grants permission. */
+  remindersEnabled: boolean;
+  /** Remind at the moment an action is due. */
+  remindAtDue: boolean;
+  /** Extra reminder this many minutes before the due time (0 = none). */
+  remindMinutesBefore: number;
+  /** Remind when a deferred action becomes available. */
+  remindWhenAvailable: boolean;
 }
 
 export interface Database {
@@ -121,6 +129,10 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultDeferTime: '00:00',
   defaultReviewIntervalDays: 7,
   theme: 'system',
+  remindersEnabled: false,
+  remindAtDue: true,
+  remindMinutesBefore: 0,
+  remindWhenAvailable: false,
 };
 
 export function emptyDatabase(): Database {
