@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config';
 // Vitest runs the pure domain tests; Jest (jest-expo/android) runs the
 // React Native render tests in `*.native.test.tsx`.
 export default defineConfig({
-  test: { include: ['src/domain/**/*.test.ts'] },
+  test: { include: ['src/domain/**/*.test.ts', 'plugins/**/*.test.js'] },
 });

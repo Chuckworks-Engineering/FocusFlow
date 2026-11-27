@@ -1,0 +1,145 @@
+# Builds an installable Android APK.
+#
+#   • Push a tag like v1.0.0  -> tests, builds, and publishes a GitHub Release
+#                               with FocusFlow-1.0.0.apk attached.
+#   • Actions tab -> "Android APK" -> Run workflow
+#                             -> test build; the APK is a downloadable artifact.
+#
+# Signing: add the four ANDROID_* secrets (see docs/RELEASING.md) to sign with
+# your own upload key. Without them the APK is signed with the shared debug
+# key: fine for installing on your own phone, not for the Play Store.
+name: Android APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      architectures:
+        description: CPU architectures (arm64-v8a covers almost all phones from the last ~8 years)
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - arm64-v8a,armeabi-v7a
+          - armeabi-v7a,arm64-v8a,x86,x86_64
+
+permissions:
+  contents: write # needed to create releases
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ARCHITECTURES: ${{ inputs.architectures || 'arm64-v8a,armeabi-v7a' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Work out version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag '$GITHUB_REF_NAME' is not like v1.2.3"; exit 1
+            fi
+          else
+            VERSION="$(node -p "require('./app.json').expo.version")-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          # Must increase for every build you install over a previous one.
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "Building FocusFlow $VERSION (versionCode $CODE) for $ARCHITECTURES"
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Set up signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+            echo "FOCUSFLOW_KEYSTORE_PATH=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+            echo "SIGNING=upload key" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with the shared debug key (OK for sideloading, not for the Play Store)."
+            echo "SIGNING=debug key" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          FOCUSFLOW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FOCUSFLOW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FOCUSFLOW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Give Gradle more memory than the template default (last value wins).
+          echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> gradle.properties
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="$ARCHITECTURES"
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          APK="out/FocusFlow-${APP_VERSION}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          (cd out && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          {
+            echo "### FocusFlow ${APP_VERSION}"
+            echo "- versionCode: ${ANDROID_VERSION_CODE}"
+            echo "- architectures: ${ARCHITECTURES}"
+            echo "- signed with: ${SIGNING}"
+            echo "- size: $(du -h "$APK" | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FocusFlow-${{ env.APP_VERSION }}
+          path: out/
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRERELEASE=""
+          [[ "$APP_VERSION" == *-* ]] && PRERELEASE="--prerelease"
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --title "FocusFlow ${APP_VERSION}" \
+            --generate-notes $PRERELEASE \
+            --notes "Install on Android: open this page on your phone, download **FocusFlow-${APP_VERSION}.apk**, and open it (allow installing from your browser if asked). Signed with: ${SIGNING}."

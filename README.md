@@ -92,6 +92,8 @@ npm run build:android:apk   # EAS "preview" profile -> .apk download link
 
 `blockedPermissions` and the splash/icon config only take effect in real builds, not in Expo Go.
 
+**Installable APKs from GitHub:** push a tag like `v1.0.0` (or run the **Android APK** workflow manually) and GitHub Actions builds an APK and attaches it to a GitHub Release. See [docs/RELEASING.md](docs/RELEASING.md) for installing it on your phone and setting up your own signing key.
+
 #### On-device checklist (couldn't be verified here)
 
 - [ ] Keyboard doesn't cover the inspector fields, inline title editing or Quick Entry (edge-to-edge + `adjustResize`)
