@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import * as ops from '../domain/ops';
 import type { ID } from '../domain/types';
+import { tagTree } from '../domain/perspectives';
 import { useFilter, useIndex, useStore } from '../store/useStore';
 import { NameModal } from '../ui/components/Fields';
 import { TagRow } from '../ui/components/Rows';
@@ -16,7 +17,6 @@ export default function Tags() {
   const [creating, setCreating] = useState(false);
   const rows = useMemo(() => {
     const out: { id: ID | null; depth: number; count: number }[] = [];
-    const tags = Object.values(index.db.tags).sort((a, b) => a.order - b.order);
     const count = (tagId: ID | null) =>
       Object.values(index.db.tasks).filter((task) => {
         if (tagId ? !task.tagIds.includes(tagId) : task.tagIds.length > 0) return false;
@@ -24,14 +24,7 @@ export default function Tags() {
         if (s.isGroup) return false;
         return filter === 'all' ? true : filter === 'remaining' ? s.remaining : s.available;
       }).length;
-    const visit = (parentId: ID | null, depth: number) => {
-      for (const tag of tags.filter((x) => x.parentId === parentId)) {
-        if (filter !== 'all' && tag.status === 'dropped') continue;
-        out.push({ id: tag.id, depth, count: count(tag.id) });
-        visit(tag.id, depth + 1);
-      }
-    };
-    visit(null, 0);
+    for (const { id, depth } of tagTree(index, filter === 'all')) out.push({ id, depth, count: count(id) });
     out.push({ id: null, depth: 0, count: count(null) });
     return out;
   }, [index, filter]);

@@ -16,6 +16,7 @@
  *  - An empty group matches everything; an empty "None" group matches everything too.
  */
 import { addDays, endOfDay, fromISO, isSameDay, startOfDay } from './dates';
+import { compareByOrder, orderSortKey } from './order';
 import { folderPath, type Row, type Section, tagPath } from './perspectives';
 import type { Index } from './status';
 import type {
@@ -279,10 +280,10 @@ function projectOrderKey(index: Index): (t: Task) => string {
     let guard = 0;
     // Within a folder the library lists sub-folders ("0…") before projects ("1…").
     while (f && guard++ < 64) {
-      parts.unshift(`0${String(f.order).padStart(6, '0')}`);
+      parts.unshift(`0${orderSortKey(f.order)}${f.id}`);
       f = f.parentId ? index.db.folders[f.parentId] : undefined;
     }
-    parts.push(`1${String(p?.order ?? 0).padStart(6, '0')}`);
+    parts.push(`1${orderSortKey(p?.order ?? 0)}${pid}`);
     const k = parts.join('.');
     cache.set(pid, k);
     return k;
@@ -316,7 +317,7 @@ export function sortTasks(index: Index, tasks: Task[], sortBy: PerspectiveSortBy
         c = nullsLast(a.estimatedMinutes, b.estimatedMinutes);
         break;
       case 'project':
-        c = cmp(proj(a), proj(b)) || a.order - b.order;
+        c = cmp(proj(a), proj(b)) || compareByOrder(a, b);
         break;
       case 'added':
       case 'modified':
@@ -327,7 +328,7 @@ export function sortTasks(index: Index, tasks: Task[], sortBy: PerspectiveSortBy
       default:
         c = nullsLast(dateKey(a), dateKey(b));
     }
-    return c || cmp(proj(a), proj(b)) || a.order - b.order || byTitle(a, b);
+    return c || cmp(proj(a), proj(b)) || compareByOrder(a, b) || byTitle(a, b);
   });
   return out;
 }

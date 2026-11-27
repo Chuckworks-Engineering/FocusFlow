@@ -86,8 +86,9 @@ src/
   app/              Expo Router routes (file-based): perspectives, project/[id], tag/[id], task/[id],
                     perspective/[id], perspective-edit/[id], settings…
   domain/           Pure TypeScript, no React: model, availability engine, ops (incl. batch),
-                    perspectives, custom perspectives, focus, reminders planner,
-                    date & quick-entry parsing. Unit tests in domain/__tests__ (vitest)
+                    perspectives, custom perspectives, focus, reminders planner, ordering,
+                    date & quick-entry parsing; sync/ (clocks, change capture, merge).
+                    Unit tests in __tests__ folders (vitest)
   store/            zustand store (undo/redo, selection, focus), persistence: storage.ts (AsyncStorage)
                     / storage.web.ts (IndexedDB), data and preferences under separate keys; sample data
   notifications/    expo-notifications scheduling and response handling (platform.web.ts is a no-op)
@@ -147,7 +148,7 @@ Done so far: core GTD (web), the Android parity pass (touch idioms, backups, ico
 
 1. **Run the on-device checklist** on a real Android phone and fix what turns up.
 2. **Drag-and-drop** reordering (needs a gesture library and on-device testing).
-3. **Sync** across devices: see the draft design in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
+3. **Sync** across devices (user-configurable WebDAV/Nextcloud or a self-hosted FocusFlow server, end-to-end encrypted, web first): the sync-ready data model and merge engine are done; transports, encryption and the Sync screen are next. See [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
 4. Repeating projects, calendar overlay in Forecast, reminders on web.
 
 ## License

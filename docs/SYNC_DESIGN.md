@@ -1,6 +1,12 @@
-# Sync design (draft for decision)
+# Sync design
 
-Status: **proposal**. Nothing here is implemented yet. The decisions needed from you are listed at the end.
+Status: **phases 1–2 implemented** (sync-ready data model and merge engine, no network yet). Phases 3–4 are next.
+
+## Decisions (agreed)
+
+1. **Sync target is user-configurable.** The first release offers **WebDAV / Nextcloud** and a **small self-hosted FocusFlow server**; more can be added later behind the same transport interface.
+2. **Web first**, Android closely after.
+3. **End-to-end encryption in the first release**: the server only ever stores encrypted change batches.
 
 ## Goals
 
@@ -24,7 +30,7 @@ Status: **proposal**. Nothing here is implemented yet. The decisions needed from
 - **Repeating actions** create the next occurrence with a new random id. If the same action is completed on two devices before they sync, you'd get two next occurrences. Sync needs a deterministic id for the next occurrence.
 - Device clocks can be wrong, so `modifiedAt` alone isn't a safe tiebreaker.
 
-## Proposed approach
+## Approach
 
 ### 1. Merge model: per-field "last writer wins" with hybrid logical clocks
 
@@ -36,31 +42,31 @@ Each record keeps, per field, the timestamp of its last change. On merge, for ea
 
 Concurrent edits to the **same field** keep the later one, so if you retitle the same action on two devices offline, one title wins. That seems acceptable for a personal task manager. The note field is the one place a text merge might be worth adding later.
 
-### 2. Model changes needed (one-time migration)
+### 2. Model changes (implemented in phase 1)
 
-| Change | Why |
-| --- | --- |
-| Tombstones: `deletedAt` (plus HLC) instead of removing records | Deletes must sync; tombstones can be compacted after all devices have seen them |
-| Fractional order keys (e.g. strings that sort between neighbours) instead of renumbering | A move changes only the moved record |
-| Deterministic id for the next occurrence of a repeat (derived from the action id and occurrence) | Completing on two devices yields one next occurrence, not two |
-| Per-field HLC metadata on every record | The merge model above |
-| A per-device id and a "last synced" cursor | Incremental sync |
+| Change | Why | Where |
+| --- | --- | --- |
+| Sync metadata **beside** the data: per-field HLC stamps, a device id, and a graveyard of deleted records' last values | Deletes must sync, and the merge needs a stamp per field. Keeping it out of the records means ops, undo and the UI need no changes | `src/domain/sync/replica.ts`, saved under `focusflow.sync.v1` |
+| Existence is a field (`_exists`) | A delete sets it to false. An undo or re-creation sets it to true and re-sends every field, so the record comes back intact on devices that dropped it | `replica.ts` |
+| Local changes captured by **diffing** the database before and after each change | Ops, undo/redo and imports can't forget to record a change | `recordLocalChanges`, called by the store |
+| **Fractional positions** (numbers between neighbours, ties broken by id) instead of renumbering siblings | A move changes only the moved record | `src/domain/order.ts`, used by `ops.ts` |
+| **Deterministic id** for the next occurrence of a repeat (derived from the completed action's id) | Completing the same action on two devices yields one next occurrence | `stableId` in `ids.ts`, `cloneSubtree` in `ops.ts` |
 
-Existing data migrates automatically: each field's clock starts from the record's `modifiedAt`.
+Existing data migrates automatically: on first start each device gets an id, and every field is stamped at its record's `modifiedAt`. Records saved without stamps (e.g. after a crash between the two writes) are stamped on the next start.
 
-### 3. Repair after merging
+### 3. Merged states are handled when reading, not rewritten
 
-Merging independent edits can produce states no single device created. A pure "repair" step runs after each merge:
+Merging independent edits can produce states no single device created. The draft proposed a "repair" step that rewrites data after merging. Instead, the readers tolerate these states, because rewriting would itself need syncing and could make devices disagree:
 
-- An action whose project was deleted elsewhere moves to the Inbox rather than vanishing. The same goes for a sub-action whose parent was deleted: it moves up a level.
-- Tag/folder cycles (A under B on one device, B under A on another) are broken deterministically.
-- Group completion ("complete with last action") is re-evaluated.
+- An action whose project was deleted elsewhere shows in the Inbox; one whose parent was deleted shows at the top level of its project. Outdenting it makes that real.
+- Parent cycles among actions, folders or tags (A under B on one device, B under A on another) are broken at the member with the smallest id, so every device shows the same tree (`src/domain/tree.ts`, used by `buildIndex`, the library and tag lists).
+- References to deleted tags are ignored where they're displayed.
 
-All of this belongs in `src/domain` with unit tests, including randomized tests that merge arbitrary edit sequences in different orders and check that every device converges to the same data.
+**Tests** (`src/domain/sync/__tests__`): unit tests for clocks and merging (concurrent edits to different fields, same field, delete vs edit, undo of a delete, duplicates and stale changes, a device with a clock ten years fast, repeats completed on two devices, merged parent cycles). Also a seeded randomized test: three devices with skewed clocks make random edits (create, edit, move, indent, reorder, complete, delete, tags, settings), changes are delivered partially, out of order and with duplicates, and every device must end with identical data and stamps. The suite runs 8 seeds; a one-off run of 300 seeds also passed.
 
 ### 4. What travels over the wire
 
-Each device appends its changes to a log: small batches of `{entity, id, field, value, hlc}`. Syncing means *push my changes since the last sync* and *pull everyone else's*, then merge and repair. Occasionally a device writes a **snapshot** so new devices don't replay the whole history, and old change batches can be pruned.
+A change is `{key, field, value, hlc}` (key = `collection/id`). Syncing means *push this device's changes since the last push* (`changesSince`, which reads current values from the stamps, so no outbox needs storing) and *pull everyone else's* (`applyRemoteChanges`). Occasionally a device writes a **snapshot** so new devices don't replay the whole history, and old change batches can be pruned.
 
 Because the merge is order-independent, the transport only has to store and deliver batches. That's what lets the transport be swappable (next section).
 
@@ -73,22 +79,28 @@ Because the merge is order-independent, the transport only has to store and deli
 | **C. Hosted backend (e.g. Supabase, Firebase)** | Store change batches in a managed database with its auth | No server to run; accounts and HTTPS handled | Third-party dependency and terms; data off your infrastructure; possible costs; some lock-in |
 | **D. A sync engine (e.g. PowerSync, Electric)** | Use a product built for local-first sync | Mature conflict handling | Built around a Postgres backend; reported licensing restrictions ("source-available") for some; much heavier than this app needs ([comparison](https://kanopylabs.com/blog/electric-sql-vs-powersync-vs-livestore-local-first), [overview](https://www.pistack.xyz/posts/2026-10-21-local-first-sync-engines-electricsql-powersync-triplit/)). These are blog comparisons, so verify against vendor docs before relying on them. |
 
-**Recommendation:** build the merge model in-house, behind a small transport interface. Then start with **A (WebDAV/Nextcloud)** if Android-first syncing with zero new servers matters most, or **B (self-hosted server)** if the web app must sync smoothly from day one. The data and merge code are identical either way; only the transport differs, and adding the other later is a contained change.
+**Chosen:** A and B, selectable in Settings, behind one small transport interface (put encrypted batches, list and get batches since a cursor). Because the web app comes first, the WebDAV option needs CORS enabled on the WebDAV server (or a same-origin proxy), which the setup instructions will cover; the FocusFlow server sends the right headers itself.
 
 ### Security
 
 - **Transport:** HTTPS only.
 - **Credentials:** stored with the OS's secure storage on Android, and kept in memory or the browser's credential store on web.
-- **Optional end-to-end encryption:** a passphrase encrypts change batches on the device, so the server only ever sees ciphertext. OmniFocus works this way. It's worth doing if the data lives on a server you don't fully trust. The Android crypto library still needs to be chosen and verified, so treat this as phase 4.
+- **End-to-end encryption (first release):** a passphrase, entered on each device, derives a key that encrypts every change batch and snapshot before upload (authenticated encryption). The server only ever sees ciphertext and file names. On web this uses the browser's WebCrypto API. On Android, the library still has to be chosen and verified against the installed Expo SDK, since that's not settled yet. Losing the passphrase means the synced copy can't be read, but each device still has its local data.
 
 ## Phased plan
 
-1. **Model migration (no network):** tombstones, fractional ordering, deterministic repeat ids, per-field HLC metadata, a schema v2 migration. Behaviour is unchanged for you; fully unit-tested.
-2. **Merge and repair engine (no network):** pure functions plus a convergence test suite (many simulated devices, random edits, random delivery order).
-3. **First transport** (your choice of A or B), with a Settings → Sync screen, status ("Synced 2 min ago", errors) and manual "Sync now"; background sync on app start, on return to the foreground, and periodically while open.
-4. **Hardening:** encryption (if chosen), snapshot and compaction, the second transport if wanted, and on-device testing with two phones plus the web app.
-
-Phases 1–2 are worthwhile even before the transport decision: they make the data model sync-ready and are testable here without any server.
+1. ✅ **Model migration (no network):** sync metadata, fractional ordering, deterministic repeat ids, automatic stamping of every local change.
+2. ✅ **Merge engine (no network):** `applyRemoteChanges`, robust readers, and the convergence test suite.
+3. **Sync on web:**
+   - the transport interface, with both a WebDAV and a FocusFlow-server implementation;
+   - end-to-end encryption of batches;
+   - a Settings → Sync screen (choose a target, enter credentials and passphrase), with status ("Synced 2 min ago", errors) and "Sync now";
+   - syncing on start, on returning to the app, after edits, and periodically while open;
+   - the FocusFlow server itself (small, open source, one Docker container).
+4. **Android, then hardening:**
+   - the same on Android (crypto library verified, credentials in secure storage);
+   - snapshots and graveyard compaction;
+   - on-device testing with two phones plus the web app.
 
 ## Risks and open points
 
@@ -96,10 +108,7 @@ Phases 1–2 are worthwhile even before the transport decision: they make the da
 - **Background sync on Android** is limited by the OS. Sync will run when the app opens or returns to the foreground, not on a fixed schedule while it's closed.
 - **Same-field conflicts** keep the later edit (see section 1).
 - **Clock-skew edge cases** are handled by HLC, but a device whose clock is wildly wrong can still "win" until it corrects. HLC limits the damage rather than eliminating it.
-
-## Decisions needed
-
-1. **Transport:** A (your WebDAV/Nextcloud), B (self-hosted FocusFlow server), or C (a hosted service)?
-2. **Web priority:** must the web app sync in the first release, or is Android ↔ Android/backup enough to start?
-3. **End-to-end encryption:** wanted in the first release, later, or not needed?
-4. **Go-ahead for phases 1–2** (model migration and merge engine) while the transport is decided?
+- **Array fields merge as a whole:** adding different tags to the same action on two devices keeps one device's list. A set-merge for tags can come later.
+- **Undo after a merge:** undo snapshots predate remote changes, so undoing after a sync could revert other devices' edits. Phase 3 will clear the undo history when remote changes are applied.
+- **Graveyard growth:** deleted records' last values are kept until compaction (phase 4).
+- **"Erase all data" and "Load sample data"** sync as deletes and creates on every device. The Sync screen will warn about this.

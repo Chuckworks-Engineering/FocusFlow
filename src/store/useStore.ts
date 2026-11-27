@@ -12,12 +12,13 @@ import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
+import { coverUnstamped, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
 import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
-import { PREFS_KEY } from './storageKeys';
+import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
 
 const UNDO_LIMIT = 100;
@@ -47,6 +48,8 @@ export interface UIState {
 
 interface Store extends UIState {
   db: Database;
+  /** Sync metadata: every local change is stamped here (see src/domain/sync). Not part of undo. */
+  sync: SyncMeta | null;
   hydrated: boolean;
   past: Database[];
   future: Database[];
@@ -125,11 +128,30 @@ function scheduleSave(db: Database) {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveRaw(JSON.stringify(db)).catch((e) => console.warn('FocusFlow: save failed', e));
+    const meta = useStore.getState().sync;
+    if (meta) saveRaw(JSON.stringify(meta), SYNC_KEY).catch((e) => console.warn('FocusFlow: sync metadata save failed', e));
   }, 300);
+}
+
+/** Stamps the difference between two databases as this device's changes (for sync). */
+function stamp(sync: SyncMeta | null, prev: Database, next: Database): SyncMeta | null {
+  return sync ? recordLocalChanges(sync, prev, next, Date.now()) : sync;
+}
+
+async function loadSyncMeta(db: Database): Promise<SyncMeta> {
+  try {
+    const raw = await loadRaw(SYNC_KEY);
+    const meta = raw ? (JSON.parse(raw) as SyncMeta) : null;
+    if (meta && meta.version === 1 && meta.deviceId && meta.clocks) return coverUnstamped(meta, db, Date.now());
+  } catch (e) {
+    console.warn('FocusFlow: could not load sync metadata; starting fresh', e);
+  }
+  return initSyncMeta(db, newDeviceId());
 }
 
 export const useStore = create<Store>((set, get) => ({
   db: emptyDatabase(),
+  sync: null,
   hydrated: false,
   past: [],
   future: [],
@@ -160,14 +182,16 @@ export const useStore = create<Store>((set, get) => ({
       db = sampleDatabase();
     }
     const prefs = await loadPrefs();
-    set({ db, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {} });
+    const sync = await loadSyncMeta(db);
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {} });
+    scheduleSave(db);
   },
 
   commit(fn) {
     const prev = get().db;
     const next = fn(prev);
     if (next === prev) return;
-    set((s) => ({ db: next, past: [...s.past.slice(-UNDO_LIMIT + 1), prev], future: [] }));
+    set((s) => ({ db: next, sync: stamp(s.sync, prev, next), past: [...s.past.slice(-UNDO_LIMIT + 1), prev], future: [] }));
     scheduleSave(next);
   },
 
@@ -175,7 +199,7 @@ export const useStore = create<Store>((set, get) => ({
     const { past, db, future } = get();
     if (!past.length) return;
     const prev = past[past.length - 1];
-    set({ db: prev, past: past.slice(0, -1), future: [db, ...future] });
+    set({ db: prev, sync: stamp(get().sync, db, prev), past: past.slice(0, -1), future: [db, ...future] });
     scheduleSave(prev);
   },
 
@@ -183,12 +207,12 @@ export const useStore = create<Store>((set, get) => ({
     const { past, db, future } = get();
     if (!future.length) return;
     const [next, ...rest] = future;
-    set({ db: next, past: [...past, db], future: rest });
+    set({ db: next, sync: stamp(get().sync, db, next), past: [...past, db], future: rest });
     scheduleSave(next);
   },
 
   replaceDatabase(db) {
-    set((s) => ({ db, past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    set((s) => ({ db, sync: stamp(s.sync, s.db, db), past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
     scheduleSave(db);
   },
 

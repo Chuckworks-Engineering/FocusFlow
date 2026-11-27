@@ -9,6 +9,7 @@ import {
   sortTasks,
 } from '../customPerspectives';
 import * as ops from '../ops';
+import { compareByOrder } from '../order';
 import { buildIndex } from '../status';
 import { type Database, emptyDatabase, type Perspective, type PerspectiveRule } from '../types';
 
@@ -226,7 +227,9 @@ describe('perspective ops', () => {
     [db, b] = ops.createPerspective(db, { title: 'B' }, NOW);
     expect(db.perspectives[b].order).toBe(1);
     db = ops.shiftPerspective(db, b, -1, NOW);
-    expect(db.perspectives[b].order).toBe(0);
+    // Only the moved perspective changes position; it now sorts first.
+    expect(Object.values(db.perspectives).sort(compareByOrder).map((p) => p.id)).toEqual([b, a]);
+    expect(db.perspectives[a].order).toBe(0);
     let c: string;
     [db, c] = ops.duplicatePerspective(db, a, NOW);
     expect(db.perspectives[c].title).toBe('A copy');

@@ -16,6 +16,8 @@
  *    due date is the earliest of its own and its containers'.
  */
 import { addDays, endOfDay, fromISO } from './dates';
+import { compareByOrder } from './order';
+import { brokenParentLinks, effectiveParentId } from './tree';
 import type { Database, ID, Project, Tag, Task } from './types';
 
 export type BlockReason = 'deferred' | 'sequential' | 'onHold' | 'parent' | null;
@@ -64,7 +66,7 @@ export interface Index {
   projectInfo(projectId: ID): ProjectStatusInfo;
 }
 
-const byOrder = (a: { order: number }, b: { order: number }) => a.order - b.order;
+const byOrder = compareByOrder;
 
 function earliest(a: Date | null, b: Date | null): Date | null {
   if (!a) return b;
@@ -99,16 +101,21 @@ function folderChainDropped(db: Database, folderId: ID | null): boolean {
 }
 
 export function buildIndex(db: Database, now: Date = new Date()): Index {
+  // Parent links that are safe to follow: a missing parent or a cycle (possible after
+  // merging edits from two devices) makes the task top-level in its project.
+  const brokenParents = brokenParentLinks(db.tasks);
+  const parentOf = (t: Task): ID | null => effectiveParentId(db.tasks, brokenParents, t.id);
   const childrenOfTask = new Map<ID, Task[]>();
   const rootsOfProject = new Map<ID, Task[]>();
   const inboxRoots: Task[] = [];
   const projectsInFolder = new Map<string, Project[]>();
 
   for (const t of Object.values(db.tasks)) {
-    if (t.parentId && db.tasks[t.parentId]) {
-      const arr = childrenOfTask.get(t.parentId) ?? [];
+    const parentId = parentOf(t);
+    if (parentId) {
+      const arr = childrenOfTask.get(parentId) ?? [];
       arr.push(t);
-      childrenOfTask.set(t.parentId, arr);
+      childrenOfTask.set(parentId, arr);
     } else if (t.projectId && db.projects[t.projectId]) {
       const arr = rootsOfProject.get(t.projectId) ?? [];
       arr.push(t);
@@ -137,13 +144,15 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
     p.status !== 'completed' && p.status !== 'dropped' && !folderChainDropped(db, p.folderId);
 
   const siblingsOf = (t: Task): Task[] => {
-    if (t.parentId && db.tasks[t.parentId]) return childrenOfTask.get(t.parentId) ?? [];
+    const pid = parentOf(t);
+    if (pid) return childrenOfTask.get(pid) ?? [];
     if (t.projectId && db.projects[t.projectId]) return rootsOfProject.get(t.projectId) ?? [];
     return inboxRoots;
   };
 
   const containerIsSequential = (t: Task): boolean => {
-    if (t.parentId && db.tasks[t.parentId]) return db.tasks[t.parentId].childOrdering === 'sequential';
+    const pid = parentOf(t);
+    if (pid) return db.tasks[pid].childOrdering === 'sequential';
     if (t.projectId && db.projects[t.projectId]) return db.projects[t.projectId].type === 'sequential';
     return false;
   };
@@ -154,7 +163,8 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
     const cached = statusCache.get(id);
     if (cached) return cached;
     const t = db.tasks[id];
-    const parent = t.parentId ? db.tasks[t.parentId] : undefined;
+    const pid = parentOf(t);
+    const parent = pid ? db.tasks[pid] : undefined;
     const project = !parent && t.projectId ? db.projects[t.projectId] : undefined;
     const parentStatus = parent ? status(parent.id) : null;
 

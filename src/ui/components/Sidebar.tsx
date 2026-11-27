@@ -2,6 +2,7 @@ import { router, usePathname } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { perspectiveCount } from '../../domain/customPerspectives';
+import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
@@ -16,7 +17,7 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
   const custom = useMemo(
     () =>
       Object.values(index.db.perspectives)
-        .sort((a, b) => a.order - b.order)
+        .sort(compareByOrder)
         .map((p) => ({ p, count: perspectiveCount(index, p) })),
     [index],
   );
