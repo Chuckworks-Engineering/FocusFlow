@@ -244,7 +244,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
             label="Add sub-action"
             icon="add"
             onPress={() => {
-              useStore.getState().addTask({ parentId: taskId }, wide);
+              useStore.getState().addTask({ parentId: taskId }, true);
               if (!wide) router.back();
             }}
           />
@@ -261,6 +261,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
           onPress={() => {
             commit((db) => ops.deleteTask(db, taskId));
             useStore.getState().select(null);
+            useStore.getState().notify(`Deleted “${task.title || 'Untitled'}”`);
             if (!wide && router.canGoBack()) router.back();
           }}
         />
@@ -385,6 +386,7 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
           onPress={() => {
             commit((db) => ops.deleteProject(db, projectId));
             useStore.getState().selectProject(null);
+            useStore.getState().notify(`Deleted project “${p.title || 'Untitled'}”`);
             if (router.canGoBack()) router.back();
             else router.replace('/projects');
           }}

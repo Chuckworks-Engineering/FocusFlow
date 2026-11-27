@@ -31,6 +31,10 @@ export interface UIState {
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
+  /** Task whose long-press action menu is open. */
+  actionSheetTaskId: ID | null;
+  /** Transient message with an Undo action (Material "snackbar"). */
+  toast: { id: number; message: string } | null;
 }
 
 interface Store extends UIState {
@@ -47,6 +51,8 @@ interface Store extends UIState {
   replaceDatabase(db: Database): void;
 
   setUI(patch: Partial<UIState>): void;
+  /** Shows a snackbar offering Undo for the last change. */
+  notify(message: string): void;
   select(taskId: ID | null): void;
   selectProject(projectId: ID | null): void;
   toggleCollapsed(id: ID): void;
@@ -94,6 +100,8 @@ export const useStore = create<Store>((set, get) => ({
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
+  actionSheetTaskId: null,
+  toast: null,
 
   async hydrate() {
     if (get().hydrated) return;
@@ -140,6 +148,10 @@ export const useStore = create<Store>((set, get) => ({
 
   setUI(patch) {
     set(patch);
+  },
+
+  notify(message) {
+    set({ toast: { id: Date.now(), message } });
   },
 
   select(taskId) {

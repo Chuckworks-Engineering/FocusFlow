@@ -45,4 +45,6 @@ Docs: https://docs.expo.dev/eas/index.md
 - Business rules live in `src/domain/` (pure TS, no React/RN imports) and must stay unit-tested: `npm test`.
 - All data changes go through `useStore().commit(db => ops.someOp(db, ...))` so undo/redo and persistence work.
 - Platform storage: `src/store/storage.ts` (native) vs `storage.web.ts` (web), resolved by Metro's platform extensions.
+- Tests: `npm run test:domain` (vitest, `src/domain/**/*.test.ts`) and `npm run test:android` (jest-expo/android, `src/**/*.native.test.tsx`). In @testing-library/react-native v14, `fireEvent` is async: always `await` it.
+- `npx expo install` needs api.expo.dev; if it's blocked, `EXPO_OFFLINE=1 npx expo install <pkg>` uses the SDK's bundled version table.
 - Run `npm test`, `npm run typecheck`, and `npm run build:web` before declaring work done.

@@ -69,7 +69,7 @@ export function Screen({
       {!wide && fab && (
         <Pressable
           onPress={() => useStore.getState().setUI({ quickEntryOpen: true })}
-          accessibilityLabel="New action"
+          accessibilityLabel="Quick entry"
           style={[styles.fab, { backgroundColor: t.accent, bottom: insets.bottom + 20 }]}
         >
           <Icon name="add" size={30} color={t.accentText} />

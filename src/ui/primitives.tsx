@@ -19,7 +19,10 @@ export function useIsWide(): boolean {
 /** Removes the browser focus ring from text inputs on web. */
 export const noOutline: TextStyle = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : {};
 
-/** Pressable with hover feedback on web/desktop. */
+/** Material ripple used for touch feedback on Android (ignored elsewhere). */
+const RIPPLE = { color: 'rgba(127,127,127,0.18)' };
+
+/** Pressable with hover feedback on web/desktop and a ripple on Android. */
 export function HoverPressable({
   style,
   hoverStyle,
@@ -33,6 +36,7 @@ export function HoverPressable({
   const [hover, setHover] = useState(false);
   return (
     <Pressable
+      android_ripple={RIPPLE}
       {...rest}
       onHoverIn={(e) => {
         setHover(true);
@@ -75,6 +79,7 @@ export function IconButton({
       disabled={disabled}
       style={[styles.iconButton, disabled && { opacity: 0.35 }, style]}
       hoverStyle={{ backgroundColor: t.hover }}
+      android_ripple={{ ...RIPPLE, borderless: true, radius: 20 }}
     >
       <Icon name={name} size={size} color={color} />
     </HoverPressable>
@@ -165,7 +170,7 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={[styles.segment, active && { backgroundColor: t.surface, shadowOpacity: 0.08 }]}
+            style={[styles.segment, active && { backgroundColor: t.surface, shadowOpacity: 0.08, elevation: 1 }]}
           >
             <Text style={{ fontSize: font.small, color: active ? t.text : t.textSecondary, fontWeight: active ? '600' : '400' }}>
               {o.label}

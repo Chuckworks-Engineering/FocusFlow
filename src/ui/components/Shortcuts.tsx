@@ -97,6 +97,7 @@ export function useKeyboardShortcuts() {
         handled();
         const i = visibleOrder.indexOf(sel);
         s.commit((db) => ops.deleteTask(db, sel));
+        s.notify(`Deleted “${task.title || 'Untitled'}”`);
         s.select(visibleOrder[i + 1] ?? visibleOrder[i - 1] ?? null);
       }
     };
@@ -110,7 +111,7 @@ export function ShortcutsHelp() {
   const open = useStore((s) => s.shortcutsOpen);
   const close = () => useStore.getState().setUI({ shortcutsOpen: false });
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <Pressable style={styles.backdrop} onPress={close}>
         <View style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Text style={[styles.title, { color: t.text }]}>Keyboard Shortcuts</Text>

@@ -6,11 +6,16 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.0",
+    "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.15",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
+    "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -20,7 +25,11 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3",
     "vitest": "^3.2.7"
   },
@@ -29,9 +38,21 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "vitest run",
+    "test": "vitest run && jest",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export --platform web"
+    "build:web": "expo export --platform web",
+    "test:domain": "vitest run",
+    "test:android": "jest",
+    "build:android:apk": "npx eas-cli@latest build -p android --profile preview"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo/android",
+    "testMatch": [
+      "<rootDir>/src/**/*.native.test.tsx"
+    ],
+    "setupFiles": [
+      "<rootDir>/jest.setup.js"
+    ]
+  }
 }

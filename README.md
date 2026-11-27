@@ -34,7 +34,6 @@ Implemented and verified in a browser (desktop and phone widths, light and dark)
 - Multi-select and batch editing
 - Repeating **projects** (repeating actions work)
 - Calendar events in Forecast, location-based tags, attachments, scripting/automation, TaskPaper import/export
-- Backup export/import **on Android** (web only for now)
 
 ## Rules of the availability engine
 
@@ -62,26 +61,43 @@ src/
 ```bash
 npm install
 npm run web          # dev server for the browser
-npm test             # domain unit tests
+npm test             # domain unit tests (vitest) + Android render tests (jest-expo)
 npm run typecheck
 npm run build:web    # static export to dist/
 ```
 
 ### Android
 
-Android uses the same codebase. It hasn't been built or run on a device or emulator yet; the build environment used so far had no Android SDK. To try it:
+Android uses the same codebase. Android-specific additions so far: long-press action menu, an Undo snackbar after completing or deleting, Material ripple feedback, native confirmation dialogs, backup export through the system share sheet and import through the system file picker, edge-to-edge dialogs, FocusFlow launcher/adaptive/themed icons, light and dark splash screens, and a trimmed permission list.
+
+**How it's verified without a device:** `npm run test:android` renders every route with the `jest-expo/android` preset (Platform.OS = android, native-module mocks, phone-sized window) and exercises completion, quick entry, the long-press menu, Undo and confirmation dialogs. `npx expo export --platform android` checks the Hermes bundle compiles, and `npx expo prebuild -p android` was used to inspect the generated manifest and resources.
+
+**It has not yet been run on a real device or emulator.** To try it:
 
 ```bash
-npx expo start --android            # with Expo Go or an emulator
-# or a standalone build via EAS:
-npx eas-cli@latest build -p android --profile preview
+npx expo start              # then scan the QR code with Expo Go on your phone
+# or build an installable APK in the cloud (needs a free Expo account):
+npm run build:android:apk   # EAS "preview" profile -> .apk download link
 ```
 
-Expect some Android-specific polish work (keyboard handling, back gesture, touch targets) on first run.
+`blockedPermissions` and the splash/icon config only take effect in real builds, not in Expo Go.
+
+#### On-device checklist (couldn't be verified here)
+
+- [ ] Keyboard doesn't cover the inspector fields, inline title editing or Quick Entry (edge-to-edge + `adjustResize`)
+- [ ] Return key on the inline editor creates the next action and the keyboard stays up
+- [ ] System back closes the action menu / dialogs, returns from action details, exits from Home
+- [ ] Blocked actions show a dashed checkbox ring (Android dashed borders with radius)
+- [ ] Ripple and long-press (350 ms) feel right
+- [ ] Export backup → share sheet → save to Files/Drive; Import backup → pick that file
+- [ ] Icons (Ionicons font) load in a release build; launcher, themed (monochrome) icon and splash look right
+- [ ] Dark mode follows the system setting
+- [ ] Tablets/foldables at ≥ 900 dp switch to the three-pane layout
+- [ ] Scrolling stays smooth with a few hundred actions
 
 ## Roadmap (proposed)
 
-1. **Android parity pass**: run on device, fix platform issues, Android export/import, notifications.
+1. **Android parity pass**: ~~export/import, touch idioms, icons, config~~ done; still to do: run the on-device checklist above, then **due-date notifications** (needs `expo-notifications` and on-device testing).
 2. **Sync**: e.g. a small server or a hosted backend with per-record timestamps and last-writer-wins merging.
 3. **Custom perspectives**, Focus mode, multi-select, drag-and-drop.
 4. Repeating projects, notifications, calendar overlay in Forecast.

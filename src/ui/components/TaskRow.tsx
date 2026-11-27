@@ -96,6 +96,8 @@ export const TaskRow = memo(function TaskRow({
   return (
     <HoverPressable
       onPress={onPressRow}
+      onLongPress={() => store.setUI({ actionSheetTaskId: taskId })}
+      delayLongPress={350}
       style={[
         styles.row,
         { paddingLeft: 30 + depth * INDENT, borderBottomColor: t.border },
@@ -103,6 +105,7 @@ export const TaskRow = memo(function TaskRow({
       ]}
       hoverStyle={!selected && { backgroundColor: t.hover }}
       accessibilityLabel={task.title || 'Untitled action'}
+      accessibilityHint="Long press for more actions"
     >
       <View style={styles.disclosure}>
         {hasChildren && (
@@ -114,7 +117,10 @@ export const TaskRow = memo(function TaskRow({
       <Checkbox
         status={status}
         flagged={status.effectiveFlagged}
-        onToggle={() => store.commit((db) => ops.toggleTaskComplete(db, taskId))}
+        onToggle={() => {
+          store.commit((db) => ops.toggleTaskComplete(db, taskId));
+          if (!task.completedAt) store.notify(`Completed “${task.title || 'Untitled'}”${task.repeat ? ' (next one scheduled)' : ''}`);
+        }}
       />
       <View style={styles.body}>
         {editing ? (

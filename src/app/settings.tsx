@@ -2,47 +2,16 @@ import type React from 'react';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { parseTimeOfDay } from '../domain/dates';
-import { type Database, emptyDatabase, type Settings } from '../domain/types';
-import { migrate, useStore } from '../store/useStore';
+import { emptyDatabase, type Settings } from '../domain/types';
+import { useStore } from '../store/useStore';
+import { exportBackup, importBackup } from '../ui/backup';
+import { confirm } from '../ui/confirm';
 import { sampleDatabase } from '../store/sample';
 import { CommitInput } from '../ui/components/Fields';
 import { Screen } from '../ui/components/Screen';
 import { SHORTCUTS } from '../ui/components/Shortcuts';
 import { Button, FieldLabel, Segmented } from '../ui/primitives';
 import { font, radius, space, useTheme } from '../ui/theme';
-
-function exportJson(db: Database) {
-  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `focusflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function importJson(onLoad: (db: Database) => void, onError: (msg: string) => void) {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'application/json,.json';
-  input.onchange = async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== 'object' || !('tasks' in parsed)) throw new Error('Not a FocusFlow backup');
-      onLoad(migrate(parsed));
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-    }
-  };
-  input.click();
-}
-
-function confirmAction(message: string): boolean {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') return window.confirm(message);
-  return true;
-}
 
 export default function SettingsScreen() {
   const t = useTheme();
@@ -105,38 +74,43 @@ export default function SettingsScreen() {
             so export a backup regularly.
           </Text>
           <View style={styles.buttons}>
-            {Platform.OS === 'web' ? (
-              <>
-                <Button title="Export backup (JSON)" icon="download-outline" onPress={() => exportJson(useStore.getState().db)} />
-                <Button
-                  title="Import backup…"
-                  icon="cloud-upload-outline"
-                  onPress={() =>
-                    importJson(
-                      (db) => {
-                        if (confirmAction('Replace all current data with this backup? (You can undo.)')) {
-                          s.replaceDatabase(db);
-                          setMessage('Backup imported.');
-                        }
-                      },
-                      (err) => setMessage(`Import failed: ${err}`),
-                    )
+            <Button
+              title={Platform.OS === 'web' ? 'Export backup (JSON)' : 'Export / share backup'}
+              icon="download-outline"
+              onPress={() => exportBackup(useStore.getState().db).catch((e) => setMessage(`Export failed: ${e instanceof Error ? e.message : e}`))}
+            />
+            <Button
+              title="Import backup…"
+              icon="cloud-upload-outline"
+              onPress={async () => {
+                try {
+                  const db = await importBackup();
+                  if (!db) return;
+                  if (await confirm('Import backup?', 'This replaces all current data. You can undo it until the app restarts.', 'Replace', true)) {
+                    s.replaceDatabase(db);
+                    setMessage('Backup imported.');
                   }
-                />
-              </>
-            ) : (
-              <Text style={[styles.help, { color: t.textTertiary }]}>Export and import on Android are planned; use the web app for backups for now.</Text>
-            )}
+                } catch (e) {
+                  setMessage(`Import failed: ${e instanceof Error ? e.message : e}`);
+                }
+              }}
+            />
             <Button
               title="Load sample data"
               icon="sparkles-outline"
-              onPress={() => confirmAction('Replace all current data with the sample data? (You can undo.)') && s.replaceDatabase(sampleDatabase())}
+              onPress={async () => {
+                if (await confirm('Load sample data?', 'This replaces all current data. You can undo it until the app restarts.', 'Replace', true))
+                  s.replaceDatabase(sampleDatabase());
+              }}
             />
             <Button
               title="Erase all data"
               kind="danger"
               icon="trash-outline"
-              onPress={() => confirmAction('Erase everything? (You can undo until you reload.)') && s.replaceDatabase(emptyDatabase())}
+              onPress={async () => {
+                if (await confirm('Erase everything?', 'All projects, actions and tags will be deleted. You can undo it until the app restarts.', 'Erase', true))
+                  s.replaceDatabase(emptyDatabase());
+              }}
             />
           </View>
           {message && <Text style={[styles.help, { color: t.accent }]}>{message}</Text>}

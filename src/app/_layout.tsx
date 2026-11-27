@@ -8,6 +8,8 @@ import { InspectorPane } from '../ui/components/Inspector';
 import { QuickEntry } from '../ui/components/QuickEntry';
 import { ShortcutsHelp, useKeyboardShortcuts } from '../ui/components/Shortcuts';
 import { Sidebar } from '../ui/components/Sidebar';
+import { Snackbar } from '../ui/components/Snackbar';
+import { TaskActionSheet } from '../ui/components/TaskActionSheet';
 import { useIsWide } from '../ui/primitives';
 import { useTheme } from '../ui/theme';
 
@@ -54,8 +56,10 @@ export default function RootLayout() {
           stack
         )}
       </View>
+      <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />
+      <TaskActionSheet />
     </SafeAreaProvider>
   );
 }
