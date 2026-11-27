@@ -108,7 +108,8 @@ jobs:
           FOCUSFLOW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           # Give Gradle more memory than the template default (last value wins).
-          echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> gradle.properties
+          # The generated file has no trailing newline, so start with one.
+          printf '\norg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m\n' >> gradle.properties
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="$ARCHITECTURES"
 
       - name: Collect APK
