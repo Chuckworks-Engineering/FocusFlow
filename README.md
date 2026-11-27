@@ -147,7 +147,7 @@ Done so far: core GTD (web), the Android parity pass (touch idioms, backups, ico
 
 1. **Run the on-device checklist** on a real Android phone and fix what turns up.
 2. **Drag-and-drop** reordering (needs a gesture library and on-device testing).
-3. **Sync** across devices, e.g. a small server or hosted backend with per-record timestamps and last-writer-wins merging.
+3. **Sync** across devices: see the draft design in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
 4. Repeating projects, calendar overlay in Forecast, reminders on web.
 
 ## License
