@@ -42,9 +42,14 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## FocusFlow project notes
 
+See `README.md` for features and rules, and `docs/RELEASING.md` for Android builds.
+
 - Business rules live in `src/domain/` (pure TS, no React/RN imports) and must stay unit-tested: `npm test`.
-- All data changes go through `useStore().commit(db => ops.someOp(db, ...))` so undo/redo and persistence work.
-- Platform storage: `src/store/storage.ts` (native) vs `storage.web.ts` (web), resolved by Metro's platform extensions.
-- Tests: `npm run test:domain` (vitest, `src/domain/**/*.test.ts`) and `npm run test:android` (jest-expo/android, `src/**/*.native.test.tsx`). In @testing-library/react-native v14, `fireEvent` is async: always `await` it.
-- `npx expo install` needs api.expo.dev; if it's blocked, `EXPO_OFFLINE=1 npx expo install <pkg>` uses the SDK's bundled version table.
+- All data changes go through `useStore().commit(db => ops.someOp(db, ...))`, so undo/redo and persistence work. Batch actions use the `*Many` ops so a batch is one undo step.
+- Indexes: `useIndex()` respects Focus (use it for anything displayed as a list or count); `useFullIndex()` ignores it (use it for inspectors, pickers and anything opened by id).
+- Persistence: data under `DB_KEY` and view preferences (focus, view filters) under `PREFS_KEY` (`src/store/storageKeys.ts`). Preferences aren't part of undo or backups.
+- Platform files resolved by Metro: `storage.ts` / `storage.web.ts`, `backup.ts` / `backup.web.ts`, `notifications/platform.ts` / `platform.web.ts`.
+- Tests: `npm run test:domain` (vitest: `src/domain/**/*.test.ts`, `plugins/**/*.test.js`) and `npm run test:android` (jest-expo/android: `src/**/*.native.test.tsx`; `expo-notifications` is mocked by `test/mockNotifications.js`). In @testing-library/react-native v14, `fireEvent` is async, and state changes outside events should be wrapped in `await act(async () => …)`: synchronous `act` doesn't flush.
+- Web keyboard shortcuts (`src/ui/components/Shortcuts.tsx`) listen in the capture phase, so Space/Enter on a focused task row isn't swallowed by React Native Web's press handling.
+- Network: if docs.expo.dev / api.expo.dev are blocked, verify APIs against the installed packages' `.d.ts` files and source instead of memory, and use `EXPO_OFFLINE=1 npx expo install <pkg>` (the SDK's bundled version table).
 - Run `npm run lint`, `npm test`, `npm run typecheck`, and `npm run build:web` before declaring work done. Lint includes React's compiler-era hook rules: no setState in effects for syncing props (use `src/ui/useResettable.ts`), no refs or `Date.now()` during render.

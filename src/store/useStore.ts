@@ -13,7 +13,7 @@ import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
 import { buildIndex, type Index } from '../domain/status';
-import { toISO, withTime } from '../domain/dates';
+import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
 import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
@@ -360,9 +360,4 @@ export function useMinuteTick(): number {
 export function useFilter(p: PerspectiveId): ViewFilter {
   const f = useStore((s) => s.filters[p]);
   return f ?? PERSPECTIVES.find((x) => x.id === p)?.defaultFilter ?? 'remaining';
-}
-
-/** Default time applied when a date is chosen from a quick-pick button. */
-export function applyDefaultTime(d: Date, kind: 'due' | 'defer', db: Database): Date {
-  return withTime(d, kind === 'due' ? db.settings.defaultDueTime : db.settings.defaultDeferTime);
 }

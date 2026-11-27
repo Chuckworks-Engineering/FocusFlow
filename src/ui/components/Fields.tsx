@@ -281,10 +281,6 @@ export function PickerField(props: {
   );
 }
 
-export const fieldStyles = StyleSheet.create({
-  field: { marginBottom: space.lg },
-});
-
 const styles = StyleSheet.create({
   field: { marginBottom: space.lg },
   input: {

@@ -136,25 +136,6 @@ export function projectSections(index: Index, projectId: ID, filter: ViewFilter,
   ];
 }
 
-/** All projects expanded with their tasks, grouped by folder path. */
-export function allProjectsSections(index: Index, filter: ViewFilter, collapsed: Set<ID>): Section[] {
-  const out: Section[] = [];
-  for (const row of libraryRows(index, filter)) {
-    if (row.kind !== 'project') continue;
-    const p = index.db.projects[row.projectId];
-    out.push({
-      key: `p:${p.id}`,
-      title: p.title || 'Untitled Project',
-      subtitle: folderPath(index, p.folderId),
-      addTarget: { projectId: p.id, parentId: null },
-      rows: collapsed.has(p.id)
-        ? []
-        : outlineRows(index, index.rootsOfProject.get(p.id) ?? [], filter, collapsed),
-    });
-  }
-  return out;
-}
-
 export function folderPath(index: Index, folderId: ID | null): string | undefined {
   const parts: string[] = [];
   let f = folderId ? index.db.folders[folderId] : undefined;

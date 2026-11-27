@@ -7,7 +7,7 @@ The **Android APK** GitHub Actions workflow (`.github/workflows/android-release.
 1. On GitHub, open **Actions → Android APK → Run workflow**, pick the branch, and run it.
 2. When it finishes (roughly 15–25 minutes), open the run and download the **FocusFlow-x.y.z-dev.N** artifact. It's a .zip containing the APK.
 
-Artifacts are kept for 30 days. GitHub only offers **Run workflow** for workflows on the repository's default branch.
+Artifacts are kept for 30 days, and downloading one requires being signed in to GitHub. GitHub only offers **Run workflow** for workflows on the repository's default branch.
 
 ## Publishing a release (e.g. v1.0)
 
@@ -16,11 +16,11 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow runs the tests, builds the APK, and creates a **GitHub Release** named "FocusFlow 1.0.0" with `FocusFlow-1.0.0.apk` and its SHA-256 checksum attached. Tags with a suffix, like `v1.1.0-beta.1`, are marked as pre-releases.
+The workflow runs lint, the typecheck and the tests, builds the APK, and creates a **GitHub Release** named "FocusFlow 1.0.0" with `FocusFlow-1.0.0.apk` and its SHA-256 checksum attached. Tags with a suffix, like `v1.1.0-beta.1`, are marked as pre-releases.
 
 ## Installing on your phone
 
-1. On the phone, open the release page (or the downloaded artifact) and download the `.apk`.
+1. On the phone, open the release page (or the downloaded artifact) and download the `.apk`. If the repository is private, you need to be signed in to GitHub in the phone's browser.
 2. Open it. Android asks you to allow your browser or file manager to **install unknown apps**; allow it for that app only.
 3. Google Play Protect may warn that the app is unrecognised, since it isn't from the Play Store. Choose to install anyway.
 
