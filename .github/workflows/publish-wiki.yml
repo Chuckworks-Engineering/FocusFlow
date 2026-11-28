@@ -1,0 +1,30 @@
+# Publishes docs/wiki/ to the GitHub wiki whenever it changes on main
+# (or on demand from the Actions tab). Uses scripts/publish-wiki.sh.
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/wiki/**
+      - docs/assets/screenshots/**
+      - scripts/publish-wiki.sh
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/publish-wiki.sh

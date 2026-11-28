@@ -114,7 +114,7 @@ These are FocusFlow's own definitions. Each lives in a pure, unit-tested module 
 
 ## Documentation and the wiki
 
-- The user guide is written in [`docs/wiki/`](wiki/) and published to the GitHub wiki with `scripts/publish-wiki.sh` (`--dry-run` shows the changes first). Edit the files here, not on GitHub: publishing replaces the wiki's pages.
+- The user guide is written in [`docs/wiki/`](wiki/). The **Publish wiki** workflow (`.github/workflows/publish-wiki.yml`) copies it to the GitHub wiki whenever it changes on `main`, and can be run by hand from the Actions tab. `scripts/publish-wiki.sh` does the same from your machine (`--dry-run` shows the changes first). Edit the files here, not on GitHub: publishing replaces the wiki's pages.
 - Screenshots live in `docs/assets/screenshots/` and are copied into the wiki's `images/` when publishing. Retake them when the UI changes visibly.
 - `docs/assets/social-preview.png` is the repository's social preview image (Settings → General → Social preview).
 - Update [CHANGELOG.md](../CHANGELOG.md) under **Unreleased** as you go.
