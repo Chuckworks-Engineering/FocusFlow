@@ -19,6 +19,8 @@ Call Alex about budget #calls #work ::Q1 Planning ! @due(fri 3pm) @defer(wed) @e
 
 Anything else is the title. Without a project, the action goes to the Inbox.
 
+The same shorthand works in the **Add action…** row at the end of the Inbox, projects, tags and Flagged. There the action goes into that list (the project or tag you're looking at, or flagged), unless the shorthand says otherwise. After Enter, the row is ready for the next one.
+
 ## Keyboard shortcuts (web)
 
 Press **?** in the app for this list.
