@@ -12,7 +12,7 @@ jest.mock('../../modules/focusflow-widget', () => ({ FocusFlowWidget: { setToday
 
 const sent = () => mockSetToday.mock.calls.map(([json]) => JSON.parse(json));
 
-test('sends Today to the widget at startup and after changes, only when it changed', async () => {
+test('sends Today and the Inbox to the widget at startup and after changes, only when they changed', async () => {
   resetWidgetBridge();
   useStore.setState({ hydrated: false, past: [], future: [], toast: null });
   await renderRouter('./src/app', { initialUrl: '/inbox' });
@@ -21,7 +21,7 @@ test('sends Today to the widget at startup and after changes, only when it chang
   });
   expect(sent().length).toBe(1);
   const before = sent()[0];
-  expect(before).toMatchObject({ v: 1, scheme: 'focusflow' });
+  expect(before).toMatchObject({ v: 2, scheme: 'focusflow' });
 
   await act(async () => {
     useStore.getState().commit((db) => ops.createTask(db, { title: 'Pay rent', flagged: true })[0]);
@@ -32,12 +32,14 @@ test('sends Today to the widget at startup and after changes, only when it chang
   });
   expect(sent().length).toBe(2);
   const after = sent()[1];
-  expect(after.count).toBe(before.count + 1);
-  expect(after.items.length).toBeLessThanOrEqual(5);
+  expect(after.today.count).toBe(before.today.count + 1);
+  expect(after.inbox.count).toBe(before.inbox.count + 1);
+  expect(after.today.items.length).toBeLessThanOrEqual(5);
 
-  // A change that doesn't affect Today isn't sent again.
+  // A change that affects neither list (an undated action in a project) isn't sent again.
+  const projectId = Object.values(useStore.getState().db.projects).find((p) => p.status === 'active')!.id;
   await act(async () => {
-    useStore.getState().commit((db) => ops.createTask(db, { title: 'Someday thing' })[0]);
+    useStore.getState().commit((db) => ops.createTask(db, { title: 'Someday thing', projectId })[0]);
   });
   await act(async () => {
     jest.advanceTimersByTime(WIDGET_DEBOUNCE_MS + 10);

@@ -6,4 +6,5 @@
   <color name="focusflow_widget_accent">#F0C24B</color>
   <color name="focusflow_widget_overdue">#FF6961</color>
   <color name="focusflow_widget_divider">#24FFFFFF</color>
+  <color name="focusflow_widget_tab">#24FFFFFF</color>
 </resources>

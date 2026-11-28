@@ -4,7 +4,7 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** Lets the app hand the Today widget its data (JSON from todayWidgetData()) and redraw it. */
+/** Lets the app hand the widget its data (JSON from widgetData(): Today and Inbox) and redraw it. */
 class FocusFlowWidgetModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FocusFlowWidget")

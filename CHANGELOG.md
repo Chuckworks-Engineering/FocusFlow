@@ -5,6 +5,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **Widget: Today or Inbox.** Tabs in the widget's header switch it between Today and your Inbox (each widget remembers its choice, so you can place one of each). Tapping the selected tab opens that list. The widget is now called *FocusFlow* in the widget picker.
 - **Dictation:** a microphone in Quick Entry and the **Add action…** row turns speech into the action's text, shown as you speak. Recognition happens on the device when the phone has the language installed; otherwise the app says that the phone's (or browser's) speech service may send the audio to its provider. Needs the microphone permission on Android (asked the first time).
 
 ## 1.6.0 — 2026-11-28
