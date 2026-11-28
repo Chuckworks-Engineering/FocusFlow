@@ -165,6 +165,13 @@ export interface Perspective extends Base {
   sortBy: PerspectiveSortBy;
 }
 
+/** A reference note (Tools → Notes). The body is Markdown. */
+export interface Note extends Base {
+  title: string;
+  body: string;
+  pinned: boolean;
+}
+
 export interface Database {
   schemaVersion: number;
   tasks: Record<ID, Task>;
@@ -172,6 +179,7 @@ export interface Database {
   folders: Record<ID, Folder>;
   tags: Record<ID, Tag>;
   perspectives: Record<ID, Perspective>;
+  notes: Record<ID, Note>;
   settings: Settings;
 }
 
@@ -197,6 +205,7 @@ export function emptyDatabase(): Database {
     folders: {},
     tags: {},
     perspectives: {},
+    notes: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }

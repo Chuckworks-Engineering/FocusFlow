@@ -9,10 +9,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import * as ops from '../domain/ops';
 import { parseQuickEntry, matchProject } from '../domain/quickEntry';
-import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
+import type { ListSort, PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
-import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
+import { adoptKnownRecords, applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
@@ -32,6 +32,8 @@ export interface UIState {
   focusTaskId: ID | null;
   collapsed: Record<ID, true>;
   filters: Partial<Record<PerspectiveId, ViewFilter>>;
+  /** Sort order per list (Inbox, projects, tags, Flagged). Persisted as a preference. */
+  sorts: Partial<Record<PerspectiveId, ListSort>>;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -50,6 +52,8 @@ export interface UIState {
   menuTaskIds: ID[] | null;
   /** Inbox size when its "sort through" banner was dismissed (shown again when it grows). */
   inboxBannerDismissedAt: number | null;
+  /** Text in the search field (shared by the sidebar and the Search screen). */
+  searchQuery: string;
 }
 
 interface Store extends UIState {
@@ -82,6 +86,7 @@ interface Store extends UIState {
   selectProject(projectId: ID | null): void;
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
+  setSort(p: PerspectiveId, sort: ListSort): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -111,6 +116,7 @@ export function migrate(raw: unknown): Database {
     folders: r.folders ?? {},
     tags: r.tags ?? {},
     perspectives: r.perspectives ?? {},
+    notes: r.notes ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }
@@ -118,6 +124,7 @@ export function migrate(raw: unknown): Database {
 interface Prefs {
   focus?: Focus | null;
   filters?: UIState['filters'];
+  sorts?: UIState['sorts'];
   inboxBannerDismissedAt?: number | null;
 }
 
@@ -131,6 +138,7 @@ async function loadPrefs(): Promise<Prefs> {
     return {
       focus: validFocus,
       filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
+      sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
     };
   } catch {
@@ -139,8 +147,8 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, inboxBannerDismissedAt } = useStore.getState();
-  saveRaw(JSON.stringify({ focus, filters, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  const { focus, filters, sorts, inboxBannerDismissedAt } = useStore.getState();
+  saveRaw(JSON.stringify({ focus, filters, sorts, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -191,6 +199,7 @@ export const useStore = create<Store>((set, get) => ({
   focusTaskId: null,
   collapsed: {},
   filters: {},
+  sorts: {},
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -202,6 +211,7 @@ export const useStore = create<Store>((set, get) => ({
   drawerOpen: false,
   menuTaskIds: null,
   inboxBannerDismissedAt: null,
+  searchQuery: '',
 
   async hydrate() {
     if (get().hydrated) return;
@@ -215,8 +225,10 @@ export const useStore = create<Store>((set, get) => ({
       db = sampleDatabase();
     }
     const prefs = await loadPrefs();
-    const sync = await loadSyncMeta(db);
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
+    let sync = await loadSyncMeta(db);
+    // Records of collections this version added (kept aside by an older version) become visible.
+    ({ db, meta: sync } = adoptKnownRecords(db, sync));
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
     scheduleSave(db);
   },
 
@@ -330,6 +342,11 @@ export const useStore = create<Store>((set, get) => ({
     savePrefs();
   },
 
+  setSort(p, sort) {
+    set((s) => ({ sorts: { ...s.sorts, [p]: sort } }));
+    savePrefs();
+  },
+
   setFocus(focus) {
     set({ focus, selectedTaskId: null, selectedProjectId: null });
     savePrefs();
@@ -438,4 +455,9 @@ export function useMinuteTick(): number {
 export function useFilter(p: PerspectiveId): ViewFilter {
   const f = useStore((s) => s.filters[p]);
   return f ?? PERSPECTIVES.find((x) => x.id === p)?.defaultFilter ?? 'remaining';
+}
+
+/** The sort chosen for a list, or its default (manual for outlines, due date for flat lists). */
+export function useSort(p: PerspectiveId, fallback: ListSort): ListSort {
+  return useStore((s) => s.sorts[p]) ?? fallback;
 }

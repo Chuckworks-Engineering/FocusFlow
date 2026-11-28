@@ -1,0 +1,119 @@
+/// <reference types="jest" />
+/** Phone drawer: search, collapsible sections, adding to the library. */
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { useStore } from '../store/useStore';
+
+jest.setTimeout(30000);
+
+async function boot(url = '/inbox') {
+  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false });
+  const r = await renderRouter('./src/app', { initialUrl: url });
+  await act(async () => {
+    await useStore.getState().hydrate();
+  });
+  return r;
+}
+
+test('the drawer’s search field opens Search; typing there finds actions', async () => {
+  const r = await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(await screen.findByRole('search'));
+  expect(r.getPathname()).toBe('/search');
+  await fireEvent.changeText(await screen.findByLabelText('Search titles and notes'), 'dentist');
+  expect(useStore.getState().searchQuery).toBe('dentist');
+  expect((await screen.findAllByText('Call the dentist')).length).toBeGreaterThan(0);
+});
+
+test('Perspectives and Library collapse and expand', async () => {
+  await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  expect(await screen.findByText('Quick Wins')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Collapse Perspectives'));
+  expect(screen.queryByText('Quick Wins')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Collapse Library'));
+  expect(screen.queryByText('Spring cleaning')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Expand Perspectives'));
+  expect(screen.getByText('Quick Wins')).toBeOnTheScreen();
+});
+
+test('+ next to Library creates a folder or a project (and opens the project)', async () => {
+  const r = await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(screen.getByLabelText('Add to library'));
+  await fireEvent.press(await screen.findByLabelText('New folder'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Name'), 'Health');
+  await fireEvent.press(screen.getByText('Create'));
+  expect(Object.values(useStore.getState().db.folders).some((f) => f.title === 'Health')).toBe(true);
+
+  await fireEvent.press(screen.getByLabelText('Add to library'));
+  await fireEvent.press(await screen.findByLabelText('New project'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Name'), 'Run a 10k');
+  await fireEvent.press(screen.getByText('Create'));
+  const p = Object.values(useStore.getState().db.projects).find((x) => x.title === 'Run a 10k')!;
+  expect(p).toBeDefined();
+  expect(r.getPathname()).toBe(`/project/${p.id}`);
+});
+
+test('view headers: a count, a help sheet, and a sort menu that reorders and is remembered', async () => {
+  useStore.setState({ sorts: {} });
+  await boot('/inbox');
+  expect(await screen.findByText('2 actions')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByLabelText('About Inbox'));
+  expect(await screen.findByText(/Everything you’ve captured but not yet decided about/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Got it'));
+
+  await fireEvent.press(screen.getByLabelText('Sort: Manual'));
+  await fireEvent.press(await screen.findByLabelText('Title'));
+  expect(useStore.getState().sorts.inbox).toBe('title');
+  expect(screen.getByLabelText('Sort: Title')).toBeOnTheScreen();
+  // Title order: "Call the dentist" before "Look into standing desks".
+  const rendered = screen.getAllByText(/Call the dentist|Look into standing desks/).map((n) => n.props.children);
+  expect(rendered.indexOf('Call the dentist')).toBeLessThan(rendered.indexOf('Look into standing desks'));
+});
+
+test('the “Add action…” row adds into the current list, accepts shorthand, and is ready for the next one', async () => {
+  await boot('/inbox');
+  const input = await screen.findByLabelText('Add action');
+  await fireEvent.changeText(input, 'Buy stamps #errands');
+  await fireEvent(input, 'submitEditing');
+  const added = Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Buy stamps')!;
+  expect(added.projectId).toBeNull();
+  expect(added.tagIds.map((id) => useStore.getState().db.tags[id].title)).toEqual(['Errands']);
+  expect(screen.getByLabelText('Add action').props.value).toBe('');
+
+  const { router } = require('expo-router');
+  const project = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Household')!;
+  await act(async () => router.push(`/project/${project.id}`));
+  const inProject = (await screen.findAllByLabelText('Add action')).pop()!;
+  await fireEvent.changeText(inProject, 'Fix the tap');
+  await fireEvent(inProject, 'submitEditing');
+  expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Fix the tap')!.projectId).toBe(project.id);
+
+  await act(async () => router.push('/flagged'));
+  const inFlagged = (await screen.findAllByLabelText('Add action')).pop()!;
+  await fireEvent.changeText(inFlagged, 'Urgent thing');
+  await fireEvent(inFlagged, 'submitEditing');
+  expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Urgent thing')!.flagged).toBe(true);
+});
+
+test('project header: counts pill, filter within the project, and the ⋯ menu', async () => {
+  await boot('/inbox');
+  const project = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Quarterly report')!;
+  const { router } = require('expo-router');
+  await act(async () => router.push(`/project/${project.id}`));
+  expect(await screen.findByText(/4 remaining · 2 available/)).toBeOnTheScreen();
+
+  await fireEvent.changeText(screen.getByLabelText('Filter actions in this project'), 'draft');
+  expect(screen.getAllByText('Draft summary').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Pull numbers from finance')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Filter actions in this project'), 'nothing like this');
+  expect(await screen.findByText('No matching actions')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Clear filter'));
+  expect(screen.getAllByText('Pull numbers from finance').length).toBeGreaterThan(0);
+
+  const before = useStore.getState().db.projects[project.id].lastReviewedAt;
+  await fireEvent.press(screen.getByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Mark reviewed'));
+  expect(useStore.getState().db.projects[project.id].lastReviewedAt).not.toBe(before);
+});

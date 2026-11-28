@@ -11,7 +11,10 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 **On a wide screen** (900 px or more) there are three panes:
 
-- **Sidebar:** the built-in perspectives, your custom perspectives, and the **library** of folders and projects. At the bottom: new action, Focus, undo/redo, keyboard shortcuts, sync status and Settings.
+- **Sidebar:**
+  - a **Search** field at the top: results appear as you type;
+  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron; **+** next to Library adds a project or folder;
+  - at the bottom: new action, Focus, undo/redo and keyboard shortcuts, then **Sync** (with its status) and **Settings**.
 - **The list** in the middle.
 - **The inspector** on the right: details of the selected action or project. Press **I** to show or hide it.
 
@@ -20,9 +23,23 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - A **tab bar** for Inbox, Forecast, Flagged and Projects. **More**, and the **☰** button, open the menu with every perspective, the library, Focus, Sync and Settings.
 - A floating **+** for Quick Entry.
 - A **⋯** button on every row for its actions (flag, dates, move, tags, delete…).
+- The menu opens with a **Search** field at the top.
 - **Long-press** a row to select several and act on them together.
 
 ![Phone layout](images/phone-inbox.png)
+
+## In every list
+
+- **(?)** next to a view's title explains what it's for, with a link to this guide.
+- The **count** next to the title says how many actions are listed.
+- **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
+- **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
+
+## Capture from other apps (Android)
+
+In any app that can share text or a link (browser, email, chat…), tap **Share → FocusFlow**. FocusFlow opens **Add to Inbox** with the title and a note filled in: the text becomes the title, and links go in the note. Edit them if you like, then **Save to Inbox**.
+
+Shared text is saved as written: `#hashtags` in it stay part of the title rather than becoming tags. Decide where it belongs when you process your Inbox. Images and files can't be shared into FocusFlow yet.
 
 ## Your first five minutes
 

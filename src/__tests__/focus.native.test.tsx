@@ -60,8 +60,10 @@ test('project screen toggles focus on that project', async () => {
   const id = projectId('Spring cleaning');
   const { router } = require('expo-router');
   await act(async () => router.push(`/project/${id}`));
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
   await fireEvent.press(await screen.findByLabelText('Focus on this project'));
   expect(useStore.getState().focus).toEqual({ projectIds: [id], folderIds: [], includeInbox: true });
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
   await fireEvent.press(await screen.findByLabelText('Leave focus on this project'));
   expect(useStore.getState().focus).toBeNull();
 });

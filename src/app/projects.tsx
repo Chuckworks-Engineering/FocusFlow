@@ -28,6 +28,7 @@ export default function Projects() {
       color={t.perspective.projects}
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('projects', f)}
+      help="projects"
       actions={
         <>
           <IconButton name="folder-open-outline" label="New folder" onPress={() => setNaming('folder')} />

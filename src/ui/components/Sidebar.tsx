@@ -1,13 +1,15 @@
 import { router, usePathname } from 'expo-router';
-import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ops from '../../domain/ops';
 import { perspectiveCount } from '../../domain/customPerspectives';
 import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { useSync } from '../../sync/controller';
 import { goToRoot } from '../nav';
-import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
+import { NameModal } from './Fields';
+import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
@@ -73,20 +75,34 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     );
   };
 
+  const collapsed = useStore((s) => s.collapsed);
+  const perspectivesOpen = !collapsed['section:perspectives'];
+  const libraryOpen = !collapsed['section:library'];
+  const toolsOpen = !collapsed['section:tools'];
+  const noteCount = Object.keys(index.db.notes).length;
+
   return (
     <View>
+      {compact && <SearchField inDrawer={!!onNavigate} onNavigate={onNavigate} />}
       {PERSPECTIVES.map((p) =>
         item(p.id, `/${p.id}`, p.title, p.icon as IconName, t.perspective[p.id], badgeFor(p.id)),
       )}
-      {item('search', '/search', 'Search', 'search', t.perspective.search, null)}
-      <Text style={[styles.groupLabel, { color: t.textTertiary }, !compact && { marginLeft: space.lg }]}>PERSPECTIVES</Text>
-      {custom.map(({ p, count }) =>
-        item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', toIconName(p.icon), p.color, count ? { n: count } : null),
-      )}
-      {item('cp:new', '/perspective-edit/new', 'New Perspective…', 'add-circle-outline', t.textTertiary, null)}
-      {library.length > 0 && (
+      {!compact && item('search', '/search', 'Search', 'search', t.perspective.search, null)}
+      <SectionHeader id="section:perspectives" label="PERSPECTIVES" open={perspectivesOpen} inset={!compact} />
+      {perspectivesOpen && (
         <>
-          <Text style={[styles.groupLabel, { color: t.textTertiary }, !compact && { marginLeft: space.lg }]}>LIBRARY</Text>
+          {custom.map(({ p, count }) =>
+            item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', toIconName(p.icon), p.color, count ? { n: count } : null),
+          )}
+          {item('cp:new', '/perspective-edit/new', 'New Perspective…', 'add-circle-outline', t.textTertiary, null)}
+        </>
+      )}
+      <SectionHeader id="section:library" label="LIBRARY" open={libraryOpen} inset={!compact} add={<LibraryAddMenu onNavigate={onNavigate} />} />
+      {libraryOpen && library.length === 0 && (
+        <Text style={[styles.emptyLibrary, { color: t.textTertiary }, !compact && { marginLeft: space.lg }]}>No projects yet. Use + to add one.</Text>
+      )}
+      {libraryOpen && library.length > 0 && (
+        <>
           {library.map((row) => {
             if (row.kind === 'folder') {
               const f = index.db.folders[row.folderId];
@@ -113,6 +129,137 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
             );
           })}
         </>
+      )}
+      <SectionHeader id="section:tools" label="TOOLS" open={toolsOpen} inset={!compact} />
+      {toolsOpen && item('tool:notes', '/notes', 'Notes', 'document-text-outline', t.accent, noteCount ? { n: noteCount } : null)}
+    </View>
+  );
+}
+
+/** A collapsible group label ("PERSPECTIVES", "LIBRARY") with an optional add button. */
+function SectionHeader({ id, label, open, inset, add }: { id: string; label: string; open: boolean; inset: boolean; add?: React.ReactNode }) {
+  const t = useTheme();
+  const name = label.charAt(0) + label.slice(1).toLowerCase();
+  return (
+    <View style={[styles.groupRow, inset && { marginLeft: space.lg - space.sm }]}>
+      <Pressable
+        onPress={() => useStore.getState().toggleCollapsed(id)}
+        style={styles.groupToggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${name}`}
+        accessibilityState={{ expanded: open }}
+        hitSlop={4}
+      >
+        <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={12} color={t.textTertiary} />
+        <Text style={[styles.groupLabel, { color: t.textTertiary }]}>{label}</Text>
+      </Pressable>
+      {add}
+    </View>
+  );
+}
+
+/** "+" next to LIBRARY: new project or folder. */
+function LibraryAddMenu({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useTheme();
+  const [menu, setMenu] = useState(false);
+  // The kind is kept after closing, so the dialog's title doesn't change while it fades out.
+  const [kind, setKind] = useState<'project' | 'folder'>('project');
+  const [naming, setNaming] = useState(false);
+  const choose = (k: 'project' | 'folder') => {
+    setMenu(false);
+    setKind(k);
+    setNaming(true);
+  };
+  return (
+    <>
+      <IconButton name="add" label="Add to library" size={16} onPress={() => setMenu(true)} />
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)} statusBarTranslucent navigationBarTranslucent>
+        <Pressable style={styles.menuBackdrop} onPress={() => setMenu(false)}>
+          <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
+            {(
+              [
+                ['project', 'New project', 'add-circle-outline'],
+                ['folder', 'New folder', 'folder-open-outline'],
+              ] as const
+            ).map(([k, label, icon]) => (
+              <HoverPressable
+                key={k}
+                onPress={() => choose(k)}
+                style={styles.menuItem}
+                hoverStyle={{ backgroundColor: t.hover }}
+                accessibilityRole="menuitem"
+                accessibilityLabel={label}
+              >
+                <Icon name={icon} size={18} color={t.textSecondary} />
+                <Text style={{ color: t.text, fontSize: font.body }}>{label}</Text>
+              </HoverPressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+      <NameModal
+        visible={naming}
+        title={kind === 'folder' ? 'New Folder' : 'New Project'}
+        confirmLabel="Create"
+        onClose={() => setNaming(false)}
+        onSubmit={(name) => {
+          const s = useStore.getState();
+          if (kind === 'folder') s.commit((db) => ops.createFolder(db, name)[0]);
+          else {
+            const id = s.addProject({ title: name });
+            onNavigate?.();
+            router.push({ pathname: '/project/[id]', params: { id } });
+          }
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * Search at the top of the sidebar. On wide screens it's a real field that
+ * shows results on the Search screen as you type; in the phone drawer it
+ * opens the Search screen.
+ */
+function SearchField({ inDrawer, onNavigate }: { inDrawer: boolean; onNavigate?: () => void }) {
+  const t = useTheme();
+  const path = usePathname();
+  const q = useStore((s) => s.searchQuery);
+  const box = [styles.search, { backgroundColor: t.surface, borderColor: t.border }];
+  if (inDrawer) {
+    return (
+      <Pressable
+        onPress={() => {
+          onNavigate?.();
+          goToRoot('/search');
+        }}
+        style={box}
+        accessibilityRole="search"
+        accessibilityLabel="Search"
+      >
+        <Icon name="search" size={16} color={t.textTertiary} />
+        <Text style={{ color: t.textTertiary, fontSize: font.body - 1 }}>Search</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={box}>
+      <Icon name="search" size={16} color={t.textTertiary} />
+      <TextInput
+        value={q}
+        onChangeText={(searchQuery) => {
+          useStore.getState().setUI({ searchQuery });
+          if (path !== '/search') router.push('/search');
+        }}
+        placeholder="Search"
+        placeholderTextColor={t.textTertiary}
+        accessibilityLabel="Search"
+        style={[styles.searchInput, { color: t.text }, noOutline]}
+      />
+      {!!q && (
+        <Pressable onPress={() => useStore.getState().setUI({ searchQuery: '' })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+          <Icon name="close-circle" size={16} color={t.textTertiary} />
+        </Pressable>
       )}
     </View>
   );
@@ -147,21 +294,45 @@ export function Sidebar() {
         <IconButton name="arrow-redo" label="Redo" onPress={store.redo} disabled={!canRedo} />
         <View style={{ flex: 1 }} />
         <IconButton name="help-circle-outline" label="Keyboard shortcuts (?)" onPress={() => store.setUI({ shortcutsOpen: true })} />
-        <SyncButton />
-        <IconButton name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
+      </View>
+      <View style={[styles.bottomRows, { borderTopColor: t.border }]}>
+        <SyncRow />
+        <FooterRow icon="settings-outline" label="Settings" href="/settings" />
       </View>
     </View>
   );
 }
 
+function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label: string; detail?: string; href: string; color?: string }) {
+  const t = useTheme();
+  const path = usePathname();
+  const active = path === href;
+  return (
+    <HoverPressable
+      onPress={() => router.push(href as never)}
+      style={[styles.footerRow, active && { backgroundColor: t.selection }]}
+      hoverStyle={{ backgroundColor: active ? t.selection : t.hover }}
+      accessibilityRole="link"
+      accessibilityLabel={detail ? `${label}: ${detail}` : label}
+    >
+      <Icon name={icon} size={17} color={color ?? t.textSecondary} />
+      <Text style={{ color: t.text, fontSize: font.body - 1, flex: 1 }}>{label}</Text>
+      {!!detail && (
+        <Text numberOfLines={1} style={{ color: color ?? t.textTertiary, fontSize: font.small, flexShrink: 1 }}>
+          {detail}
+        </Text>
+      )}
+    </HoverPressable>
+  );
+}
+
 /** Sync status at a glance; opens the Sync screen. */
-function SyncButton() {
+function SyncRow() {
   const t = useTheme();
   const phase = useSync((s) => s.phase);
-  const error = useSync((s) => s.error);
-  const label = phase === 'off' ? 'Sync (off)' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? `Sync failed: ${error ?? ''}` : 'Sync (on)';
+  const detail = phase === 'off' ? 'Off' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? 'Failed' : 'On';
   const name = phase === 'off' ? 'cloud-offline-outline' : phase === 'error' ? 'alert-circle-outline' : phase === 'syncing' ? 'sync' : 'cloud-done-outline';
-  return <IconButton name={name} label={label} color={phase === 'error' ? t.overdue : phase === 'off' ? undefined : t.accent} onPress={() => router.push('/sync')} />;
+  return <FooterRow icon={name} label="Sync" detail={detail} href="/sync" color={phase === 'error' ? t.overdue : phase === 'off' ? undefined : t.accent} />;
 }
 
 const styles = StyleSheet.create({
@@ -176,7 +347,17 @@ const styles = StyleSheet.create({
   labelCompact: { flex: 1, fontSize: font.body - 1 },
   labelLarge: { flex: 1, fontSize: font.body + 1, fontWeight: '500' },
   badge: { fontSize: font.small, fontWeight: '600' },
-  groupLabel: { fontSize: font.tiny, fontWeight: '700', letterSpacing: 0.8, marginTop: space.lg, marginBottom: 4, marginLeft: space.sm },
+  groupRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.md, marginBottom: 2, marginLeft: 2 },
+  groupToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingLeft: 4 },
+  groupLabel: { fontSize: font.tiny, fontWeight: '700', letterSpacing: 0.8 },
+  emptyLibrary: { fontSize: font.small, paddingHorizontal: space.sm, paddingVertical: 6 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: 10, paddingVertical: 7, marginBottom: space.sm },
+  searchInput: { flex: 1, fontSize: font.body - 1, padding: 0 },
+  bottomRows: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.sm, paddingVertical: 4 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingHorizontal: space.sm, borderRadius: radius.sm },
+  menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', justifyContent: 'center', alignItems: 'center', padding: space.xl },
+  menu: { width: '100%', maxWidth: 280, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingVertical: 12 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingBottom: 2 },
   folderLabel: { fontSize: font.small, fontWeight: '600' },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },

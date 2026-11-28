@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import * as ops from '../../domain/ops';
-import { tagPath, tagSections } from '../../domain/perspectives';
+import { actionCount, FLAT_SORTS, tagPath, tagSections } from '../../domain/perspectives';
 import type { ID, TagStatus } from '../../domain/types';
-import { useFilter, useIndex, useStore } from '../../store/useStore';
+import { useFilter, useIndex, useSort, useStore } from '../../store/useStore';
 import { NameModal, PickerField } from '../../ui/components/Fields';
 import { Outline } from '../../ui/components/Outline';
 import { Screen } from '../../ui/components/Screen';
@@ -19,7 +19,8 @@ export default function TagScreen() {
   const filter = useFilter('tags');
   const [editing, setEditing] = useState(false);
   const tag = tagId ? index.db.tags[tagId] : null;
-  const sections = useMemo(() => tagSections(index, filter, tagId), [index, filter, tagId]);
+  const sort = useSort('tags', 'due');
+  const sections = useMemo(() => tagSections(index, filter, tagId, sort), [index, filter, tagId, sort]);
   const commit = useStore.getState().commit;
   const parentItems = useMemo(
     () => [
@@ -39,6 +40,11 @@ export default function TagScreen() {
       subtitle={tag?.status === 'onHold' ? 'On hold: actions with this tag are unavailable' : tag?.status === 'dropped' ? 'Dropped' : undefined}
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('tags', f)}
+      sort={sort}
+      sortOptions={FLAT_SORTS}
+      onSort={(x) => useStore.getState().setSort('tags', x)}
+      count={actionCount(index, sections)}
+      help="tags"
       actions={
         <>
           {tag && <IconButton name="create-outline" label="Edit tag" onPress={() => setEditing(true)} />}
@@ -49,6 +55,7 @@ export default function TagScreen() {
       <Outline
         index={index}
         sections={sections}
+        add={{ tagIds: tagId ? [tagId] : [] }}
         empty={{ icon: 'pricetag-outline', title: 'No actions', message: 'Nothing here matches the current view.' }}
       />
       {tag && (

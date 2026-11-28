@@ -1,10 +1,11 @@
-import { type ReactElement, useEffect } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { type ComponentRef, type ReactElement, useEffect, useRef, useState } from 'react';
+import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { toISO, withTime } from '../../domain/dates';
 import type { Row, Section } from '../../domain/perspectives';
 import type { Index } from '../../domain/status';
+import type { ID } from '../../domain/types';
 import { useStore } from '../../store/useStore';
-import { Icon } from '../primitives';
+import { Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
 import { setVisibleOrder } from '../../store/visibleOrder';
@@ -36,22 +37,76 @@ export function addToSection(section: Section) {
   });
 }
 
+/** Where the inline "Add action…" row puts new actions. */
+export interface AddContext {
+  projectId?: ID | null;
+  tagIds?: ID[];
+  flagged?: boolean;
+}
+
+/**
+ * The "Add action…" row at the end of a list. Accepts Quick Entry shorthand
+ * (#tag, ::project, !, @due(…)…) and stays ready for the next one after Enter.
+ */
+export function AddRow({ context }: { context: AddContext }) {
+  const t = useTheme();
+  const [text, setText] = useState('');
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const submit = () => {
+    if (!text.trim()) return;
+    useStore.getState().quickAdd(text, context);
+    setText('');
+    input.current?.focus();
+  };
+  return (
+    <Pressable
+      onPress={() => input.current?.focus()}
+      style={[styles.addRow, { backgroundColor: t.surface, borderColor: t.border }]}
+      accessible={false}
+    >
+      <Icon name="add" size={20} color={t.accent} />
+      <TextInput
+        ref={input}
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={submit}
+        blurOnSubmit={false}
+        returnKeyType="done"
+        placeholder="Add action…"
+        placeholderTextColor={t.textTertiary}
+        accessibilityLabel="Add action"
+        style={[styles.addInput, { color: t.text }, noOutline]}
+      />
+      {!!text.trim() && (
+        <Pressable onPress={submit} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add">
+          <Icon name="arrow-up-circle" size={24} color={t.accent} />
+        </Pressable>
+      )}
+    </Pressable>
+  );
+}
+
 export function Outline({
   index,
   sections,
   header,
   empty,
   onPressSectionTitle,
+  add,
 }: {
   index: Index;
   sections: Section[];
   header?: ReactElement;
   empty?: { icon: Parameters<typeof Icon>[0]['name']; title: string; message: string };
   onPressSectionTitle?: (s: Section) => void;
+  /** Show an "Add action…" row at the end, adding into this context. */
+  add?: AddContext;
 }) {
   const t = useTheme();
-  const data = sections.map((s) => ({ ...s, data: s.rows }));
   const total = sections.reduce((n, s) => n + s.rows.length, 0);
+  // A list of untitled sections with no rows is "empty" (titled sections, like Forecast days, still show).
+  const showEmpty = !!empty && total === 0 && sections.every((sec) => !sec.title);
+  const data = showEmpty ? [] : sections.map((s) => ({ ...s, data: s.rows }));
   useEffect(() => {
     setVisibleOrder(sections.flatMap((s) => s.rows.flatMap((r) => (r.kind === 'task' ? [r.taskId] : []))));
   }, [sections]);
@@ -111,15 +166,20 @@ export function Outline({
         );
       }}
       ListEmptyComponent={
-        empty && total === 0 ? (
-          <View style={styles.empty}>
-            <Icon name={empty.icon} size={44} color={t.border} />
-            <Text style={[styles.emptyTitle, { color: t.textSecondary }]}>{empty.title}</Text>
-            <Text style={[styles.emptyMessage, { color: t.textTertiary }]}>{empty.message}</Text>
+        showEmpty && empty ? (
+          <View style={[styles.empty, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <Icon name={empty.icon} size={40} color={t.textTertiary} />
+            <Text style={[styles.emptyTitle, { color: t.text }]}>{empty.title}</Text>
+            <Text style={[styles.emptyMessage, { color: t.textSecondary }]}>{add ? `${empty.message} Add one below.` : empty.message}</Text>
           </View>
         ) : undefined
       }
-      ListFooterComponent={<View style={{ height: 120 }} />}
+      ListFooterComponent={
+        <>
+          {add && <AddRow context={add} />}
+          <View style={{ height: 120 }} />
+        </>
+      }
     />
   );
 }
@@ -139,7 +199,28 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: font.heading, fontWeight: '700' },
   sectionSubtitle: { fontSize: font.small, marginTop: 1 },
   emptySection: { paddingHorizontal: space.lg + 30, paddingVertical: 10 },
-  empty: { alignItems: 'center', paddingVertical: 80, paddingHorizontal: space.xl, gap: 8 },
+  empty: {
+    alignItems: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: space.xl,
+    gap: 8,
+    marginHorizontal: space.md,
+    marginTop: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.md,
+    marginTop: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: 4,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addInput: { flex: 1, fontSize: font.body, paddingVertical: 10 },
   emptyTitle: { fontSize: font.heading, fontWeight: '600' },
   emptyMessage: { fontSize: font.small, textAlign: 'center', maxWidth: 340 },
 });

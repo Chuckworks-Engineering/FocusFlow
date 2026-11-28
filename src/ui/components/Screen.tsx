@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ViewFilter } from '../../domain/perspectives';
+import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ListSort, SORT_LABELS, type ViewFilter } from '../../domain/perspectives';
 import { useStore } from '../../store/useStore';
 import { FocusPill } from './FocusPicker';
 import { TopBar } from './MobileChrome';
-import { HoverPressable, Icon, type IconName, Segmented, useIsWide } from '../primitives';
+import { Button, HoverPressable, Icon, IconButton, type IconName, Segmented, useIsWide } from '../primitives';
+import { VIEW_HELP, type ViewHelpKey } from '../viewHelp';
 import { font, radius, space, useTheme } from '../theme';
 
 export const FILTER_OPTIONS: { value: ViewFilter; label: string }[] = [
@@ -23,6 +24,12 @@ export function Screen({
   actions,
   children,
   fab = true,
+  count,
+  countNoun = ['action', 'actions'],
+  help,
+  sort,
+  sortOptions,
+  onSort,
 }: {
   title: string;
   icon?: IconName;
@@ -31,6 +38,15 @@ export function Screen({
   filter?: ViewFilter;
   onFilter?: (f: ViewFilter) => void;
   actions?: ReactNode;
+  /** Number of actions listed, shown quietly next to the title. */
+  count?: number;
+  /** Singular and plural words for the count (default: action, actions). */
+  countNoun?: [string, string];
+  /** Explanation behind the (?) button. */
+  help?: ViewHelpKey;
+  sort?: ListSort;
+  sortOptions?: ListSort[];
+  onSort?: (s: ListSort) => void;
   children: ReactNode;
   /** Show the floating quick-entry button on phones. */
   fab?: boolean;
@@ -38,6 +54,9 @@ export function Screen({
   const t = useTheme();
   const wide = useIsWide();
   const selecting = useStore((s) => s.selecting || s.selectedIds.length > 1);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const showSort = !!(sort && sortOptions && onSort);
+  const countText = count === undefined ? null : `${count} ${count === 1 ? countNoun[0] : countNoun[1]}`;
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       {!wide && <TopBar title={title} />}
@@ -47,17 +66,39 @@ export function Screen({
           <Text numberOfLines={1} style={[styles.title, { color: t.text }]}>
             {title}
           </Text>
+          {help && <IconButton name="help-circle-outline" size={18} label={`About ${VIEW_HELP[help].title}`} onPress={() => setHelpOpen(true)} />}
+          {wide && countText && (
+            <Text numberOfLines={1} style={[styles.count, { color: t.textTertiary }]}>
+              {countText}
+            </Text>
+          )}
           <View style={styles.actions}>{actions}</View>
         </View>
-        {!!subtitle && <Text style={[styles.subtitle, { color: t.textSecondary }]}>{subtitle}</Text>}
+        {/* Phones: the count goes under the title, so the title keeps its room. */}
+        {(!!subtitle || (!wide && countText)) && (
+          <Text style={[styles.subtitle, { color: t.textSecondary }]}>{[!wide && countText, subtitle].filter(Boolean).join(' · ')}</Text>
+        )}
         <FocusPill />
-        {filter && onFilter && (
-          <View style={{ marginTop: space.md, alignSelf: 'flex-start' }}>
-            {wide ? <Segmented options={FILTER_OPTIONS} value={filter} onChange={onFilter} /> : <FilterMenu value={filter} onChange={onFilter} />}
+        {((filter && onFilter) || showSort) && (
+          <View style={styles.controls}>
+            {filter && onFilter && (wide ? <Segmented options={FILTER_OPTIONS} value={filter} onChange={onFilter} /> : <FilterMenu value={filter} onChange={onFilter} />)}
+            {showSort && (
+              <View style={{ marginLeft: 'auto' }}>
+                <OptionMenu
+                  heading="SORT BY"
+                  icon="swap-vertical"
+                  label="Sort"
+                  options={sortOptions!.map((value) => ({ value, label: SORT_LABELS[value] }))}
+                  value={sort!}
+                  onChange={onSort!}
+                />
+              </View>
+            )}
           </View>
         )}
       </View>
       <View style={{ flex: 1 }}>{children}</View>
+      {help && <HelpSheet help={help} open={helpOpen} onClose={() => setHelpOpen(false)} />}
       {!wide && fab && !selecting && (
         <Pressable
           onPress={() => useStore.getState().setUI({ quickEntryOpen: true })}
@@ -73,9 +114,28 @@ export function Screen({
 
 /** Compact dropdown for the Available / Remaining / All view filter (phones). */
 export function FilterMenu({ value, onChange }: { value: ViewFilter; onChange: (f: ViewFilter) => void }) {
+  return <OptionMenu heading="SHOW" icon="options-outline" label="Show" options={FILTER_OPTIONS} value={value} onChange={onChange} />;
+}
+
+/** A chip showing the current choice that opens a small menu of options. */
+export function OptionMenu<T extends string>({
+  heading,
+  icon,
+  label: name,
+  options,
+  value,
+  onChange,
+}: {
+  heading: string;
+  icon: IconName;
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
-  const label = FILTER_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  const label = options.find((o) => o.value === value)?.label ?? value;
   return (
     <>
       <HoverPressable
@@ -83,17 +143,17 @@ export function FilterMenu({ value, onChange }: { value: ViewFilter; onChange: (
         style={[styles.chip, { borderColor: t.border, backgroundColor: t.surface }]}
         hoverStyle={{ backgroundColor: t.hover }}
         accessibilityRole="button"
-        accessibilityLabel={`Show: ${label}`}
+        accessibilityLabel={`${name}: ${label}`}
       >
-        <Icon name="options-outline" size={16} color={t.textSecondary} />
+        <Icon name={icon} size={16} color={t.textSecondary} />
         <Text style={{ color: t.text, fontSize: font.small }}>{label}</Text>
         <Icon name="chevron-down" size={14} color={t.textTertiary} />
       </HoverPressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
         <Pressable style={styles.menuBackdrop} onPress={() => setOpen(false)}>
           <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <Text style={[styles.menuTitle, { color: t.textTertiary }]}>SHOW</Text>
-            {FILTER_OPTIONS.map((o) => (
+            <Text style={[styles.menuTitle, { color: t.textTertiary }]}>{heading}</Text>
+            {options.map((o) => (
               <HoverPressable
                 key={o.value}
                 onPress={() => {
@@ -103,6 +163,7 @@ export function FilterMenu({ value, onChange }: { value: ViewFilter; onChange: (
                 style={styles.menuItem}
                 hoverStyle={{ backgroundColor: t.hover }}
                 accessibilityRole="menuitem"
+                accessibilityLabel={o.label}
                 accessibilityState={{ selected: o.value === value }}
               >
                 <Text style={{ color: t.text, fontSize: font.body, flex: 1 }}>{o.label}</Text>
@@ -116,7 +177,73 @@ export function FilterMenu({ value, onChange }: { value: ViewFilter; onChange: (
   );
 }
 
+export interface MenuItem {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+  destructive?: boolean;
+}
+
+/** A ⋯ button that opens a small menu of actions. */
+export function MenuButton({ label, items }: { label: string; items: MenuItem[] }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconButton name="ellipsis-horizontal" label={label} onPress={() => setOpen(true)} />
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
+        <Pressable style={styles.menuBackdrop} onPress={() => setOpen(false)}>
+          <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
+            {items.map((it) => (
+              <HoverPressable
+                key={it.label}
+                onPress={() => {
+                  setOpen(false);
+                  it.onPress();
+                }}
+                style={[styles.menuItem, { gap: space.md }]}
+                hoverStyle={{ backgroundColor: t.hover }}
+                accessibilityRole="menuitem"
+                accessibilityLabel={it.label}
+              >
+                <Icon name={it.icon} size={18} color={it.destructive ? t.overdue : t.textSecondary} />
+                <Text style={{ color: it.destructive ? t.overdue : t.text, fontSize: font.body, flex: 1 }}>{it.label}</Text>
+              </HoverPressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+/** The (?) explanation for a view. */
+function HelpSheet({ help, open, onClose }: { help: ViewHelpKey; open: boolean; onClose: () => void }) {
+  const t = useTheme();
+  const h = VIEW_HELP[help];
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.menuBackdrop} onPress={onClose} accessibilityLabel="Close">
+        <Pressable style={[styles.help, { backgroundColor: t.surface, borderColor: t.border }]} onPress={() => {}}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="help-circle-outline" size={20} color={t.accent} />
+            <Text style={{ color: t.text, fontSize: font.heading, fontWeight: '700', flex: 1 }}>{h.title}</Text>
+          </View>
+          <Text style={{ color: t.textSecondary, fontSize: font.body, lineHeight: 22 }}>{h.body}</Text>
+          <View style={{ flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <Button title="Read more in the guide" icon="book-outline" onPress={() => Linking.openURL(h.link).catch(() => {})} />
+            <Button title="Got it" kind="primary" onPress={onClose} />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
+  count: { fontSize: font.small, marginLeft: 2 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
+  help: { width: '100%', maxWidth: 460, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8 },
   menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', justifyContent: 'center', alignItems: 'center', padding: space.xl },
   menu: { width: '100%', maxWidth: 300, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },

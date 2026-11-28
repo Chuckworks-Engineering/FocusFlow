@@ -13,6 +13,21 @@ export type PerspectiveId = 'inbox' | 'projects' | 'tags' | 'forecast' | 'flagge
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
 
+/** How a list is ordered. "manual" is the outline's own order (Inbox, projects). */
+export type ListSort = 'manual' | 'due' | 'newest' | 'oldest' | 'title';
+
+export const SORT_LABELS: Record<ListSort, string> = {
+  manual: 'Manual',
+  due: 'Due date',
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  title: 'Title',
+};
+
+/** Sort options per kind of list: outlines can keep their manual order; flat lists can't. */
+export const OUTLINE_SORTS: ListSort[] = ['manual', 'due', 'newest', 'oldest', 'title'];
+export const FLAT_SORTS: ListSort[] = ['due', 'newest', 'oldest', 'title'];
+
 export interface PerspectiveMeta {
   id: PerspectiveId;
   title: string;
@@ -71,15 +86,35 @@ export function outlineRows(
   collapsed: Set<ID>,
   depth = 0,
   showProject = false,
+  /** If given, only these tasks are listed (and collapsed groups containing them open up). */
+  only?: Set<ID>,
 ): Row[] {
   const out: Row[] = [];
   for (const t of roots) {
+    if (only && !only.has(t.id)) continue;
     if (!passesFilter(index, t, filter)) continue;
     out.push({ kind: 'task', key: `t:${t.id}`, taskId: t.id, depth, showProject });
     const kids = index.childrenOfTask.get(t.id);
-    if (kids && !collapsed.has(t.id)) out.push(...outlineRows(index, kids, filter, collapsed, depth + 1, showProject));
+    if (kids && (only || !collapsed.has(t.id))) out.push(...outlineRows(index, kids, filter, collapsed, depth + 1, showProject, only));
   }
   return out;
+}
+
+/** Tasks matching a text query (title or note), plus their ancestors so the outline still makes sense. */
+export function matchingWithAncestors(index: Index, roots: Task[], query: string): Set<ID> {
+  const q = query.trim().toLowerCase();
+  const keep = new Set<ID>();
+  const seen = new Set<ID>();
+  const visit = (t: Task): boolean => {
+    if (seen.has(t.id)) return keep.has(t.id);
+    seen.add(t.id);
+    let any = t.title.toLowerCase().includes(q) || t.note.toLowerCase().includes(q);
+    for (const c of index.childrenOfTask.get(t.id) ?? []) if (visit(c)) any = true;
+    if (any) keep.add(t.id);
+    return any;
+  };
+  for (const r of roots) visit(r);
+  return keep;
 }
 
 function projectVisible(index: Index, p: Project, filter: ViewFilter): boolean {
@@ -89,15 +124,33 @@ function projectVisible(index: Index, p: Project, filter: ViewFilter): boolean {
   return info.remaining && !info.blocked;
 }
 
+/**
+ * Orders tasks for display. Ties (and "manual") fall back to the manual
+ * order, so the result is stable. Undated tasks sort after dated ones.
+ */
+export function sortTasks(index: Index, tasks: Task[], sort: ListSort): Task[] {
+  if (sort === 'manual') return [...tasks].sort(compareByOrder);
+  const due = (t: Task) => index.status(t.id).effectiveDue?.getTime() ?? Infinity;
+  const created = (t: Task) => Date.parse(t.createdAt) || 0;
+  const cmp: Record<Exclude<ListSort, 'manual'>, (a: Task, b: Task) => number> = {
+    due: (a, b) => due(a) - due(b),
+    newest: (a, b) => created(b) - created(a),
+    oldest: (a, b) => created(a) - created(b),
+    title: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }),
+  };
+  return [...tasks].sort((a, b) => cmp[sort](a, b) || compareByOrder(a, b));
+}
+
 // -------------------------------------------------------------- inbox
 
-export function inboxSections(index: Index, filter: ViewFilter, collapsed: Set<ID>): Section[] {
+export function inboxSections(index: Index, filter: ViewFilter, collapsed: Set<ID>, sort: ListSort = 'manual'): Section[] {
   return [
     {
       key: 'inbox',
       title: null,
       addTarget: { projectId: null, parentId: null },
-      rows: outlineRows(index, index.inboxRoots, filter, collapsed),
+      // Only the top level is re-ordered; sub-actions keep their own (possibly sequential) order.
+      rows: outlineRows(index, sortTasks(index, index.inboxRoots, sort), filter, collapsed),
     },
   ];
 }
@@ -129,13 +182,22 @@ export function libraryRows(index: Index, filter: ViewFilter): Row[] {
   return out;
 }
 
-export function projectSections(index: Index, projectId: ID, filter: ViewFilter, collapsed: Set<ID>): Section[] {
+export function projectSections(
+  index: Index,
+  projectId: ID,
+  filter: ViewFilter,
+  collapsed: Set<ID>,
+  sort: ListSort = 'manual',
+  query = '',
+): Section[] {
+  const roots = sortTasks(index, index.rootsOfProject.get(projectId) ?? [], sort);
+  const only = query.trim() ? matchingWithAncestors(index, roots, query) : undefined;
   return [
     {
       key: `p:${projectId}`,
       title: null,
       addTarget: { projectId, parentId: null },
-      rows: outlineRows(index, index.rootsOfProject.get(projectId) ?? [], filter, collapsed),
+      rows: outlineRows(index, roots, filter, collapsed, 0, false, only),
     },
   ];
 }
@@ -179,22 +241,31 @@ function actionFilter(index: Index, t: Task, filter: ViewFilter): boolean {
 
 const taskRow = (t: Task, showProject = true): Row => ({ kind: 'task', key: `t:${t.id}`, taskId: t.id, depth: 0, showProject });
 
-export function flaggedSections(index: Index, filter: ViewFilter): Section[] {
-  const tasks = flatTasks(index, (t) => index.status(t.id).effectiveFlagged && actionFilter(index, t, filter)).sort(
-    flatSort(index),
+/** Flat lists: due date keeps the project grouping as a tie-break (the long-standing default). */
+function sortFlat(index: Index, tasks: Task[], sort: ListSort): Task[] {
+  return sort === 'due' || sort === 'manual' ? [...tasks].sort(flatSort(index)) : sortTasks(index, tasks, sort);
+}
+
+export function flaggedSections(index: Index, filter: ViewFilter, sort: ListSort = 'due'): Section[] {
+  const tasks = sortFlat(
+    index,
+    flatTasks(index, (t) => index.status(t.id).effectiveFlagged && actionFilter(index, t, filter)),
+    sort,
   );
   return [{ key: 'flagged', title: null, addTarget: { projectId: null, parentId: null }, rows: tasks.map((t) => taskRow(t)) }];
 }
 
-export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null): Section[] {
+export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null, sort: ListSort = 'due'): Section[] {
   const { db } = index;
   const ordered = tagTree(index, filter === 'all');
 
   const sections: Section[] = [];
   const add = (tagId: ID | null, title: string) => {
-    const tasks = flatTasks(index, (t) =>
-      (tagId ? t.tagIds.includes(tagId) : t.tagIds.length === 0) && actionFilter(index, t, filter),
-    ).sort(flatSort(index));
+    const tasks = sortFlat(
+      index,
+      flatTasks(index, (t) => (tagId ? t.tagIds.includes(tagId) : t.tagIds.length === 0) && actionFilter(index, t, filter)),
+      sort,
+    );
     if (tasks.length === 0 && onlyTagId === undefined) return;
     sections.push({
       key: `tag:${tagId ?? 'none'}`,
@@ -417,4 +488,13 @@ export function badgeCounts(index: Index): Badges {
     }
   }
   return { inbox, flagged, forecast, forecastOverdue, review: reviewProjects(index).length };
+}
+
+/** Actions (not action groups) listed in some sections: the count shown next to a view's title. */
+export function actionCount(index: Index, sections: Section[]): number {
+  const seen = new Set<ID>();
+  for (const sec of sections) {
+    for (const r of sec.rows) if (r.kind === 'task' && !index.status(r.taskId).isGroup) seen.add(r.taskId);
+  }
+  return seen.size;
 }

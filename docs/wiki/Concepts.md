@@ -19,6 +19,12 @@ A **project** is any outcome that takes more than one action. A project has:
 - optional **defer** and **due** dates and a **flag**, which its actions inherit;
 - a **review interval**: how often it should come up in [Review](Weekly-Review).
 
+In a project's view:
+
+- the pill under the title shows **remaining** and **available** actions; tap it for the project's details;
+- **Filter actions…** narrows the outline to actions whose title or note matches, keeping their parent actions so the outline still makes sense;
+- the **⋯** menu has **Focus on this project**, **Project info** and **Mark reviewed**.
+
 ## Folders
 
 **Folders** group projects (and other folders) into **areas of responsibility**: *Work*, *Personal*, *Home*, *Health*. They're also what [Focus mode](Focus-Mode) works with.

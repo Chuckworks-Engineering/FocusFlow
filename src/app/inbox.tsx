@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { inboxSections } from '../domain/perspectives';
-import { useFilter, useIndex, useStore } from '../store/useStore';
+import { actionCount, inboxSections, OUTLINE_SORTS } from '../domain/perspectives';
+import { useFilter, useIndex, useSort, useStore } from '../store/useStore';
 import { Outline } from '../ui/components/Outline';
 import { Screen } from '../ui/components/Screen';
 import { Button, HoverPressable, Icon, IconButton } from '../ui/primitives';
@@ -43,7 +43,8 @@ export default function Inbox() {
   const collapsed = useStore((s) => s.collapsed);
   const dismissedAt = useStore((s) => s.inboxBannerDismissedAt);
   const count = useInboxCount();
-  const sections = useMemo(() => inboxSections(index, filter, new Set(Object.keys(collapsed))), [index, filter, collapsed]);
+  const sort = useSort('inbox', 'manual');
+  const sections = useMemo(() => inboxSections(index, filter, new Set(Object.keys(collapsed)), sort), [index, filter, collapsed, sort]);
   // Shown again once the Inbox grows past the size it had when dismissed.
   const showBanner = count > 0 && (dismissedAt === null || count > dismissedAt);
   return (
@@ -53,6 +54,11 @@ export default function Inbox() {
       color={t.perspective.inbox}
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('inbox', f)}
+      sort={sort}
+      sortOptions={OUTLINE_SORTS}
+      onSort={(x) => useStore.getState().setSort('inbox', x)}
+      count={actionCount(index, sections)}
+      help="inbox"
       actions={
         <>
           {count > 0 && (
@@ -75,6 +81,7 @@ export default function Inbox() {
         index={index}
         sections={sections}
         header={showBanner ? <ProcessBanner count={count} /> : undefined}
+        add={{}}
         empty={{ icon: 'file-tray-outline', title: 'Inbox Zero', message: 'Capture anything on your mind with Quick Entry. Sort it into projects later.' }}
       />
     </Screen>

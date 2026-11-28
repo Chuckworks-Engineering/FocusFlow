@@ -18,6 +18,7 @@ It runs in the browser and on Android, keeps your data on your device, and can s
 - [Focus mode](Focus-Mode): work on one area of your life at a time
 - [The Weekly Review](Weekly-Review): keeping the system trustworthy
 - [Quick Entry and keyboard shortcuts](Quick-Entry-and-Shortcuts)
+- [Notes](Notes): reference material, Markdown and checklists
 - [Sync](Sync): keeping devices in step, privately
 - [Running your own sync server](Self-Hosting-the-Sync-Server)
 - [Backups and reminders](Backups-and-Reminders)

@@ -29,7 +29,9 @@ export default function CustomPerspectiveScreen() {
       title={p.title || 'Untitled'}
       icon={toIconName(p.icon)}
       color={p.color}
-      subtitle={`${AVAILABILITY_LABEL[p.availability]} · ${rules} · ${count} action${count === 1 ? '' : 's'}`}
+      subtitle={`${AVAILABILITY_LABEL[p.availability]} · ${rules}`}
+      count={count}
+      help="perspective"
       actions={
         <>
           <IconButton
