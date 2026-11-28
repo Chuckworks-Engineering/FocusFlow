@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore';
 jest.setTimeout(30000);
 
 async function boot(url = '/inbox') {
-  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false });
+  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false, quickEntryOpen: false, focus: null });
   const r = await renderRouter('./src/app', { initialUrl: url });
   await act(async () => {
     await useStore.getState().hydrate();
