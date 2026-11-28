@@ -82,6 +82,7 @@ export default function Inbox() {
         sections={sections}
         header={showBanner ? <ProcessBanner count={count} /> : undefined}
         add={{}}
+        reorder={sort === 'manual' ? { projectId: null } : undefined}
         empty={{ icon: 'file-tray-outline', title: 'Inbox Zero', message: 'Capture anything on your mind with Quick Entry. Sort it into projects later.' }}
       />
     </Screen>

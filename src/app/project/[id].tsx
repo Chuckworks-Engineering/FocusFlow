@@ -146,6 +146,7 @@ export default function ProjectScreen() {
         index={index}
         sections={sections}
         add={{ projectId: p.id }}
+        reorder={sort === 'manual' && !query.trim() ? { projectId: p.id } : undefined}
         empty={
           query.trim()
             ? { icon: 'search-outline', title: 'No matching actions', message: 'Nothing in this project matches the filter.' }

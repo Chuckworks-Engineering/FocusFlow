@@ -52,4 +52,6 @@ Press **?** in the app for this list.
 
 - **Long-press** a row to start selecting; tap to add or remove. The bottom bar offers Complete, Flag, Due today and **More**.
 - Each row's **⋯** button has the same actions for that row.
+- **Swipe** a row right to complete it, or left for Flag, Tomorrow and Delete ([details](Getting-Started#swipe-actions-android)).
+- Drag the **≡** handle to rearrange ([details](Getting-Started#rearranging-by-dragging)).
 - The system **back** gesture closes dialogs and menus and leaves selection mode.

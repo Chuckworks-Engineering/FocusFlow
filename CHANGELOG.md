@@ -5,6 +5,8 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **Drag and drop:** drag an action's **≡** handle in the Inbox or a project to move it, sideways to indent or outdent (sub-actions come along); on Projects, drag projects between folders and rearrange folders. Each move can be undone. Shown with Sort: Manual.
+- **Swipe actions (Android):** swipe an action right to complete it, or left for Flag, Tomorrow (defer) and Delete, each with Undo.
 - **Home screen widget (Android):** *FocusFlow Today* shows Today's count and first five actions. Tap the header for Today, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
 - **Delete a project from its ⋯ menu** (on the project screen and in the library). Deleting asks first everywhere, including the button in Project info, and says how many actions go with the project.
 - **⋯ menus on the library's projects and folders** (sidebar and phone menu): project info, focus, mark reviewed, rename, new project in a folder, and delete (with a confirmation; deleting a folder keeps its projects).

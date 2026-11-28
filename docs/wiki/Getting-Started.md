@@ -35,6 +35,23 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
 - **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
 
+## Rearranging by dragging
+
+In the Inbox and in a project (with **Sort: Manual** and no filter typed), each action has a **≡** handle on the right. Drag it up or down to move the action; its sub-actions come along. Drag it **sideways** while moving to change its level: right to make it a sub-action of the action above, left to move it out. A line shows where it will land, indented to the level it will have. Near the top or bottom of the list, the list scrolls.
+
+On **Projects**, folders and projects have handles too: drag a project into another folder (or out to the top level), or move a folder with everything in it.
+
+Each move is one step you can **Undo**. Keyboard and menu alternatives still work: Tab / Shift-Tab and Alt+↑/↓ on the web, the inspector's arrange buttons, and **Move to project…** in the ⋯ menu.
+
+## Swipe actions (Android)
+
+On an action row:
+
+- **Swipe right** all the way to **complete** it (or mark a completed one not done). Let go early to cancel.
+- **Swipe left** to show **Flag**, **Tomorrow** (defer until tomorrow) and **Delete**.
+
+Each shows a message with **Undo**. Swipes are off while you're selecting, and they start a little way in from the screen edge so the edge swipe for the menu still works. Everything a swipe does is also in the row's **⋯** menu.
+
 ## Shortcuts on the app icon (Android)
 
 Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.

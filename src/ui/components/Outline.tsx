@@ -1,10 +1,13 @@
-import { type ComponentRef, type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { toISO, withTime } from '../../domain/dates';
+import { blockSize, type DragRow as DropRow, dropDepth, dropTarget } from '../../domain/dragDrop';
+import * as ops from '../../domain/ops';
 import type { Row, Section } from '../../domain/perspectives';
 import type { Index } from '../../domain/status';
 import type { ID } from '../../domain/types';
 import { useStore } from '../../store/useStore';
+import { DragArea, DragRow, useDragReorder } from '../dnd/DragReorder';
 import { Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
@@ -101,6 +104,7 @@ export function Outline({
   empty,
   onPressSectionTitle,
   add,
+  reorder,
 }: {
   index: Index;
   sections: Section[];
@@ -109,8 +113,38 @@ export function Outline({
   onPressSectionTitle?: (s: Section) => void;
   /** Show an "Add action…" row at the end, adding into this context. */
   add?: AddContext;
+  /** Rows can be dragged to reorder (and indent) them within this project (null: the Inbox). */
+  reorder?: { projectId: ID | null };
 }) {
   const t = useTheme();
+  const selecting = useStore((s) => s.selecting);
+  const listRef = useRef<SectionList<Row, Section & { data: Row[] }>>(null);
+  const flat = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
+  const dropRows = useMemo<DropRow[]>(
+    () => flat.map((r) => ({ id: r.kind === 'task' ? r.taskId : r.key, kind: 'task', depth: r.depth })),
+    [flat],
+  );
+  const items = useMemo(
+    () => flat.map((r) => ({ key: r.key, depth: r.depth, label: r.kind === 'task' ? index.db.tasks[r.taskId]?.title || 'Untitled' : '' })),
+    [flat, index],
+  );
+  const dnd = useDragReorder({
+    items,
+    indent: 22,
+    inset: space.md + 30,
+    enabled: !!reorder && !selecting && flat.every((r) => r.kind === 'task'),
+    listRef,
+    blockSize: (i) => blockSize(dropRows, i),
+    depthAt: (i, gap, want) => dropDepth(dropRows, i, gap, want),
+    onDrop: (i, gap, depth) => {
+      const target = dropTarget(dropRows, i, gap, depth);
+      const id = dropRows[i]?.id;
+      if (!target || !id || !reorder) return;
+      const s = useStore.getState();
+      s.commit((db) => ops.moveTaskTo(db, id, { projectId: reorder.projectId, parentId: target.parentId, afterId: target.afterId, beforeId: target.beforeId }));
+      s.notify(`Moved “${items[i].label}”`);
+    },
+  });
   const total = sections.reduce((n, s) => n + s.rows.length, 0);
   // A list of untitled sections with no rows is "empty" (titled sections, like Forecast days, still show).
   const showEmpty = !!empty && total === 0 && sections.every((sec) => !sec.title);
@@ -119,7 +153,11 @@ export function Outline({
     setVisibleOrder(sections.flatMap((s) => s.rows.flatMap((r) => (r.kind === 'task' ? [r.taskId] : []))));
   }, [sections]);
   return (
+    <DragArea dnd={dnd}>
     <SectionList
+      ref={listRef}
+      onScroll={dnd.onScroll}
+      scrollEventThrottle={16}
       sections={data}
       keyExtractor={(r) => r.key}
       stickySectionHeadersEnabled={false}
@@ -169,7 +207,9 @@ export function Outline({
               !last && { borderBottomWidth: 0 },
             ]}
           >
-            <RowView index={index} row={item} />
+            <DragRow itemKey={item.key}>
+              <RowView index={index} row={item} />
+            </DragRow>
           </View>
         );
       }}
@@ -189,6 +229,7 @@ export function Outline({
         </>
       }
     />
+    </DragArea>
   );
 }
 

@@ -27,16 +27,24 @@ function siblingsOf(db: Database, projectId: ID | null, parentId: ID | null, exc
  * excluding it). Only that task changes, unless the gap is exhausted and the
  * siblings must be respaced (rare).
  */
-function place(tasks: Record<ID, Task>, sibs: Task[], id: ID, index: number, now: Date) {
+function place<T extends { id: ID; order: number; modifiedAt: string }>(records: Record<ID, T>, sibs: T[], id: ID, index: number, now: Date) {
   let pos = positionAt(sibs, index);
   if ('renumber' in pos) {
     const respaced = sibs.map((s, i) => ({ ...s, order: i }));
     respaced.forEach((s) => {
-      if (tasks[s.id].order !== s.order) tasks[s.id] = { ...tasks[s.id], order: s.order, modifiedAt: nowISO(now) };
+      if (records[s.id].order !== s.order) records[s.id] = { ...records[s.id], order: s.order, modifiedAt: nowISO(now) };
     });
     pos = positionAt(respaced, index) as { order: number };
   }
-  if (tasks[id].order !== pos.order) tasks[id] = { ...tasks[id], order: pos.order, modifiedAt: nowISO(now) };
+  if (records[id].order !== pos.order) records[id] = { ...records[id], order: pos.order, modifiedAt: nowISO(now) };
+}
+
+/** Where to insert among `sibs` (sorted, without the moved item): after `afterId`, else before `beforeId`, else at the end. */
+function indexNear(sibs: { id: ID }[], afterId?: ID | null, beforeId?: ID | null): number {
+  const a = afterId ? sibs.findIndex((s) => s.id === afterId) : -1;
+  if (a >= 0) return a + 1;
+  const b = beforeId ? sibs.findIndex((s) => s.id === beforeId) : -1;
+  return b >= 0 ? b : sibs.length;
 }
 
 function setTask(db: Database, task: Task): Database {
@@ -151,6 +159,24 @@ export function outdentTask(db: Database, id: ID, now = new Date()): Database {
   const parentSibs = siblingsOf(db, parent.projectId, parent.parentId);
   const pi = parentSibs.findIndex((s) => s.id === parent.id);
   return moveTask(db, id, { projectId: parent.projectId, parentId: parent.parentId, index: pi + 1 }, now);
+}
+
+/**
+ * Moves a task (and its subtree) next to a sibling: after `afterId`, else before
+ * `beforeId`, else to the end (drag and drop). Hidden siblings keep their places.
+ */
+export function moveTaskTo(
+  db: Database,
+  id: ID,
+  dest: { projectId: ID | null; parentId: ID | null; afterId?: ID | null; beforeId?: ID | null },
+  now = new Date(),
+): Database {
+  const t = db.tasks[id];
+  if (!t) return db;
+  const parent = dest.parentId ? db.tasks[dest.parentId] : undefined;
+  const projectId = parent ? parent.projectId : dest.projectId;
+  const sibs = siblingsOf(db, projectId, parent ? parent.id : null, id);
+  return moveTask(db, id, { projectId, parentId: parent ? parent.id : null, index: indexNear(sibs, dest.afterId, dest.beforeId) }, now);
 }
 
 export function shiftTask(db: Database, id: ID, delta: -1 | 1, now = new Date()): Database {
@@ -386,6 +412,33 @@ export function deleteFolder(db: Database, id: ID, now = new Date()): Database {
   const projects = { ...db.projects };
   for (const p of Object.values(projects)) if (p.folderId === id) projects[p.id] = { ...p, folderId: f.parentId, modifiedAt: nowISO(now) };
   return prunePerspectives({ ...db, folders, projects }, { folders: new Set([id]) });
+}
+
+/** Moves a project into a folder (or the top level) next to a sibling project (drag and drop). */
+export function moveProjectTo(db: Database, id: ID, dest: { folderId: ID | null; afterId?: ID | null; beforeId?: ID | null }, now = new Date()): Database {
+  const p = db.projects[id];
+  if (!p) return db;
+  const folderId = dest.folderId && db.folders[dest.folderId] ? dest.folderId : null;
+  const projects = { ...db.projects, [id]: folderId === (p.folderId ?? null) ? p : { ...p, folderId, modifiedAt: nowISO(now) } };
+  const sibs = Object.values(projects)
+    .filter((x) => x.id !== id && (x.folderId ?? null) === folderId)
+    .sort(compareByOrder);
+  place(projects, sibs, id, indexNear(sibs, dest.afterId, dest.beforeId), now);
+  return { ...db, projects };
+}
+
+/** Moves a folder (with its contents) into another folder (or the top level) next to a sibling folder. */
+export function moveFolderTo(db: Database, id: ID, dest: { parentId: ID | null; afterId?: ID | null; beforeId?: ID | null }, now = new Date()): Database {
+  const f = db.folders[id];
+  if (!f) return db;
+  const parentId = dest.parentId && db.folders[dest.parentId] ? dest.parentId : null;
+  if (parentId && wouldCycle(db.folders, id, parentId)) return db;
+  const folders = { ...db.folders, [id]: parentId === (f.parentId ?? null) ? f : { ...f, parentId, modifiedAt: nowISO(now) } };
+  const sibs = Object.values(folders)
+    .filter((x) => x.id !== id && (x.parentId ?? null) === parentId)
+    .sort(compareByOrder);
+  place(folders, sibs, id, indexNear(sibs, dest.afterId, dest.beforeId), now);
+  return { ...db, folders };
 }
 
 // ---------------------------------------------------------------- tags
