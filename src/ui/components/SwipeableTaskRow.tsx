@@ -4,7 +4,7 @@
  * (until tomorrow) and Delete. Off while selecting. Everything here is also
  * in the ⋯ menu, so it stays reachable without swiping.
  */
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods, SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { ID } from '../../domain/types';
@@ -40,6 +40,9 @@ export function SwipeableTaskRow({
   const selecting = useStore((s) => s.selecting);
   const editing = useStore((s) => s.focusTaskId === taskId);
   const ref = useRef<SwipeableMethods>(null);
+  // The buttons stay laid out (the swipe measures them) but are only visible while a swipe is under
+  // way, so nothing shows around a resting row's rounded corners.
+  const [revealed, setRevealed] = useState(false);
   const run = (fn: (id: ID) => void) => () => {
     ref.current?.close();
     fn(taskId);
@@ -50,6 +53,8 @@ export function SwipeableTaskRow({
       ref={ref}
       testID={`swipe-${taskId}`}
       enabled={!selecting && !editing}
+      // The buttons sit underneath the row; the row needs its own background to cover them.
+      childrenContainerStyle={{ backgroundColor: t.surface }}
       friction={1.4}
       leftThreshold={90}
       rightThreshold={50}
@@ -58,17 +63,19 @@ export function SwipeableTaskRow({
       // Start a little away from the screen edge so the drawer's edge swipe still works.
       dragOffsetFromLeft={16}
       dragOffsetFromRight={-16}
+      onSwipeableOpenStartDrag={() => setRevealed(true)}
+      onSwipeableClose={() => setRevealed(false)}
       onSwipeableWillOpen={(direction) => {
         if (direction === SwipeDirection.RIGHT) run(completeAction)();
       }}
       renderLeftActions={() => (
-        <View style={[styles.complete, { backgroundColor: t.accent }]}>
+        <View style={[styles.complete, { backgroundColor: t.accent }, !revealed && styles.hidden]}>
           <Icon name={completed ? 'arrow-undo' : 'checkmark'} size={22} color="#fff" />
           <Text style={styles.buttonText}>{completed ? 'Not done' : 'Complete'}</Text>
         </View>
       )}
       renderRightActions={() => (
-        <View style={styles.actions}>
+        <View style={[styles.actions, !revealed && styles.hidden]}>
           <SwipeButton icon={flagged ? 'flag-outline' : 'flag'} label={flagged ? 'Unflag' : 'Flag'} color={t.flag} onPress={run(toggleFlagAction)} />
           <SwipeButton icon="time-outline" label="Tomorrow" color={t.perspective.inbox} onPress={run(deferToTomorrowAction)} />
           <SwipeButton icon="trash-outline" label="Delete" color={t.overdue} onPress={run(deleteAction)} />
@@ -85,4 +92,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', width: ACTION_WIDTH * 3 },
   button: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 2 },
   buttonText: { color: '#fff', fontSize: font.tiny, fontWeight: '600' },
+  hidden: { opacity: 0 },
 });

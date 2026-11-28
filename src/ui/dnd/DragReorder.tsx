@@ -275,7 +275,13 @@ export function DragRow({ itemKey, children }: { itemKey: string; children: Reac
   const ctx = useContext(DragContext);
   const dim = !!ctx?.dragging?.has(itemKey);
   return (
-    <View ref={(node) => ctx?.register(itemKey, node as unknown as Measurable | null)} collapsable={false} style={dim && styles.dim}>
+    <View
+      ref={(node) => ctx?.register(itemKey, node as unknown as Measurable | null)}
+      collapsable={false}
+      // Dim the row as one layer, or what's beneath it (swipe buttons) shows through on Android.
+      needsOffscreenAlphaCompositing={dim}
+      style={dim && styles.dim}
+    >
       {children}
     </View>
   );

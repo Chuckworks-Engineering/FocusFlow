@@ -2,6 +2,7 @@
 /** Swipe actions on action rows (Android). The swipe gesture itself is mocked (test/mockSwipeable.js). */
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 import { useStore } from '../store/useStore';
 
 jest.setTimeout(30000);
@@ -66,6 +67,17 @@ test('swipe-left buttons flag, defer until tomorrow and delete (undoably)', asyn
   expect(await screen.findByText('Deleted “Call the dentist”')).toBeOnTheScreen();
   await fireEvent.press(screen.getByLabelText('Undo'));
   expect(task('Call the dentist')).toBeDefined();
+});
+
+test('a resting row covers its swipe buttons', async () => {
+  await boot();
+  await screen.findByText('Call the dentist');
+  const props = swipeables.get(`swipe-${taskId('Call the dentist')}`)! as unknown as Record<string, unknown>;
+  // The row layer needs a solid background: the buttons are laid out underneath it.
+  expect((props.childrenContainerStyle as { backgroundColor?: string }).backgroundColor).toMatch(/^#/);
+  // And the buttons are invisible until a swipe starts.
+  const panel = (props.renderRightActions as () => ReactElement<{ style: unknown }>)();
+  expect(StyleSheet.flatten(panel.props.style as never).opacity).toBe(0);
 });
 
 test('swipes are off while selecting', async () => {
