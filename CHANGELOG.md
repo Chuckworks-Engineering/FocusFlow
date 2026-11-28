@@ -20,6 +20,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 - **Add action…** at the end of the Inbox, projects, tags and Flagged, with Quick Entry shorthand.
 - **Project header:** a remaining/available pill that opens the details, **Filter actions…** within the project, and a ⋯ menu (Focus, Project info, Mark reviewed).
 - Empty lists show a card that points to the add row.
+- **Notes** (Tools → Notes): reference notes in Markdown, with a formatting toolbar, a preview where checklists can be ticked, pinning, search (also in the app-wide Search), and sync.
 - **Share to FocusFlow (Android):** share text or a link from any app to capture it in the Inbox. The text becomes the title and links go in the note, saved as written.
 
 ### Changed

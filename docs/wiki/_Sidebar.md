@@ -10,6 +10,7 @@
 - [Focus mode](Focus-Mode)
 - [Weekly Review](Weekly-Review)
 - [Quick Entry & shortcuts](Quick-Entry-and-Shortcuts)
+- [Notes](Notes)
 
 **Your data**
 - [Sync](Sync)

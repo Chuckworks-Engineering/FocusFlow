@@ -55,6 +55,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Tags as contexts:** nested tags, on-hold tags, "Waiting For".
 - **Forecast, Flagged and Review:** what's due, what matters and which projects need a look.
 - **Custom perspectives:** your own saved views, built from All / Any / None conditions, with grouping and sorting.
+- **Notes:** reference material in Markdown, with a formatting toolbar, tickable checklists and search.
 - **Focus mode:** limit the whole app to one area of your life, such as Work, with one tap.
 - **Fast on every screen:** a three-pane layout with full keyboard shortcuts on wide screens; a tab bar, drawer, long-press multi-select and an Undo snackbar on phones.
 - **Reminders on Android:** notifications with Complete and Snooze buttons.

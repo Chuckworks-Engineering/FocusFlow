@@ -95,3 +95,18 @@ test('the list pins, searches and deletes; a new note left empty is removed', as
   expect(notes()).toHaveLength(2);
   expect(r.getPathname()).toBe('/notes');
 });
+
+test('Search finds notes by their text and opens them', async () => {
+  const r = await boot('/search');
+  let id = '';
+  await act(async () =>
+    useStore.getState().commit((db) => {
+      const [next, nid] = createNote(db, { title: 'Gift ideas', body: 'a telescope for Sam' });
+      id = nid;
+      return next;
+    }),
+  );
+  await fireEvent.changeText(await screen.findByLabelText('Search titles and notes'), 'telescope');
+  await fireEvent.press(await screen.findByLabelText('Note: Gift ideas'));
+  expect(r.getPathname()).toBe(`/note/${id}`);
+});
