@@ -40,7 +40,7 @@ in (`printf '%s' "$PW" | node server.mjs add-user alex`) or set
 | `HOST` | `0.0.0.0` | Address to listen on |
 | `DATA_DIR` | `./data` (`/data` in Docker) | Where accounts and encrypted files are kept |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated web origins allowed to call the API from a browser. The web app needs its origin here. `*` allows any origin. This is acceptable because sign-in uses tokens, not cookies, but listing your origin is tidier. |
-| `MAX_BODY_BYTES` | `5242880` | Largest upload accepted (5 MB) |
+| `MAX_BODY_BYTES` | `20971520` | Largest upload accepted (20 MB). Snapshots hold the whole (encrypted) state, so very large databases need more; your reverse proxy may have its own limit |
 
 ## Admin commands
 
@@ -72,7 +72,7 @@ sync.example.com {
   hashes of device tokens. It holds no plain passwords or tokens.
 - `DATA_DIR/files/<user>/vault.json`: the encrypted key vault. Without the
   sync passphrase or recovery key it is useless.
-- `DATA_DIR/files/<user>/batches/*.ffb`: encrypted change batches.
+- `DATA_DIR/files/<user>/batches/*.ffb` and `*.ffs`: encrypted change batches and snapshots. Devices delete old ones themselves after writing a snapshot.
 
 Back up `DATA_DIR` if you like. Your devices also keep full copies of your
 data, so losing the server loses nothing but the sync history.
@@ -87,6 +87,6 @@ data, so losing the server loses nothing but the sync history.
 | `POST /v1/logout` | Bearer | Revokes this token |
 | `GET /v1/list/batches` | Bearer | `{names: [...]}` |
 | `GET`/`PUT /v1/files/vault.json` | Bearer | The vault |
-| `GET`/`PUT /v1/files/batches/<name>.ffb` | Bearer | A batch |
+| `GET`/`PUT`/`DELETE /v1/files/batches/<name>.ffb` or `.ffs` | Bearer | A batch or snapshot |
 
 Tests: `npm test` in this folder (or `npm run test:server` from the repository root).

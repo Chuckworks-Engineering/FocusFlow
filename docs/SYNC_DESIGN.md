@@ -1,6 +1,6 @@
 # Sync design
 
-Status: **phases 1–3 implemented**: sync works in the web app through WebDAV/Nextcloud or the self-hosted FocusFlow server, end-to-end encrypted. Phase 4 (Android, compaction) is next.
+Status: **phases 1–4 implemented**: sync works on web and Android through WebDAV/Nextcloud or the self-hosted FocusFlow server, end-to-end encrypted, with compaction. Android sync is verified by tests and the CI APK build but **hasn't been tried on a phone yet**: see phase 4 below.
 
 ## Decisions (agreed)
 
@@ -84,17 +84,24 @@ Because the merge is order-independent, the transport only has to store and deli
 ### Security
 
 - **Transport:** HTTPS only.
-- **End-to-end encryption** (`src/domain/sync/crypto.ts`, WebCrypto):
+- **End-to-end encryption** (`src/domain/sync/crypto.ts`):
   - A random 256-bit **data key** encrypts every batch with AES-GCM, which also detects tampering. Each ciphertext is bound to its file name (additional data), so files can't be swapped.
   - The data key is stored in the sync folder in `vault.json`, wrapped twice:
     - by a key derived from the **sync passphrase** (PBKDF2-SHA256, 600,000 iterations, stored in the vault so it can be raised later; check current OWASP guidance before changing it);
     - by a key derived from a random **recovery key** (160 bits, shown once at setup as `XXXX-XXXX-…`, HKDF-SHA256).
   - Either secret unlocks the data, so a forgotten passphrase can be replaced from a device that's still syncing, or by joining with the recovery key. Losing both means the synced copy can't be read, but each device still has its local data.
   - The server sees only the vault (salts and wrapped keys), ciphertext, file names (which are timestamps with device ids) and file sizes.
+  - **Implementations** (`cryptoProviders.ts`): the web uses the browser's WebCrypto. Android uses:
+    - audited pure-JS AES-GCM and HKDF (`@noble/ciphers`, `@noble/hashes`);
+    - the OS random generator (`expo-crypto`);
+    - a native PBKDF2 (`modules/focusflow-kdf`, `javax.crypto.Mac`), because 600,000 iterations in plain JS would take an estimated 30 s or more on a phone. The app checks the native result against a published test vector before using it and falls back to JS otherwise.
+    - Tests check that every provider produces identical bytes, and that vaults written by the first release still open.
 - **Accounts:**
   - On the FocusFlow server, the administrator creates accounts (`node server.mjs add-user`); there is no self sign-up. Each device signs in once and gets its own revocable token (`revoke-devices` signs out a lost device). Passwords are stored as scrypt hashes, tokens as SHA-256 hashes, and repeated failed sign-ins are rate-limited.
   - With WebDAV, the account is whatever your WebDAV server uses (for Nextcloud, an app password is recommended).
-- **What's stored on the device** (web: IndexedDB, under `SYNC_CONFIG_KEY`): the server address, username, the WebDAV password or the server token, and the data key, so the device can keep syncing without asking. Anyone with access to this browser profile can read them, as they can the task data itself. Turning sync off on the device deletes them. (On Android, phase 4 should move them to secure storage.)
+- **What's stored on the device:** the server address, username, the WebDAV password or the server token, and the data key, so the device can keep syncing without asking. Turning sync off on the device deletes them.
+  - **Web:** IndexedDB, under `SYNC_CONFIG_KEY`. Anyone with access to this browser profile can read them, as they can the task data itself.
+  - **Android:** the secrets (password or token, data key) are in `expo-secure-store` (Keystore-backed) and excluded from Android backups. The rest is in app storage. After restoring the app onto a new phone, the secrets are gone, so the Sync screen asks you to join again.
 
 ## Phased plan
 
@@ -108,10 +115,15 @@ Because the merge is order-independent, the transport only has to store and deli
    - automatic sync (`src/sync/controller.ts`): on start, on returning to the app, 3 s after edits, and every minute while open. Merged data is saved before the cursor records it, so a crash can't skip batches;
    - the FocusFlow server (`server/`): dependency-free Node, admin CLI, Dockerfile, tests.
    - Verified with unit and integration tests (engine against a real WebDAV server and against the FocusFlow server) and in two browser contexts through both transports.
-4. **Android, then hardening:**
-   - the same on Android (crypto library verified, credentials in secure storage);
-   - snapshots and graveyard compaction;
-   - on-device testing with two phones plus the web app.
+4. ✅ **Android and compaction:**
+   - Sync on Android: the crypto providers and native PBKDF2 above; secrets in secure storage; the same Sync screen.
+   - **Compaction:**
+     - Once 50 batches have piled up since the newest snapshot, a device writes an encrypted snapshot (`batches/<stamp>.ffs`: every field with its stamp), then deletes only files it has itself merged.
+     - This is safe with several devices compacting at once: merging is idempotent, and anything deleted is covered by the snapshot written first. Other devices merge snapshots like batches.
+     - A randomized test runs concurrent syncing and compacting devices with random interleavings and compares them with a merge of every batch ever uploaded. It was checked to fail when cleanup is made unsafe.
+     - A server that can't delete keeps its files and still works.
+   - **Tombstone trimming:** records deleted more than 30 days ago keep only their deletion stamp, so old deletions cost little in storage and snapshots.
+   - **Still to do:** try it on real phones (two phones plus the web app, joining with the passphrase and with the recovery key, offline edits, a large database). The native module is compiled by CI, but its runtime behaviour on a device hasn't been checked yet.
 
 ## Risks and open points
 
@@ -121,7 +133,8 @@ Because the merge is order-independent, the transport only has to store and deli
 - **Clock-skew edge cases** are handled by HLC, but a device whose clock is wildly wrong can still "win" until it corrects. HLC limits the damage rather than eliminating it.
 - **Array fields merge as a whole:** adding different tags to the same action on two devices keeps one device's list. A set-merge for tags can come later.
 - **Undo after a merge:** undo snapshots predate remote changes, so undoing after a sync could revert other devices' edits. The undo history is cleared whenever a sync merges changes into the data.
-- **Graveyard growth:** deleted records' last values are kept until compaction (phase 4).
+- **Graveyard growth:** deleted records keep their last values for 30 days, then only a deletion stamp.
 - **"Erase all data", "Load sample data" and "Import backup"** sync as deletes and creates on every device. Their confirmations say so while sync is on.
-- **Batches accumulate:** every sync with local changes adds a small file; nothing deletes old ones yet. Compaction (a snapshot, then removing old batches) is phase 4.
+- **Snapshot size:** a snapshot holds the whole state. Very large databases make large snapshots (the FocusFlow server accepts up to 20 MB by default; WebDAV servers and reverse proxies may have their own limits).
+- **Passphrase normalisation:** passphrases are Unicode-normalised (NFC) where the JavaScript engine supports it. If an engine lacked `String.prototype.normalize`, passphrases with accented characters typed in decomposed form could fail to unlock. Not seen in practice; ASCII passphrases are unaffected.
 - **Nextcloud CORS:** not verified against a real Nextcloud from here; the browser test used a WebDAV server behind a CORS proxy. The FocusFlow server sends CORS headers itself (`ALLOWED_ORIGINS`).
