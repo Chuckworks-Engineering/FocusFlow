@@ -48,8 +48,9 @@ class Device {
     this.meta = recordLocalChanges(this.meta, this.db, next, this.now);
     this.db = next;
   }
-  async sync() {
+  async sync(compactAfter = Infinity) {
     const r = await syncOnce({
+      compactAfter,
       transport: this.transport,
       key: this.key,
       cursor: this.cursor,
@@ -92,6 +93,24 @@ describe('FocusFlow sync server', () => {
     // A's and B's task batches, plus B's initial (time-zero, so never winning) settings stamps.
     expect(names.length).toBe(3);
     for (const n of names) expect(await readFile(join(batchDir, n), 'utf8')).not.toMatch(/Renew|Book/);
+  });
+
+  it('compaction works against the server: old batches are deleted and a new device starts from the snapshot', async () => {
+    const t = new FocusFlowServerTransport(url, await serverLogin(url, 'sam', 'sam-password', 'Tablet'));
+    const d = new Device('devT', t);
+    d.key = (await connect(t, { passphrase: 'shared secret' })).key;
+    await d.sync();
+    for (let i = 0; i < 4; i++) {
+      d.edit((db) => ops.createTask(db, { title: `Tablet-${i}` })[0]);
+      await d.sync(2);
+    }
+    const names = await t.listBatches();
+    expect(names.some((n) => n.endsWith('.ffs'))).toBe(true);
+    expect(names.filter((n) => n.endsWith('.ffb')).length).toBeLessThan(4);
+    const fresh = new Device('devFresh', t);
+    fresh.key = d.key;
+    await fresh.sync();
+    expect(Object.values(fresh.db.tasks).map((x) => x.title).sort()).toEqual(Object.values(d.db.tasks).map((x) => x.title).sort());
   });
 
   it('a revoked device gets a clear sign-in error', async () => {

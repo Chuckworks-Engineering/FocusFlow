@@ -58,6 +58,18 @@ test('files round-trip, are listed, and are private to each user', async () => {
   assert.deepEqual(await (await authed(b, '/v1/list/batches')).json(), { names: [] });
 });
 
+test('snapshots (.ffs) are stored and listed; sync files can be deleted, the vault cannot', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'PUT', body: 'snap' })).status, 201);
+  assert.ok((await (await authed(a, '/v1/list/batches')).json()).names.includes('003-x.ffs'));
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'DELETE' })).status, 200);
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs')).status, 404);
+  // Deleting something already gone is fine.
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'DELETE' })).status, 200);
+  assert.equal((await authed(a, '/v1/files/vault.json', { method: 'DELETE' })).status, 405);
+  assert.equal((await authed(a, '/v1/files/vault.json')).status, 200);
+});
+
 test('rejects path tricks and unexpected names', async () => {
   const a = await tokenFor('alice', 'alice-password');
   for (const p of ['/v1/files/../accounts.json', '/v1/files/batches/..%2F..%2Faccounts.json', '/v1/files/batches/x.txt', '/v1/files/other.json', '/v1/files/batches/a%2Fb.ffb']) {
@@ -89,6 +101,7 @@ test('CORS: allowed origins get headers and preflight works; others get none', a
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('access-control-allow-origin'), 'https://app.example');
   assert.match(pre.headers.get('access-control-allow-headers'), /Authorization/);
+  assert.match(pre.headers.get('access-control-allow-methods'), /DELETE/);
   const other = await fetch(`${base}/v1/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(other.headers.get('access-control-allow-origin'), null);
 });

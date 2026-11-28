@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as ops from '../../domain/ops';
 import { applyRemoteChanges, initSyncMeta, recordLocalChanges, type FieldChange, type SyncMeta } from '../../domain/sync/replica';
 import { type Database, emptyDatabase } from '../../domain/types';
+import { decryptText } from '../../domain/sync/crypto';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from '../engine';
 import { MemoryTransport, SyncError, type SyncTransport } from '../transport';
 import { parsePropfindHrefs, WebDavTransport } from '../webdav';
@@ -27,8 +28,10 @@ class Client {
     this.meta = recordLocalChanges(this.meta, this.db, next, this.now);
     this.db = next;
   }
+  compactAfter = Infinity;
   async sync() {
     const r = await syncOnce({
+      compactAfter: this.compactAfter,
       transport: this.transport,
       key: this.key,
       cursor: this.cursor,
@@ -122,6 +125,168 @@ describe('sync engine (in-memory folder)', () => {
   });
 });
 
+/** A shared folder whose every operation takes a random, short time, so concurrent syncs interleave. */
+class SlowFolder implements SyncTransport {
+  readonly kind = 'memory' as const;
+  constructor(
+    readonly inner: MemoryTransport,
+    private readonly r: () => number,
+    /** Every batch ever uploaded (kept even after compaction deletes it), for checking that nothing is lost. */
+    readonly uploads: [string, string][] = [],
+  ) {}
+  private wait() {
+    return new Promise((res) => setTimeout(res, Math.floor(this.r() * 4)));
+  }
+  async init() {}
+  async getFile(p: string) {
+    await this.wait();
+    const v = await this.inner.getFile(p);
+    await this.wait();
+    return v;
+  }
+  async putFile(p: string, b: string) {
+    await this.wait();
+    if (p.endsWith('.ffb')) this.uploads.push([p.slice('batches/'.length), b]);
+    await this.inner.putFile(p, b);
+  }
+  async listBatches() {
+    await this.wait();
+    return this.inner.listBatches();
+  }
+  async deleteFile(p: string) {
+    await this.wait();
+    await this.inner.deleteFile(p);
+  }
+}
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const canonTasks = (db: Database) =>
+  JSON.stringify(
+    Object.values(db.tasks)
+      .map((t) => [t.id, t.title, t.flagged, t.completedAt])
+      .sort(),
+  );
+
+describe('compaction', () => {
+  it('writes a snapshot, removes the batches it covers, and a new device rebuilds everything from it', async () => {
+    const folder = new MemoryTransport();
+    const a = new Client('devA', folder);
+    const b = new Client('devB', folder);
+    a.key = (await connect(folder, { create: 'pw' }, ITER)).key;
+    b.key = a.key;
+    a.compactAfter = b.compactAfter = 4;
+    for (let i = 0; i < 6; i++) {
+      a.edit((db) => ops.createTask(db, { title: `alpha-${i}` })[0]);
+      await a.sync();
+      b.edit((db) => ops.createTask(db, { title: `beta-${i}` })[0]);
+      await b.sync();
+    }
+    await a.sync();
+    const files = await folder.listBatches();
+    expect(files.some((n) => n.endsWith('.ffs'))).toBe(true);
+    expect(files.length).toBeLessThan(6);
+    // The cursor only remembers files that still exist.
+    expect(a.cursor.seen.every((n) => files.includes(n))).toBe(true);
+
+    const c = new Client('devC', folder);
+    c.key = (await connect(folder, { passphrase: 'pw' })).key;
+    await c.sync();
+    expect(titles(c.db)).toEqual(titles(a.db));
+    expect(titles(c.db)).toHaveLength(12);
+    // Nothing readable in the snapshot.
+    for (const [path, body] of folder.files) if (path.endsWith('.ffs')) expect(body).not.toMatch(/alpha-|beta-/);
+  });
+
+  it('keeps working on a server that can’t delete (files stay; no snapshot on every sync)', async () => {
+    const inner = new MemoryTransport();
+    const folder: SyncTransport = Object.assign(Object.create(inner), {
+      deleteFile: async () => {
+        throw new SyncError('Method not allowed', 405);
+      },
+    });
+    const a = new Client('devA', folder);
+    a.key = (await connect(folder, { create: 'pw' }, ITER)).key;
+    a.compactAfter = 3;
+    let snapshots = 0;
+    for (let i = 0; i < 9; i++) {
+      a.edit((db) => ops.createTask(db, { title: `x${i}` })[0]);
+      const r = await a.sync();
+      if (r.compacted) snapshots++;
+    }
+    expect(snapshots).toBe(3); // once per 3 new batches, not every time
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('seed %i: devices syncing and compacting concurrently lose nothing and converge', async (seed) => {
+    const r = rng(seed);
+    const shared = new MemoryTransport();
+    const key = (await connect(shared, { create: 'pw' }, ITER)).key;
+    const uploads: [string, string][] = [];
+    const devices = ['A', 'B', 'C'].map((id) => {
+      const d = new Client(`dev${id}`, new SlowFolder(shared, r, uploads));
+      d.key = key;
+      d.compactAfter = 2 + Math.floor(r() * 3);
+      return d;
+    });
+    const made: string[] = [];
+    for (let round = 0; round < 10; round++) {
+      for (const d of devices) {
+        for (let i = 0; i < 2; i++) {
+          const roll = r();
+          const ids = Object.keys(d.db.tasks);
+          if (roll < 0.6 || !ids.length) {
+            const title = `${d.meta.deviceId}-${round}-${i}`;
+            made.push(title);
+            d.edit((db) => ops.createTask(db, { title })[0]);
+          } else if (roll < 0.85) {
+            const id = ids[Math.floor(r() * ids.length)];
+            d.edit((db) => ops.updateTask(db, id, { flagged: r() < 0.5 }));
+          } else {
+            const id = ids[Math.floor(r() * ids.length)];
+            d.edit((db) => ops.deleteTask(db, id));
+          }
+        }
+      }
+      // Everyone syncs at the same time (operations interleave at random).
+      await Promise.all(devices.filter(() => r() < 0.8).map((d) => d.sync()));
+    }
+    // Settle: a few quiet rounds, one device at a time.
+    for (let i = 0; i < 3; i++) for (const d of devices) await d.sync();
+    const [a, b, c] = devices;
+    expect(canonTasks(b.db)).toBe(canonTasks(a.db));
+    expect(canonTasks(c.db)).toBe(canonTasks(a.db));
+    // A brand-new device rebuilds the same data from what's left in the folder.
+    const fresh = new Client('devNew', shared);
+    fresh.key = key;
+    await fresh.sync();
+    expect(canonTasks(fresh.db)).toBe(canonTasks(a.db));
+    // Compaction really happened, and the folder stayed small.
+    const files = await shared.listBatches();
+    expect(files.some((n) => n.endsWith('.ffs'))).toBe(true);
+    expect(files.length).toBeLessThan(30);
+    // Nothing lost: merging every batch ever uploaded gives exactly the same data.
+    const reference = new Client('devRef', new MemoryTransport());
+    for (const [name, body] of uploads) {
+      const { changes } = JSON.parse(await decryptText(key, name, body)) as { changes: FieldChange[] };
+      const m = applyRemoteChanges(reference.db, reference.meta, changes, (reference.now += 10));
+      reference.db = m.db;
+      reference.meta = m.meta;
+    }
+    expect(canonTasks(a.db)).toBe(canonTasks(reference.db));
+    expect(Object.keys(a.db.tasks).length).toBeGreaterThan(0);
+    expect(made.length).toBeGreaterThan(20);
+  });
+});
+
 describe('WebDAV transport against a real WebDAV server', () => {
   // webdav-server: in-memory filesystem, Basic auth, one user.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -158,6 +323,12 @@ describe('WebDAV transport against a real WebDAV server', () => {
     await a.sync();
     b.edit((db) => ops.createTask(db, { title: 'From B' })[0]);
     await b.sync();
+    // Deleting a file (used by compaction) works, and deleting a missing one is fine.
+    await t1.putFile('batches/zz-test.ffs', 'x');
+    expect(await t1.listBatches()).toContain('zz-test.ffs');
+    await t1.deleteFile('batches/zz-test.ffs');
+    await t1.deleteFile('batches/zz-test.ffs');
+    expect(await t1.listBatches()).not.toContain('zz-test.ffs');
     await a.sync();
     expect(titles(a.db)).toEqual(['From B', 'Über-task ✓']);
     expect(titles(b.db)).toEqual(['From B', 'Über-task ✓']);

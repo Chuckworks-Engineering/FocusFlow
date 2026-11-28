@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as ops from '../../ops';
 import { buildIndex } from '../../status';
 import { type Database, emptyDatabase } from '../../types';
-import { applyRemoteChanges, changesSince, EXISTS, type FieldChange, initSyncMeta, latestOwnStamp, recordLocalChanges, SETTINGS_KEY, type SyncMeta } from '../replica';
+import { applyRemoteChanges, changesSince, EXISTS, type FieldChange, initSyncMeta, latestOwnStamp, recordLocalChanges, SETTINGS_KEY, type SyncMeta, trimTombstones } from '../replica';
 
 const T0 = Date.UTC(2026, 10, 27, 10);
 
@@ -272,5 +272,63 @@ describe('convergence (randomized)', () => {
     const ix = buildIndex(a.db, new Date(a.now));
     for (const t of Object.values(a.db.tasks)) ix.status(t.id);
     expect(titles(a.db).length).toBeGreaterThanOrEqual(0);
+  });
+  it.each([11, 12, 13, 14, 15, 16])('seed %i: devices that trim old tombstones mid-way still converge on the same data', (seed) => {
+    const r = rng(seed);
+    const devices = [new Device('A', emptyDatabase(), T0), new Device('B', emptyDatabase(), T0 - 3600_000), new Device('C', emptyDatabase(), T0 + 120_000)];
+    let trimmed = 0;
+    for (let round = 0; round < 12; round++) {
+      for (const d of devices) for (let i = 0; i < 6; i++) randomEdit(r, d);
+      for (const d of devices) {
+        const pool = devices.filter((o) => o !== d).flatMap((o) => o.outgoing());
+        d.receive(pool.filter(() => r() < 0.6).sort(() => r() - 0.5));
+        // Trimming as aggressively as possible (every tombstone, at random moments).
+        if (r() < 0.4) {
+          const before = d.meta;
+          d.meta = trimTombstones(d.meta, d.now, 0);
+          if (d.meta !== before) trimmed++;
+        }
+      }
+    }
+    const all = devices.flatMap((d) => d.outgoing());
+    for (const d of devices) d.receive([...all].sort(() => r() - 0.5));
+    expect(trimmed).toBeGreaterThan(0);
+    const [a, b, c] = devices;
+    expect(canon(b.db)).toBe(canon(a.db));
+    expect(canon(c.db)).toBe(canon(a.db));
+  });
+});
+
+describe('trimming tombstones', () => {
+  it('keeps only the deletion stamp of records deleted long enough ago; recent ones and live records are untouched', () => {
+    const d = new Device('A');
+    let old = '';
+    let recent = '';
+    let alive = '';
+    d.edit((db, now) => {
+      const [db1, a] = ops.createTask(db, { title: 'old' }, now);
+      const [db2, b] = ops.createTask(db1, { title: 'recent' }, now);
+      const [db3, c] = ops.createTask(db2, { title: 'alive' }, now);
+      old = a;
+      recent = b;
+      alive = c;
+      return db3;
+    });
+    d.edit((db) => ops.deleteTask(db, old));
+    d.now += 40 * 86400_000;
+    d.edit((db) => ops.deleteTask(db, recent));
+    const m = trimTombstones(d.meta, d.now);
+    expect(m.clocks[`tasks/${old}`]).toEqual({ [EXISTS]: d.meta.clocks[`tasks/${old}`][EXISTS] });
+    expect(m.graveyard[`tasks/${old}`]).toEqual({ [EXISTS]: false });
+    expect(m.clocks[`tasks/${recent}`]).toEqual(d.meta.clocks[`tasks/${recent}`]);
+    expect(m.graveyard[`tasks/${recent}`]).toEqual(d.meta.graveyard[`tasks/${recent}`]);
+    expect(m.clocks[`tasks/${alive}`]).toEqual(d.meta.clocks[`tasks/${alive}`]);
+    // Idempotent, and returns the same object when there's nothing to do.
+    expect(trimTombstones(m, d.now)).toBe(m);
+    // The deletion still reaches a device that had the record.
+    const other = new Device('B');
+    other.receive(d.outgoing().filter((c) => c.key === `tasks/${old}`));
+    other.receive(changesSince(d.db, m, null));
+    expect(other.db.tasks[old]).toBeUndefined();
   });
 });

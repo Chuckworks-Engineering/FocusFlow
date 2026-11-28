@@ -12,7 +12,7 @@ import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
-import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta } from '../domain/sync/replica';
+import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
@@ -172,7 +172,7 @@ async function loadSyncMeta(db: Database): Promise<SyncMeta> {
   try {
     const raw = await loadRaw(SYNC_KEY);
     const meta = raw ? (JSON.parse(raw) as SyncMeta) : null;
-    if (meta && meta.version === 1 && meta.deviceId && meta.clocks) return coverUnstamped(meta, db, Date.now());
+    if (meta && meta.version === 1 && meta.deviceId && meta.clocks) return trimTombstones(coverUnstamped(meta, db, Date.now()), Date.now());
   } catch (e) {
     console.warn('FocusFlow: could not load sync metadata; starting fresh', e);
   }

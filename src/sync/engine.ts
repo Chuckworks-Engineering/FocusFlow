@@ -7,8 +7,8 @@
 import type { Database } from '../domain/types';
 import { createVault, type DataKey, decryptText, encryptText, parseVault, unlockWithPassphrase, unlockWithRecoveryKey, type Vault } from '../domain/sync/crypto';
 import { compareHLC, type HLC, hlcDevice } from '../domain/sync/hlc';
-import { changesSince, type FieldChange, type SyncMeta } from '../domain/sync/replica';
-import { BATCH_SUFFIX, SyncError, type SyncTransport } from './transport';
+import { changesSince, type FieldChange, fullState, type SyncMeta } from '../domain/sync/replica';
+import { BATCH_SUFFIX, isSyncFile, SNAPSHOT_SUFFIX, SyncError, type SyncTransport } from './transport';
 
 export const VAULT_PATH = 'vault.json';
 
@@ -25,6 +25,31 @@ interface BatchBody {
   v: 1;
   device: string;
   changes: FieldChange[];
+}
+
+/** A snapshot: every field of every record with its stamp, grouped by record to keep it compact. */
+interface SnapshotBody {
+  v: 1;
+  kind: 'snapshot';
+  device: string;
+  records: Record<string, Record<string, [value: unknown, hlc: HLC]>>;
+}
+
+/** Write a snapshot (and clean up) once this many batches have piled up since the newest snapshot. */
+export const COMPACT_AFTER_BATCHES = 50;
+
+const stampOf = (name: string) => name.slice(0, name.lastIndexOf('.'));
+
+function toSnapshot(device: string, changes: FieldChange[]): SnapshotBody {
+  const records: SnapshotBody['records'] = {};
+  for (const c of changes) (records[c.key] ??= {})[c.field] = [c.value, c.hlc];
+  return { v: 1, kind: 'snapshot', device, records };
+}
+
+function fromSnapshot(body: SnapshotBody): FieldChange[] {
+  const out: FieldChange[] = [];
+  for (const [key, fields] of Object.entries(body.records)) for (const [field, [value, hlc]] of Object.entries(fields)) out.push({ key, field, value, hlc });
+  return out;
 }
 
 export type Unlock = { passphrase: string } | { recoveryKey: string };
@@ -62,11 +87,22 @@ export interface SyncResult {
   pulledBatches: number;
   pulledChanges: number;
   pushedChanges: number;
+  /** Name of the snapshot written by this run, if it compacted the folder. */
+  compacted: string | null;
+  /** Files removed after compacting. */
+  deleted: number;
 }
 
 /**
  * One sync cycle. `apply` merges remote changes into the app state (and
  * persists it); `read` returns the current state for pushing.
+ *
+ * Compaction: when many batches have accumulated since the newest snapshot,
+ * the device writes a snapshot of its whole state and then deletes only the
+ * files it has itself merged (their contents are all in that snapshot). It
+ * never deletes a file it hasn't merged, so concurrent compaction by several
+ * devices can't lose anything: merging is idempotent, and any file one device
+ * removes is covered by the snapshot it wrote first.
  */
 export async function syncOnce(opts: {
   transport: SyncTransport;
@@ -74,28 +110,38 @@ export async function syncOnce(opts: {
   cursor: SyncCursor;
   read: () => { db: Database; meta: SyncMeta };
   apply: (changes: FieldChange[]) => void;
+  /** Batches since the newest snapshot that trigger compaction (default COMPACT_AFTER_BATCHES; Infinity turns it off). */
+  compactAfter?: number;
 }): Promise<SyncResult> {
   const { transport, key } = opts;
-  const seen = new Set(opts.cursor.seen);
+  const compactAfter = opts.compactAfter ?? COMPACT_AFTER_BATCHES;
   const me = opts.read().meta.deviceId;
 
-  // Pull.
-  const names = (await transport.listBatches()).filter((n) => n.endsWith(BATCH_SUFFIX)).sort();
+  // Pull: snapshots and batches not merged yet (order doesn't matter: merging is order-independent).
+  const names = (await transport.listBatches()).filter(isSyncFile).sort();
+  const listed = new Set(names);
+  // Forget files that no longer exist, so the cursor doesn't grow forever.
+  const seen = new Set(opts.cursor.seen.filter((n) => listed.has(n)));
   const incoming: FieldChange[] = [];
   let pulledBatches = 0;
   for (const name of names) {
     if (seen.has(name)) continue;
-    const stamp = name.slice(0, -BATCH_SUFFIX.length);
-    // Our own earlier batches are already in our data.
-    if (hlcDevice(stamp) === me) {
+    // Our own files are already in our data.
+    if (hlcDevice(stampOf(name)) === me) {
       seen.add(name);
       continue;
     }
     const payload = await transport.getFile(`batches/${name}`);
-    if (payload === null) continue;
-    const body = JSON.parse(await decryptText(key, name, payload)) as BatchBody;
-    if (body.v !== 1 || !Array.isArray(body.changes)) throw new SyncError(`${name} isn’t a batch this version understands.`);
-    incoming.push(...body.changes);
+    if (payload === null) continue; // removed by another device's compaction meanwhile
+    const body = JSON.parse(await decryptText(key, name, payload)) as BatchBody | SnapshotBody;
+    if (body.v !== 1) throw new SyncError(`${name} isn’t a sync file this version understands.`);
+    if (name.endsWith(SNAPSHOT_SUFFIX)) {
+      if (!('records' in body) || typeof body.records !== 'object') throw new SyncError(`${name} isn’t a snapshot this version understands.`);
+      incoming.push(...fromSnapshot(body));
+    } else {
+      if (!('changes' in body) || !Array.isArray(body.changes)) throw new SyncError(`${name} isn’t a batch this version understands.`);
+      incoming.push(...body.changes);
+    }
     seen.add(name);
     pulledBatches++;
   }
@@ -111,12 +157,40 @@ export async function syncOnce(opts: {
     const body: BatchBody = { v: 1, device: me, changes: outgoing };
     await transport.putFile(`batches/${name}`, await encryptText(key, name, JSON.stringify(body)));
     seen.add(name);
+    names.push(name);
     pushedThrough = newest;
   }
+
+  // Compact.
+  let compacted: string | null = null;
+  let deleted = 0;
+  const newestSnapshot = names.filter((n) => n.endsWith(SNAPSHOT_SUFFIX)).sort().pop();
+  const pending = names.filter((n) => n.endsWith(BATCH_SUFFIX) && (!newestSnapshot || n > newestSnapshot)).length;
+  if (pending >= compactAfter) {
+    const state = opts.read();
+    const all = fullState(state.db, state.meta);
+    compacted = `${state.meta.clock}${SNAPSHOT_SUFFIX}`;
+    await transport.putFile(`batches/${compacted}`, await encryptText(key, compacted, JSON.stringify(toSnapshot(me, all))));
+    // Only now that the snapshot is stored, remove what it covers: files this device merged.
+    for (const name of [...seen]) {
+      if (name === compacted) continue;
+      try {
+        await transport.deleteFile(`batches/${name}`);
+        seen.delete(name);
+        deleted++;
+      } catch {
+        // Best effort: a server that can't delete just keeps the file (it's skipped as seen).
+      }
+    }
+    seen.add(compacted);
+  }
+
   return {
     cursor: { pushedThrough, seen: [...seen] },
     pulledBatches,
     pulledChanges: incoming.length,
     pushedChanges: outgoing.length,
+    compacted,
+    deleted,
   };
 }

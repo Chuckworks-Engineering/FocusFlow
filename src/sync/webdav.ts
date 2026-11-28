@@ -6,7 +6,7 @@
  * Use an app password (Nextcloud: Settings → Security → Devices & sessions).
  * From a web browser the server must allow this site via CORS.
  */
-import { basicAuth, BATCH_SUFFIX, httpError, request, SyncError, type SyncTransport } from './transport';
+import { basicAuth, httpError, isSyncFile, request, SyncError, type SyncTransport } from './transport';
 
 /** Extracts <href> values from a PROPFIND multistatus response (any namespace prefix). */
 export function parsePropfindHrefs(xml: string): string[] {
@@ -75,6 +75,12 @@ export class WebDavTransport implements SyncTransport {
     if (!res.ok && res.status !== 207) throw httpError(res.status, 'the batch list');
     return parsePropfindHrefs(await res.text())
       .map((href) => decodeURIComponent(href.replace(/\/+$/, '').split('/').pop() ?? ''))
-      .filter((name) => name.endsWith(BATCH_SUFFIX));
+      .filter(isSyncFile);
+  }
+
+  async deleteFile(path: string) {
+    const res = await request(this.url(path), { method: 'DELETE', headers: { Authorization: this.auth } });
+    if (res.status === 404 || res.ok) return;
+    throw httpError(res.status, path);
   }
 }

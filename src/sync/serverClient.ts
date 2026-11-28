@@ -2,7 +2,7 @@
  * Transport for the self-hosted FocusFlow sync server (see /server).
  * Signs in with username + password once to get a revocable token.
  */
-import { BATCH_SUFFIX, httpError, request, SyncError, type SyncTransport } from './transport';
+import { httpError, isSyncFile, request, SyncError, type SyncTransport } from './transport';
 
 export async function serverLogin(serverUrl: string, username: string, password: string, deviceName: string): Promise<string> {
   const res = await request(`${serverUrl.replace(/\/+$/, '')}/v1/login`, {
@@ -58,6 +58,12 @@ export class FocusFlowServerTransport implements SyncTransport {
     const res = await request(`${this.base}/v1/list/batches`, { headers: this.headers() });
     if (!res.ok) throw httpError(res.status, 'the batch list');
     const body = (await res.json()) as { names?: string[] };
-    return (body.names ?? []).filter((n) => n.endsWith(BATCH_SUFFIX));
+    return (body.names ?? []).filter(isSyncFile);
+  }
+
+  async deleteFile(path: string) {
+    const res = await request(this.fileUrl(path), { method: 'DELETE', headers: this.headers() });
+    if (res.status === 404 || res.ok) return;
+    throw httpError(res.status, path);
   }
 }

@@ -15,7 +15,7 @@
  *   PORT=8787  HOST=0.0.0.0  DATA_DIR=./data
  *   ALLOWED_ORIGINS=*   comma-separated origins allowed to call the API from a
  *                       browser (e.g. https://focusflow.example.com), or *
- *   MAX_BODY_BYTES=5242880
+ *   MAX_BODY_BYTES=20971520
  * Put it behind an HTTPS reverse proxy (e.g. Caddy) for use over the internet.
  */
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
@@ -26,7 +26,7 @@ import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCb);
 
-const BATCH_NAME = /^[0-9A-Za-z._-]{1,200}\.ffb$/;
+const BATCH_NAME = /^[0-9A-Za-z._-]{1,200}\.ff[bs]$/;
 const USER_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 
 export function config(env = process.env) {
@@ -35,7 +35,7 @@ export function config(env = process.env) {
     host: env.HOST ?? '0.0.0.0',
     dataDir: resolve(env.DATA_DIR ?? './data'),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
-    maxBody: Number(env.MAX_BODY_BYTES ?? 5 * 1024 * 1024),
+    maxBody: Number(env.MAX_BODY_BYTES ?? 20 * 1024 * 1024),
   };
 }
 
@@ -198,7 +198,7 @@ function readBody(req, max) {
   });
 }
 
-export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 5 * 1024 * 1024 }) {
+export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024 * 1024 }) {
   const store = new Store(dataDir);
   const limiter = new LoginLimiter();
 
@@ -210,7 +210,7 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 5 * 1024 
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Max-Age', '600');
   };
@@ -282,6 +282,12 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 5 * 1024 
         if (req.method === 'PUT') {
           await atomicWrite(file, await readBody(req, maxBody));
           return send(res, 201, { ok: true });
+        }
+        if (req.method === 'DELETE') {
+          // Only sync files can be deleted; the vault stays.
+          if (file.endsWith('vault.json')) return send(res, 405, { error: 'Method not allowed' });
+          await rm(file, { force: true });
+          return send(res, 200, { ok: true });
         }
         return send(res, 405, { error: 'Method not allowed' });
       }

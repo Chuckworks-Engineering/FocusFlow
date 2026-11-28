@@ -21,7 +21,7 @@
  *    (e.g. tagIds) are replaced as a whole.
  */
 import type { Database, ID } from '../types';
-import { compareHLC, formatHLC, type HLC, hlcDevice, receive, tick } from './hlc';
+import { compareHLC, formatHLC, type HLC, hlcDevice, parseHLC, receive, tick } from './hlc';
 
 export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
@@ -173,6 +173,18 @@ export function changesSince(db: Database, meta: SyncMeta, since: HLC | null, de
   return out.sort((a, b) => compareHLC(a.hlc, b.hlc));
 }
 
+/**
+ * Every stamped field of every record (from any device), with its current
+ * value: the whole replicated state, for snapshots.
+ */
+export function fullState(db: Database, meta: SyncMeta): FieldChange[] {
+  const out: FieldChange[] = [];
+  for (const [key, fields] of Object.entries(meta.clocks)) {
+    for (const [field, hlc] of Object.entries(fields)) out.push({ key, field, value: readField(db, meta, key, field), hlc });
+  }
+  return out;
+}
+
 /** The newest stamp this device has issued (to remember what has been pushed). */
 export function latestOwnStamp(meta: SyncMeta): HLC | null {
   let best: HLC | null = null;
@@ -265,6 +277,31 @@ export function applyRemoteChanges(
     }
   }
   return { db: next, meta: { ...meta, clock, clocks, graveyard }, applied: [...pending.values()].reduce((n, f) => n + Object.keys(f).length, 0) };
+}
+
+/** Deleted records older than this keep only their deletion stamp. */
+export const TOMBSTONE_TRIM_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Shrinks old tombstones: a record deleted more than `maxAgeMs` ago keeps only
+ * its `_exists: false` stamp (enough to stay deleted everywhere), not its last
+ * values and per-field stamps. Visible data is unaffected: a later re-creation
+ * re-sends every field, and stray edits to a deleted record can't revive it.
+ */
+export function trimTombstones(meta: SyncMeta, nowMs: number, maxAgeMs: number = TOMBSTONE_TRIM_MS): SyncMeta {
+  let clocks: SyncMeta['clocks'] | null = null;
+  let graveyard: SyncMeta['graveyard'] | null = null;
+  for (const [key, dead] of Object.entries(meta.graveyard)) {
+    const stamp = meta.clocks[key]?.[EXISTS];
+    if (!stamp || nowMs - parseHLC(stamp).wall < maxAgeMs) continue;
+    const fields = meta.clocks[key];
+    if (Object.keys(fields).length === 1 && Object.keys(dead).length === 1) continue; // already trimmed
+    clocks ??= { ...meta.clocks };
+    graveyard ??= { ...meta.graveyard };
+    clocks[key] = { [EXISTS]: stamp };
+    graveyard[key] = { [EXISTS]: false };
+  }
+  return clocks ? { ...meta, clocks, graveyard: graveyard! } : meta;
 }
 
 /** A device id for a fresh install. */

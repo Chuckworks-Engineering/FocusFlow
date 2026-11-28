@@ -2,6 +2,7 @@
  * Where encrypted sync files live. A sync folder holds:
  *   vault.json           the vault (wrapped keys; no secrets in the clear)
  *   batches/<name>.ffb   encrypted change batches, one per push
+ *   batches/<name>.ffs   encrypted snapshots of the whole state (compaction)
  * Every transport implements the same small file interface.
  */
 import { toBase64, utf8Encode } from '../domain/sync/bytes';
@@ -13,8 +14,10 @@ export interface SyncTransport {
   /** File contents, or null if it doesn't exist. `path` is "vault.json" or "batches/<name>". */
   getFile(path: string): Promise<string | null>;
   putFile(path: string, body: string): Promise<void>;
-  /** Names of all batch files (without the folder). */
+  /** Names of all batch and snapshot files (without the folder). */
   listBatches(): Promise<string[]>;
+  /** Removes a file; succeeds if it's already gone. Used to clean up after a snapshot. */
+  deleteFile(path: string): Promise<void>;
 }
 
 /** A sync failure with a message suitable for showing to the user. */
@@ -53,6 +56,9 @@ export function basicAuth(username: string, password: string): string {
 }
 
 export const BATCH_SUFFIX = '.ffb';
+export const SNAPSHOT_SUFFIX = '.ffs';
+/** True for the files sync keeps in batches/. */
+export const isSyncFile = (name: string) => name.endsWith(BATCH_SUFFIX) || name.endsWith(SNAPSHOT_SUFFIX);
 
 /** In-memory transport (tests, and a shared "server" between simulated devices). */
 export class MemoryTransport implements SyncTransport {
@@ -67,5 +73,8 @@ export class MemoryTransport implements SyncTransport {
   }
   async listBatches() {
     return [...this.files.keys()].filter((k) => k.startsWith('batches/')).map((k) => k.slice('batches/'.length));
+  }
+  async deleteFile(path: string) {
+    this.files.delete(path);
   }
 }
