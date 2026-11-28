@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="focusflow_widget_label">FocusFlow Today</string>
+  <string name="focusflow_widget_description">Today’s actions at a glance, with a button to add one.</string>
+  <string name="focusflow_widget_title">Today</string>
+  <string name="focusflow_widget_add">Add action</string>
+  <string name="focusflow_widget_empty">Nothing for today.</string>
+  <string name="focusflow_widget_open">Open FocusFlow to show today’s actions.</string>
+</resources>

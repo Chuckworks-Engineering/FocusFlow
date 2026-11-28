@@ -58,7 +58,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Notes:** reference material in Markdown, with a formatting toolbar, tickable checklists and search.
 - **Focus mode:** limit the whole app to one area of your life, such as Work, with one tap.
 - **Fast on every screen:** a three-pane layout with full keyboard shortcuts on wide screens; a tab bar, drawer, long-press multi-select and an Undo snackbar on phones.
-- **Android extras:** reminders with Complete and Snooze, **Share → FocusFlow** from other apps, and app icon shortcuts (New action, Inbox, Today, Forecast).
+- **Android extras:** reminders with Complete and Snooze, **Share → FocusFlow** from other apps, app icon shortcuts (New action, Inbox, Today, Forecast) and a Today home screen widget.
 - **Sync, your way:**
   - through **WebDAV / Nextcloud** or a small **self-hosted FocusFlow server**;
   - **end-to-end encrypted** with a passphrase and a recovery key, so the server only ever stores scrambled data.

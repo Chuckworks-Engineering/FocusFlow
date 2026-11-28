@@ -5,6 +5,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **Home screen widget (Android):** *FocusFlow Today* shows Today's count and first five actions. Tap the header for Today, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
 - **Delete a project from its ⋯ menu** (on the project screen and in the library). Deleting asks first everywhere, including the button in Project info, and says how many actions go with the project.
 - **⋯ menus on the library's projects and folders** (sidebar and phone menu): project info, focus, mark reviewed, rename, new project in a folder, and delete (with a confirmation; deleting a folder keeps its projects).
 - **App icon shortcuts (Android):** long-press the FocusFlow icon for New action (opens Quick Entry), Inbox, Today and Forecast; each can be dragged to the home screen.

@@ -16,6 +16,7 @@ import { Snackbar } from '../ui/components/Snackbar';
 import { ActionMenu, SelectionBar, useClearSelectionOnNavigate } from '../ui/components/Selection';
 import { useIsWide } from '../ui/primitives';
 import { useTheme } from '../ui/theme';
+import { WidgetBridge } from '../widget/WidgetBridge';
 
 export default function RootLayout() {
   const t = useTheme();
@@ -66,6 +67,7 @@ export default function RootLayout() {
       </View>
       <ReminderBridge />
       <SyncBridge />
+      <WidgetBridge />
       <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />

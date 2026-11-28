@@ -39,6 +39,14 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.
 
+## Home screen widget (Android)
+
+Long-press an empty spot on your home screen, choose **Widgets**, and drag **FocusFlow Today** onto it. It shows how many actions are in [Today](Perspectives#built-in-perspectives) (red when something is overdue) and the first five, each with why it's there: overdue, due, starting or flagged.
+
+- Tap **Today** to open the Today view, an action to open it, or **+** to add one with Quick Entry.
+- The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.
+- It shows all of Today, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
+
 ## Capture from other apps (Android)
 
 In any app that can share text or a link (browser, email, chat…), tap **Share → FocusFlow**. FocusFlow opens **Add to Inbox** with the title and a note filled in: the text becomes the title, and links go in the note. Edit them if you like, then **Save to Inbox**.
