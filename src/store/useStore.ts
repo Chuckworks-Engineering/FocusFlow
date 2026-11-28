@@ -126,6 +126,16 @@ interface Prefs {
   filters?: UIState['filters'];
   sorts?: UIState['sorts'];
   inboxBannerDismissedAt?: number | null;
+  /** Collapsed sidebar sections and library folders (ids with a "section:" or "folder:" prefix). */
+  navCollapsed?: string[];
+}
+
+/** Collapsed ids that are remembered across launches: sidebar sections and folders, not actions. */
+const isNavCollapseId = (id: string) => id.startsWith('section:') || id.startsWith('folder:');
+
+/** The action (non-nav) collapse ids, kept as they are when preferences load. */
+function navOnly(collapsed: Record<string, true>, nav: boolean): Record<string, true> {
+  return Object.fromEntries(Object.entries(collapsed).filter(([id]) => isNavCollapseId(id) === nav)) as Record<string, true>;
 }
 
 async function loadPrefs(): Promise<Prefs> {
@@ -140,6 +150,7 @@ async function loadPrefs(): Promise<Prefs> {
       filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
       sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
+      navCollapsed: Array.isArray(p.navCollapsed) ? p.navCollapsed.filter((x): x is string => typeof x === 'string' && isNavCollapseId(x)) : [],
     };
   } catch {
     return {};
@@ -147,8 +158,9 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, sorts, inboxBannerDismissedAt } = useStore.getState();
-  saveRaw(JSON.stringify({ focus, filters, sorts, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  const { focus, filters, sorts, inboxBannerDismissedAt, collapsed } = useStore.getState();
+  const navCollapsed = Object.keys(collapsed).filter(isNavCollapseId);
+  saveRaw(JSON.stringify({ focus, filters, sorts, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -228,7 +240,7 @@ export const useStore = create<Store>((set, get) => ({
     let sync = await loadSyncMeta(db);
     // Records of collections this version added (kept aside by an older version) become visible.
     ({ db, meta: sync } = adoptKnownRecords(db, sync));
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
   },
 
@@ -335,6 +347,7 @@ export const useStore = create<Store>((set, get) => ({
       else collapsed[id] = true;
       return { collapsed };
     });
+    if (isNavCollapseId(id)) savePrefs();
   },
 
   setFilter(p, f) {

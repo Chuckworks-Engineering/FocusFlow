@@ -8,6 +8,7 @@ import { useStore } from '../../store/useStore';
 import { openTask } from '../nav';
 import { HoverPressable, Icon, noOutline, useIsWide } from '../primitives';
 import { font, space, useTheme } from '../theme';
+import { DragHandle } from '../dnd/DragReorder';
 import { Checkbox } from './Checkbox';
 
 const INDENT = 22;
@@ -223,6 +224,7 @@ export const TaskRow = memo(function TaskRow({
           <Icon name="ellipsis-horizontal" size={17} color={t.textTertiary} />
         </Pressable>
       )}
+      {!selecting && !editing && <DragHandle itemKey={`t:${taskId}`} label={task.title || 'Untitled'} />}
     </HoverPressable>
   );
 });

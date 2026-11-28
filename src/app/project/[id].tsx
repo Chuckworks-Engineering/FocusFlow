@@ -68,6 +68,8 @@ export default function ProjectScreen() {
   return (
     <Screen
       title={p.title || 'Untitled Project'}
+      onRename={(title) => useStore.getState().commit((db) => ops.updateProject(db, p.id, { title }))}
+      renameLabel="Project name"
       icon={PROJECT_TYPE_ICON[p.type]}
       color={info.overdue ? t.overdue : t.perspective.projects}
       subtitle={subtitle}
@@ -146,6 +148,7 @@ export default function ProjectScreen() {
         index={index}
         sections={sections}
         add={{ projectId: p.id }}
+        reorder={sort === 'manual' && !query.trim() ? { projectId: p.id } : undefined}
         empty={
           query.trim()
             ? { icon: 'search-outline', title: 'No matching actions', message: 'Nothing in this project matches the filter.' }

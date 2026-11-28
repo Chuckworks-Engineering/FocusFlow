@@ -122,6 +122,14 @@ export default function ProcessInbox() {
           s.commit((db) => ops.moveTask(db, id, { projectId: pid, parentId: null }));
           s.notify(`Moved “${title}” to ${index.db.projects[pid]?.title || 'project'}`);
         }}
+        createNoun="project"
+        onCreate={(name) => {
+          s.commit((db) => {
+            const [next, pid] = ops.createProject(db, { title: name });
+            return ops.moveTask(next, id, { projectId: pid, parentId: null });
+          });
+          s.notify(`Moved “${title}” to new project ${name}`);
+        }}
         onClose={() => setMoving(false)}
       />
     </Screen>

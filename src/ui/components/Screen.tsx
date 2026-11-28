@@ -1,10 +1,10 @@
-import { type ReactNode, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useRef, useState } from 'react';
+import { Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type ListSort, SORT_LABELS, type ViewFilter } from '../../domain/perspectives';
 import { useStore } from '../../store/useStore';
 import { FocusPill } from './FocusPicker';
 import { TopBar } from './MobileChrome';
-import { Button, HoverPressable, Icon, IconButton, type IconName, Segmented, useIsWide } from '../primitives';
+import { Button, HoverPressable, Icon, IconButton, type IconName, noOutline, Segmented, useIsWide } from '../primitives';
 import { VIEW_HELP, type ViewHelpKey } from '../viewHelp';
 import { font, radius, space, useTheme } from '../theme';
 
@@ -30,8 +30,13 @@ export function Screen({
   sort,
   sortOptions,
   onSort,
+  onRename,
+  renameLabel = 'Rename',
 }: {
   title: string;
+  /** Makes the title editable in place: tap it, type, and press Enter or tap away. */
+  onRename?: (title: string) => void;
+  renameLabel?: string;
   icon?: IconName;
   color?: string;
   subtitle?: string;
@@ -63,9 +68,13 @@ export function Screen({
       <View style={[styles.header, { paddingTop: wide ? space.lg : space.md }]}>
         <View style={styles.titleRow}>
           {icon && <Icon name={icon} size={24} color={color ?? t.accent} />}
-          <Text numberOfLines={1} style={[styles.title, { color: t.text }]}>
-            {title}
-          </Text>
+          {onRename ? (
+            <EditableTitle title={title} onRename={onRename} label={renameLabel} />
+          ) : (
+            <Text numberOfLines={1} style={[styles.title, { color: t.text }]}>
+              {title}
+            </Text>
+          )}
           {help && <IconButton name="help-circle-outline" size={18} label={`About ${VIEW_HELP[help].title}`} onPress={() => setHelpOpen(true)} />}
           {wide && countText && (
             <Text numberOfLines={1} style={[styles.count, { color: t.textTertiary }]}>
@@ -200,7 +209,58 @@ function HelpSheet({ help, open, onClose }: { help: ViewHelpKey; open: boolean; 
   );
 }
 
+/** A view title that turns into a text field when tapped. Empty or unchanged text is ignored. */
+function EditableTitle({ title, onRename, label }: { title: string; onRename: (title: string) => void; label: string }) {
+  const t = useTheme();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Enter both submits and blurs; save once.
+  const saved = useRef(false);
+  const start = () => {
+    saved.current = false;
+    setDraft(title);
+  };
+  const save = () => {
+    if (saved.current) return;
+    saved.current = true;
+    const next = draft?.trim();
+    setDraft(null);
+    if (next && next !== title) onRename(next);
+  };
+  if (draft === null) {
+    return (
+      <Pressable onPress={start} accessibilityRole="button" accessibilityLabel={`${label}: ${title}`} accessibilityHint="Tap to edit the name" style={styles.titlePress}>
+        <Text numberOfLines={1} style={[styles.title, { color: t.text }]}>
+          {title}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <TextInput
+      value={draft}
+      onChangeText={setDraft}
+      autoFocus
+      selectTextOnFocus
+      returnKeyType="done"
+      blurOnSubmit
+      onSubmitEditing={save}
+      onBlur={save}
+      onKeyPress={(e) => {
+        if (e.nativeEvent.key === 'Escape') {
+          saved.current = true;
+          setDraft(null);
+        }
+      }}
+      accessibilityLabel={label}
+      style={[styles.title, styles.titleInput, { color: t.text, borderBottomColor: t.accent }, noOutline, Platform.OS === 'web' && styles.titleInputWeb]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  titlePress: { flexShrink: 1 },
+  titleInput: { flex: 1, padding: 0, margin: 0, borderBottomWidth: 2 },
+  titleInputWeb: { minWidth: 0 } as object,
   count: { fontSize: font.small, marginLeft: 2 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   help: { width: '100%', maxWidth: 460, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },

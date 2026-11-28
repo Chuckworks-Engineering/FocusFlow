@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { addDays, formatRelative, fromISO, startOfDay, toISO, withTime } from '../../domain/dates';
 import { parseDate } from '../../domain/parseDate';
@@ -10,7 +10,11 @@ import { useResettable } from '../useResettable';
 import { Chip, FieldLabel, HoverPressable, Icon, type IconName, noOutline, Segmented } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
-/** A text input that keeps a local draft and commits on blur / submit. */
+/**
+ * A text input that keeps a local draft and commits it on blur, on submit, and when it goes away
+ * (e.g. leaving the screen with the keyboard still open). With `submitOnEnter`, Enter commits a
+ * multiline field (it wraps long text but holds one line, like a title) instead of adding a line.
+ */
 export function CommitInput({
   value,
   onCommit,
@@ -18,6 +22,7 @@ export function CommitInput({
   multiline,
   large,
   autoFocus,
+  submitOnEnter,
 }: {
   value: string;
   onCommit: (v: string) => void;
@@ -25,16 +30,34 @@ export function CommitInput({
   multiline?: boolean;
   large?: boolean;
   autoFocus?: boolean;
+  submitOnEnter?: boolean;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useResettable(value);
   const commit = () => draft !== value && onCommit(draft);
+  // Latest draft and handler, for committing on unmount.
+  const pending = useRef({ draft, value, onCommit });
+  useEffect(() => {
+    pending.current = { draft, value, onCommit };
+  });
+  useEffect(
+    () => () => {
+      const p = pending.current;
+      if (p.draft !== p.value) p.onCommit(p.draft);
+    },
+    [],
+  );
+  const enterSubmits = !multiline || submitOnEnter;
   return (
     <TextInput
       value={draft}
       onChangeText={setDraft}
       onBlur={commit}
-      onSubmitEditing={multiline ? undefined : commit}
+      onSubmitEditing={enterSubmits ? commit : undefined}
+      submitBehavior={multiline && submitOnEnter ? 'blurAndSubmit' : undefined}
+      // React Native Web reads blurOnSubmit rather than submitBehavior.
+      {...(multiline && submitOnEnter ? { blurOnSubmit: true } : null)}
+      returnKeyType={enterSubmits ? 'done' : undefined}
       placeholder={placeholder}
       placeholderTextColor={t.textTertiary}
       multiline={multiline}
@@ -186,6 +209,8 @@ export function PickerModal({
   selectedId,
   onPick,
   onClose,
+  onCreate,
+  createNoun,
 }: {
   visible: boolean;
   title: string;
@@ -193,6 +218,9 @@ export function PickerModal({
   selectedId?: string | null;
   onPick: (id: string | null) => void;
   onClose: () => void;
+  /** Offers "New <noun> “…”" for what's typed in the search field, when nothing has that name. */
+  onCreate?: (name: string) => void;
+  createNoun?: string;
 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
@@ -200,18 +228,32 @@ export function PickerModal({
     () => items.filter((i) => !q || i.label.toLowerCase().includes(q.toLowerCase()) || i.sublabel?.toLowerCase().includes(q.toLowerCase())),
     [items, q],
   );
+  const name = q.trim();
+  const canCreate = !!onCreate && !!name && !items.some((i) => i.label.trim().toLowerCase() === name.toLowerCase());
+  const close = () => {
+    setQ('');
+    onClose();
+  };
+  const pick = (id: string | null) => {
+    onPick(id);
+    close();
+  };
+  const create = () => {
+    onCreate?.(name);
+    close();
+  };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={close}>
         <Pressable style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border }]} onPress={() => {}}>
           <Text style={[styles.sheetTitle, { color: t.text }]}>{title}</Text>
           <TextInput
             autoFocus
             value={q}
             onChangeText={setQ}
-            placeholder="Search"
+            placeholder={onCreate ? `Search or create a ${createNoun ?? 'new one'}` : 'Search'}
             placeholderTextColor={t.textTertiary}
-            onSubmitEditing={() => shown[0] && (onPick(shown[0].id), onClose())}
+            onSubmitEditing={() => (shown[0] ? pick(shown[0].id) : canCreate && create())}
             style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
           />
           <FlatList
@@ -219,12 +261,25 @@ export function PickerModal({
             keyExtractor={(i) => i.id ?? '__none'}
             style={{ maxHeight: 380, marginTop: space.sm }}
             keyboardShouldPersistTaps="handled"
+            ListFooterComponent={
+              canCreate ? (
+                <HoverPressable
+                  onPress={create}
+                  style={styles.pickRow}
+                  hoverStyle={{ backgroundColor: t.hover }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`New ${createNoun ?? 'item'} ${name}`}
+                >
+                  <Icon name="add-circle-outline" size={16} color={t.accent} />
+                  <Text style={{ color: t.accent, fontSize: font.body, flex: 1 }} numberOfLines={2}>
+                    New {createNoun ?? 'item'} “{name}”
+                  </Text>
+                </HoverPressable>
+              ) : undefined
+            }
             renderItem={({ item }) => (
               <HoverPressable
-                onPress={() => {
-                  onPick(item.id);
-                  onClose();
-                }}
+                onPress={() => pick(item.id)}
                 style={[styles.pickRow, item.id === selectedId && { backgroundColor: t.selection }]}
                 hoverStyle={{ backgroundColor: t.hover }}
               >
@@ -252,6 +307,8 @@ export function PickerField(props: {
   items: PickerItem[];
   selectedId: string | null;
   onPick: (id: string | null) => void;
+  onCreate?: (name: string) => void;
+  createNoun?: string;
 }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
@@ -275,6 +332,8 @@ export function PickerField(props: {
         items={props.items}
         selectedId={props.selectedId}
         onPick={props.onPick}
+        onCreate={props.onCreate}
+        createNoun={props.createNoun}
         onClose={() => setOpen(false)}
       />
     </View>

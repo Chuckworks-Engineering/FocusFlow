@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="focusflow_widget_bg">#F21C1C1E</color>
+  <color name="focusflow_widget_text">#F2F2F7</color>
+  <color name="focusflow_widget_text_secondary">#A1A1A6</color>
+  <color name="focusflow_widget_accent">#F0C24B</color>
+  <color name="focusflow_widget_overdue">#FF6961</color>
+  <color name="focusflow_widget_divider">#24FFFFFF</color>
+</resources>

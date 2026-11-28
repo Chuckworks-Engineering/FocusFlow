@@ -9,6 +9,7 @@ import { openProject, openTag } from '../nav';
 import { HoverPressable, Icon, type IconName } from '../primitives';
 import { font, space, useTheme } from '../theme';
 import { Checkbox } from './Checkbox';
+import { DragHandle } from '../dnd/DragReorder';
 
 export const PROJECT_TYPE_ICON: Record<ProjectType, IconName> = {
   parallel: 'git-network-outline',
@@ -85,6 +86,7 @@ export const ProjectRow = memo(function ProjectRow({
         </View>
       </View>
       {p.flagged && <Icon name="flag" size={14} color={t.flag} />}
+      <DragHandle itemKey={`p:${projectId}`} label={p.title || 'Untitled Project'} />
     </HoverPressable>
   );
 });
@@ -107,6 +109,7 @@ export function FolderRow({ index, folderId, depth, onPress }: { index: Index; f
         {f.status === 'dropped' ? ' (dropped)' : ''}
       </Text>
       {onPress && <Icon name="ellipsis-horizontal" size={14} color={t.textTertiary} />}
+      <DragHandle itemKey={`f:${folderId}`} label={f.title || 'Untitled Folder'} />
     </HoverPressable>
   );
 }
@@ -152,7 +155,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, flexWrap: 'wrap' },
   metaText: { fontSize: font.small - 1 },
   pill: { fontSize: font.tiny, borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
-  folder: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space.lg, paddingBottom: 6 },
-  folderTitle: { fontSize: font.small, fontWeight: '700', letterSpacing: 0.3 },
+  folder: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space.lg, paddingBottom: 6, paddingRight: space.md },
+  folderTitle: { flex: 1, fontSize: font.small, fontWeight: '700', letterSpacing: 0.3 },
   count: { fontSize: font.small },
 });

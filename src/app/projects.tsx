@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
+import { blockSize, type DragRow as DropRow, dropDepth, dropTarget } from '../domain/dragDrop';
 import * as ops from '../domain/ops';
-import { libraryRows } from '../domain/perspectives';
+import { libraryRows, type Row } from '../domain/perspectives';
 import type { FolderStatus, ID } from '../domain/types';
 import { useFilter, useIndex, useStore } from '../store/useStore';
 import { NameModal } from '../ui/components/Fields';
+import { DragArea, DragRow, useDragReorder } from '../ui/dnd/DragReorder';
 import { FolderRow, ProjectRow } from '../ui/components/Rows';
 import { Screen } from '../ui/components/Screen';
 import { Button, IconButton, Segmented } from '../ui/primitives';
@@ -17,9 +19,48 @@ export default function Projects() {
   const filter = useFilter('projects');
   const rows = useMemo(() => libraryRows(index, filter), [index, filter]);
   const [naming, setNaming] = useState<null | 'project' | 'folder'>(null);
+  // Folder a new project goes into (New project in folder).
+  const [namingIn, setNamingIn] = useState<ID | null>(null);
   const [editingFolder, setEditingFolder] = useState<ID | null>(null);
   const folder = editingFolder ? index.db.folders[editingFolder] : undefined;
   const commit = useStore.getState().commit;
+  const listRef = useRef<FlatList<Row>>(null);
+  const dropRows = useMemo<DropRow[]>(
+    () =>
+      rows.flatMap((r): DropRow[] =>
+        r.kind === 'folder' ? [{ id: r.folderId, kind: 'folder', depth: r.depth }] : r.kind === 'project' ? [{ id: r.projectId, kind: 'project', depth: r.depth }] : [],
+      ),
+    [rows],
+  );
+  const items = useMemo(
+    () =>
+      rows.map((r) => ({
+        key: r.key,
+        depth: r.depth,
+        label: r.kind === 'folder' ? index.db.folders[r.folderId]?.title || 'Untitled Folder' : r.kind === 'project' ? index.db.projects[r.projectId]?.title || 'Untitled Project' : '',
+      })),
+    [rows, index],
+  );
+  const dnd = useDragReorder({
+    items,
+    indent: 20,
+    inset: space.lg,
+    enabled: dropRows.length === rows.length,
+    listRef,
+    blockSize: (i) => blockSize(dropRows, i),
+    depthAt: (i, gap, want) => dropDepth(dropRows, i, gap, want),
+    onDrop: (i, gap, depth) => {
+      const r = dropRows[i];
+      const target = dropTarget(dropRows, i, gap, depth);
+      if (!r || !target) return;
+      const near = { afterId: target.afterId, beforeId: target.beforeId };
+      const s = useStore.getState();
+      s.commit((db) =>
+        r.kind === 'folder' ? ops.moveFolderTo(db, r.id, { parentId: target.parentId, ...near }) : ops.moveProjectTo(db, r.id, { folderId: target.parentId, ...near }),
+      );
+      s.notify(`Moved “${items[i].label}”`);
+    },
+  });
 
   return (
     <Screen
@@ -36,26 +77,36 @@ export default function Projects() {
         </>
       }
     >
-      <FlatList
-        data={rows}
-        keyExtractor={(r) => r.key}
-        renderItem={({ item }) =>
-          item.kind === 'folder' ? (
-            <FolderRow index={index} folderId={item.folderId} depth={item.depth} onPress={() => setEditingFolder(item.folderId)} />
-          ) : item.kind === 'project' ? (
-            <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
-          ) : null
-        }
-        ListFooterComponent={<View style={{ height: 120 }} />}
-      />
+      <DragArea dnd={dnd}>
+        <FlatList
+          ref={listRef}
+          data={rows}
+          keyExtractor={(r) => r.key}
+          onScroll={dnd.onScroll}
+          scrollEventThrottle={16}
+          renderItem={({ item }) => (
+            <DragRow itemKey={item.key}>
+              {item.kind === 'folder' ? (
+                <FolderRow index={index} folderId={item.folderId} depth={item.depth} onPress={() => setEditingFolder(item.folderId)} />
+              ) : item.kind === 'project' ? (
+                <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
+              ) : null}
+            </DragRow>
+          )}
+          ListFooterComponent={<View style={{ height: 120 }} />}
+        />
+      </DragArea>
       <NameModal
         visible={naming !== null}
         title={naming === 'folder' ? 'New Folder' : 'New Project'}
         confirmLabel="Create"
-        onClose={() => setNaming(null)}
+        onClose={() => {
+          setNaming(null);
+          setNamingIn(null);
+        }}
         onSubmit={(name) => {
           if (naming === 'folder') commit((db) => ops.createFolder(db, name)[0]);
-          else openProject(useStore.getState().addProject({ title: name }));
+          else openProject(useStore.getState().addProject({ title: name, folderId: namingIn }));
         }}
       />
       <NameModal
@@ -87,9 +138,9 @@ export default function Projects() {
                 title="New project in folder"
                 icon="add"
                 onPress={() => {
-                  const id = useStore.getState().addProject({ title: 'New Project', folderId: folder.id });
+                  setNamingIn(folder.id);
                   setEditingFolder(null);
-                  openProject(id);
+                  setNaming('project');
                 }}
               />
               <Button

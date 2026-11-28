@@ -34,6 +34,38 @@ test('Perspectives and Library collapse and expand', async () => {
   expect(screen.queryByText('Spring cleaning')).toBeNull();
   await fireEvent.press(screen.getByLabelText('Expand Perspectives'));
   expect(screen.getByText('Quick Wins')).toBeOnTheScreen();
+  // (Collapsed sections are remembered; leave Library open for the next tests.)
+  await fireEvent.press(screen.getByLabelText('Expand Library'));
+});
+
+test('library folders collapse, show how many projects they hold, and stay collapsed after a restart', async () => {
+  await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  const personal = Object.values(useStore.getState().db.folders).find((f) => f.title === 'Personal')!;
+  expect(await screen.findByText('Spring cleaning')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Collapse folder Personal'));
+  expect(screen.queryByText('Spring cleaning')).toBeNull();
+  expect(screen.queryByText('Household')).toBeNull();
+  const shown = Object.values(useStore.getState().db.projects).filter((p) => p.folderId === personal.id && p.status === 'active').length;
+  expect(screen.getByLabelText(`${shown} projects inside`)).toBeOnTheScreen();
+  // Other folders are unaffected.
+  expect(screen.getByText('Quarterly report')).toBeOnTheScreen();
+
+  // Restart: let the (debounced) data save run, then hydrate again from storage.
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  useStore.setState({ collapsed: {}, hydrated: false });
+  await act(async () => {
+    await useStore.getState().hydrate();
+  });
+  expect(useStore.getState().collapsed[`folder:${personal.id}`]).toBe(true);
+
+  await act(async () => {
+    useStore.setState({ drawerOpen: true });
+  });
+  await fireEvent.press(await screen.findByLabelText('Expand folder Personal'));
+  expect(await screen.findByText('Spring cleaning')).toBeOnTheScreen();
 });
 
 test('+ next to Library creates a folder or a project (and opens the project)', async () => {

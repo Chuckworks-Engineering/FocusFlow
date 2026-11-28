@@ -84,6 +84,27 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
   const perspectivesOpen = !collapsed['section:perspectives'];
   const libraryOpen = !collapsed['section:library'];
   const toolsOpen = !collapsed['section:tools'];
+  // Rows inside a collapsed folder are hidden; the folder shows how many projects it holds instead.
+  const { visibleLibrary, hiddenCounts } = useMemo(() => {
+    const visible: typeof library = [];
+    const counts = new Map<string, number>();
+    let hideBelow: number | null = null;
+    let hidingFolder: string | null = null;
+    for (const row of library) {
+      if (hideBelow !== null && row.depth > hideBelow) {
+        if (row.kind === 'project' && hidingFolder) counts.set(hidingFolder, (counts.get(hidingFolder) ?? 0) + 1);
+        continue;
+      }
+      hideBelow = null;
+      hidingFolder = null;
+      visible.push(row);
+      if (row.kind === 'folder' && collapsed[`folder:${row.folderId}`]) {
+        hideBelow = row.depth;
+        hidingFolder = row.folderId;
+      }
+    }
+    return { visibleLibrary: visible, hiddenCounts: counts };
+  }, [library, collapsed]);
   const noteCount = Object.keys(index.db.notes).length;
 
   return (
@@ -108,15 +129,31 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
       )}
       {libraryOpen && library.length > 0 && (
         <>
-          {library.map((row) => {
+          {visibleLibrary.map((row) => {
             if (row.kind === 'folder') {
               const f = index.db.folders[row.folderId];
+              const open = !collapsed[`folder:${f.id}`];
               return (
                 <View key={row.key} style={[styles.folder, { paddingLeft: (compact ? space.sm : space.lg) + row.depth * 16 }]}>
-                  <Icon name="folder-outline" size={14} color={t.textTertiary} />
-                  <Text style={[styles.folderLabel, { color: t.textSecondary }]} numberOfLines={1}>
-                    {f.title}
-                  </Text>
+                  <Pressable
+                    onPress={() => useStore.getState().toggleCollapsed(`folder:${f.id}`)}
+                    style={styles.folderToggle}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${open ? 'Collapse' : 'Expand'} folder ${f.title || 'Untitled Folder'}`}
+                    accessibilityState={{ expanded: open }}
+                    hitSlop={4}
+                  >
+                    <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={12} color={t.textTertiary} />
+                    <Icon name={open ? 'folder-open-outline' : 'folder-outline'} size={14} color={t.textTertiary} />
+                    <Text style={[styles.folderLabel, { color: t.textSecondary }]} numberOfLines={1}>
+                      {f.title}
+                    </Text>
+                    {!open && hiddenCounts.get(f.id) ? (
+                      <Text style={[styles.folderCount, { color: t.textTertiary }]} accessibilityLabel={`${hiddenCounts.get(f.id)} projects inside`}>
+                        {hiddenCounts.get(f.id)}
+                      </Text>
+                    ) : null}
+                  </Pressable>
                   <LibraryMenu kind="folder" id={f.id} title={f.title || 'Untitled Folder'} onNavigate={onNavigate} />
                 </View>
               );
@@ -449,7 +486,9 @@ const styles = StyleSheet.create({
   menu: { width: '100%', maxWidth: 280, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingVertical: 12 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingBottom: 2 },
-  folderLabel: { fontSize: font.small, fontWeight: '600', flex: 1 },
+  folderLabel: { fontSize: font.small, fontWeight: '600', flexShrink: 1 },
+  folderToggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  folderCount: { fontSize: font.tiny, marginLeft: 'auto', paddingRight: 4 },
   libraryRow: { flexDirection: 'row', alignItems: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
 });

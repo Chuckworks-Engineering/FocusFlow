@@ -133,6 +133,13 @@ export function BatchActions({ ids, after }: { ids: ID[]; after: (opts: { cleare
           const name = pid ? index.db.projects[pid]?.title || 'Untitled Project' : 'Inbox';
           run((db) => ops.moveMany(db, ids, pid), `Moved ${what} to ${name}`);
         }}
+        createNoun="project"
+        onCreate={(title) =>
+          run((db) => {
+            const [next, pid] = ops.createProject(db, { title });
+            return ops.moveMany(next, ids, pid);
+          }, `Moved ${what} to new project ${title}`)
+        }
         onClose={() => setPicker(null)}
       />
       <PickerModal
@@ -140,6 +147,13 @@ export function BatchActions({ ids, after }: { ids: ID[]; after: (opts: { cleare
         title={`Add a tag to ${what}`}
         items={tagItems(false)}
         onPick={(tid) => tid && run((db) => ops.addTagMany(db, ids, tid))}
+        createNoun="tag"
+        onCreate={(title) =>
+          run((db) => {
+            const [next, tid] = ops.ensureTag(db, title);
+            return ops.addTagMany(next, ids, tid);
+          })
+        }
         onClose={() => setPicker(null)}
       />
       <PickerModal

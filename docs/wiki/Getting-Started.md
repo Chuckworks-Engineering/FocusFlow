@@ -13,7 +13,7 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 - **Sidebar:**
   - a **Search** field at the top: results appear as you type;
-  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron; **+** next to Library adds a project or folder; each project's **⋯** has Project info, Focus, Mark reviewed, Rename and Delete, and each folder's has New project in folder, Focus, Rename and Delete;
+  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron, and tap a folder to fold its projects away (a folded folder shows how many projects it holds); folded sections and folders stay folded after a restart; **+** next to Library adds a project or folder; each project's **⋯** has Project info, Focus, Mark reviewed, Rename and Delete, and each folder's has New project in folder, Focus, Rename and Delete;
   - at the bottom: new action, Focus, undo/redo and keyboard shortcuts, then **Sync** (with its status) and **Settings**.
 - **The list** in the middle.
 - **The inspector** on the right: details of the selected action or project. Press **I** to show or hide it.
@@ -35,9 +35,42 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
 - **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
 
+## Renaming
+
+Tap a project's name at the top of its screen to rename it; press Enter (or tap away) to save, Escape to cancel. In the inspector (Project info, or an action's details), name fields save when you press Enter or leave the screen.
+
+## Moving actions to a new project
+
+**Move to project…** (in an action's ⋯ menu, the selection bar's More, Process, and the Project field in an action's details) lists your projects. If the one you want doesn't exist yet, type its name and choose **New project “…”**: FocusFlow creates it at the top level of Projects and moves the action there in one step you can undo. Drag it into a folder later if you like. **Add tag…** works the same way for new tags.
+
+## Rearranging by dragging
+
+In the Inbox and in a project (with **Sort: Manual** and no filter typed), each action has a **≡** handle on the right. Drag it up or down to move the action; its sub-actions come along. Drag it **sideways** while moving to change its level: right to make it a sub-action of the action above, left to move it out. A line shows where it will land, indented to the level it will have. Near the top or bottom of the list, the list scrolls.
+
+On **Projects**, folders and projects have handles too: drag a project into another folder (or out to the top level), or move a folder with everything in it.
+
+Each move is one step you can **Undo**. Keyboard and menu alternatives still work: Tab / Shift-Tab and Alt+↑/↓ on the web, the inspector's arrange buttons, and **Move to project…** in the ⋯ menu.
+
+## Swipe actions (Android)
+
+On an action row:
+
+- **Swipe right** all the way to **complete** it (or mark a completed one not done). Let go early to cancel.
+- **Swipe left** to show **Flag**, **Tomorrow** (defer until tomorrow) and **Delete**.
+
+Each shows a message with **Undo**. Swipes are off while you're selecting, and they start a little way in from the screen edge so the edge swipe for the menu still works. Everything a swipe does is also in the row's **⋯** menu.
+
 ## Shortcuts on the app icon (Android)
 
 Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.
+
+## Home screen widget (Android)
+
+Long-press an empty spot on your home screen, choose **Widgets**, and drag **FocusFlow Today** onto it. It shows how many actions are in [Today](Perspectives#built-in-perspectives) (red when something is overdue) and the first five, each with why it's there: overdue, due, starting or flagged.
+
+- Tap **Today** to open the Today view, an action to open it, or **+** to add one with Quick Entry.
+- The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.
+- It shows all of Today, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
 
 ## Capture from other apps (Android)
 
