@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as ops from '../../ops';
 import { buildIndex } from '../../status';
 import { type Database, emptyDatabase } from '../../types';
-import { applyRemoteChanges, changesSince, EXISTS, type FieldChange, initSyncMeta, latestOwnStamp, recordLocalChanges, SETTINGS_KEY, type SyncMeta, trimTombstones } from '../replica';
+import { applyRemoteChanges, changesSince, EXISTS, type FieldChange, initSyncMeta, latestOwnStamp, recordLocalChanges, SETTINGS_KEY, type SyncMeta, trimTombstones, fullState } from '../replica';
 
 const T0 = Date.UTC(2026, 10, 27, 10);
 
@@ -296,6 +296,25 @@ describe('convergence (randomized)', () => {
     const [a, b, c] = devices;
     expect(canon(b.db)).toBe(canon(a.db));
     expect(canon(c.db)).toBe(canon(a.db));
+  });
+});
+
+describe('forward compatibility', () => {
+  it('keeps records of collections from newer versions and passes them on unchanged (incl. in snapshots)', () => {
+    const old = new Device('OLD');
+    const later = [
+      { key: 'notes/n1', field: EXISTS, value: true, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'notes/n1', field: 'title', value: 'Shopping ideas', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'notes/n1', field: 'body', value: '# Hi', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+    ];
+    old.receive(later);
+    // This version doesn't show it, but holds on to it…
+    expect((old.db as unknown as Record<string, unknown>).notes).toBeUndefined();
+    // …and re-emits exactly what it received when writing its whole state.
+    const state = fullState(old.db, old.meta).filter((c) => c.key === 'notes/n1');
+    expect(state.sort((a, b) => a.field.localeCompare(b.field))).toEqual([...later].sort((a, b) => a.field.localeCompare(b.field)));
+    // Trimming tombstones leaves it alone.
+    expect(trimTombstones(old.meta, T0 + 400 * 86400_000, 0).graveyard['notes/n1']).toEqual(old.meta.graveyard['notes/n1']);
   });
 });
 

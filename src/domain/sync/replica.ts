@@ -45,7 +45,11 @@ export interface SyncMeta {
   clock: HLC;
   /** Stamp of the last change to each field of each record (including `_exists`). */
   clocks: Record<RecordKey, Record<string, HLC>>;
-  /** Last known field values of deleted records. */
+  /**
+   * Last known field values of deleted records, and of records in collections
+   * this version doesn't know (kept as-is, so snapshots written by this
+   * version still carry data that newer versions understand).
+   */
   graveyard: Record<RecordKey, Record<string, unknown>>;
 }
 
@@ -152,8 +156,9 @@ export function recordLocalChanges(meta: SyncMeta, prev: Database, next: Databas
 function readField(db: Database, meta: SyncMeta, key: RecordKey, field: string): unknown {
   if (key === SETTINGS_KEY) return norm((db.settings as unknown as Record<string, unknown>)[field]);
   const [c, id] = splitKey(key);
-  const alive = db[c] ? records(db, c)[id] : undefined;
-  if (field === EXISTS) return !!alive;
+  const known = (COLLECTIONS as readonly string[]).includes(c);
+  const alive = known && db[c] ? records(db, c)[id] : undefined;
+  if (field === EXISTS) return known ? !!alive : norm(meta.graveyard[key]?.[EXISTS]);
   return norm(alive ? alive[field] : meta.graveyard[key]?.[field]);
 }
 
@@ -257,7 +262,11 @@ export function applyRemoteChanges(
       continue;
     }
     const [c, id] = splitKey(key);
-    if (!(COLLECTIONS as readonly string[]).includes(c)) continue;
+    if (!(COLLECTIONS as readonly string[]).includes(c)) {
+      // A collection from a newer version: keep its values untouched (see SyncMeta.graveyard).
+      graveyard[key] = { ...graveyard[key], ...fields };
+      continue;
+    }
     if (!touched.has(c)) {
       (next as unknown as Record<string, unknown>)[c] = { ...db[c] };
       touched.add(c);
@@ -293,7 +302,8 @@ export function trimTombstones(meta: SyncMeta, nowMs: number, maxAgeMs: number =
   let graveyard: SyncMeta['graveyard'] | null = null;
   for (const [key, dead] of Object.entries(meta.graveyard)) {
     const stamp = meta.clocks[key]?.[EXISTS];
-    if (!stamp || nowMs - parseHLC(stamp).wall < maxAgeMs) continue;
+    // Only deleted records (not records of unknown collections kept for newer versions).
+    if (dead[EXISTS] !== false || !stamp || nowMs - parseHLC(stamp).wall < maxAgeMs) continue;
     const fields = meta.clocks[key];
     if (Object.keys(fields).length === 1 && Object.keys(dead).length === 1) continue; // already trimmed
     clocks ??= { ...meta.clocks };
