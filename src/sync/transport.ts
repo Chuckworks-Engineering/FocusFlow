@@ -4,6 +4,7 @@
  *   batches/<name>.ffb   encrypted change batches, one per push
  * Every transport implements the same small file interface.
  */
+import { toBase64, utf8Encode } from '../domain/sync/bytes';
 
 export interface SyncTransport {
   readonly kind: 'webdav' | 'server' | 'memory';
@@ -48,10 +49,7 @@ export async function request(url: string, init: RequestInit): Promise<Response>
 
 /** UTF-8 safe Basic auth header. */
 export function basicAuth(username: string, password: string): string {
-  const utf8 = new TextEncoder().encode(`${username}:${password}`);
-  let s = '';
-  for (const b of utf8) s += String.fromCharCode(b);
-  return `Basic ${btoa(s)}`;
+  return `Basic ${toBase64(utf8Encode(`${username}:${password}`))}`;
 }
 
 export const BATCH_SUFFIX = '.ffb';

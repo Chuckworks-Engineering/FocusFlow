@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.smith8ca.focusflow.kdf.FocusFlowKdfModule"]
+  }
+}

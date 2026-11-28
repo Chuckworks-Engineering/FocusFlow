@@ -37,6 +37,7 @@
       "expo-router",
       "expo-font",
       "expo-sharing",
+      "expo-secure-store",
       "expo-asset",
       [
         "expo-splash-screen",

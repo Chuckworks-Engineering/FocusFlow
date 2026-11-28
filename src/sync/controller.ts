@@ -14,7 +14,11 @@ import { persistNow, useStore } from '../store/useStore';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from './engine';
 import { FocusFlowServerTransport, serverLogin } from './serverClient';
 import { SyncError, type SyncTransport } from './transport';
+import { installPlatformCrypto } from './platformCrypto';
+import { loadSecrets, saveSecrets, SECRETS_SEPARATE } from './secretStore';
 import { WebDavTransport } from './webdav';
+
+installPlatformCrypto();
 
 export type SyncKind = 'webdav' | 'server';
 
@@ -47,21 +51,74 @@ function transportFor(c: Pick<SyncConfig, 'url' | 'username'> & ({ kind: 'webdav
   return c.kind === 'webdav' ? new WebDavTransport(c.url, c.username, c.password) : new FocusFlowServerTransport(c.url, c.token);
 }
 
-async function saveConfig(config: SyncConfig | null) {
+/** Secrets kept apart from the rest of the settings where the platform has a secure store. */
+type Secrets = { dataKey: string; password?: string; token?: string };
+let lastSecrets: string | null = null;
+
+function splitConfig(c: SyncConfig): { rest: Record<string, unknown>; secrets: Secrets } {
+  const { dataKey, ...rest } = c as SyncConfig & { password?: string; token?: string };
+  const secrets: Secrets = { dataKey };
+  if ('password' in rest) {
+    secrets.password = rest.password;
+    delete rest.password;
+  }
+  if ('token' in rest) {
+    secrets.token = rest.token;
+    delete rest.token;
+  }
+  return { rest, secrets };
+}
+
+/** Saves (or with null, removes) this device’s sync settings. Exported for tests. */
+export async function saveConfig(config: SyncConfig | null) {
   useSync.setState({ config, phase: config ? (useSync.getState().phase === 'off' ? 'idle' : useSync.getState().phase) : 'off' });
-  await saveRaw(config ? JSON.stringify(config) : '', SYNC_CONFIG_KEY);
+  if (!config) {
+    await saveRaw('', SYNC_CONFIG_KEY);
+    if (SECRETS_SEPARATE) await saveSecrets(null);
+    lastSecrets = null;
+    return;
+  }
+  if (!SECRETS_SEPARATE) return saveRaw(JSON.stringify(config), SYNC_CONFIG_KEY);
+  const { rest, secrets } = splitConfig(config);
+  const json = JSON.stringify(secrets);
+  // Write the secrets first, and only when they change (not on every sync).
+  if (json !== lastSecrets) {
+    await saveSecrets(json);
+    lastSecrets = json;
+  }
+  await saveRaw(JSON.stringify(rest), SYNC_CONFIG_KEY);
 }
 
 export async function loadSyncConfig(): Promise<void> {
   let config: SyncConfig | null = null;
+  let lost = false;
   try {
     const raw = await loadRaw(SYNC_CONFIG_KEY);
-    const c = raw ? (JSON.parse(raw) as SyncConfig) : null;
+    let c = raw ? (JSON.parse(raw) as SyncConfig) : null;
+    if (c && SECRETS_SEPARATE) {
+      let secrets: Secrets | null = null;
+      try {
+        const s = await loadSecrets();
+        secrets = s ? (JSON.parse(s) as Secrets) : null;
+        lastSecrets = s;
+      } catch (e) {
+        console.warn('FocusFlow: could not read the sync secrets', e);
+      }
+      // Secure storage can't be restored onto another phone (its key stays in the old phone's Keystore).
+      if (!secrets?.dataKey) lost = true;
+      c = secrets ? ({ ...c, ...secrets } as SyncConfig) : null;
+    }
     if (c && c.version === 1 && c.url && c.dataKey && c.cursor) config = c;
   } catch (e) {
     console.warn('FocusFlow: could not read sync settings', e);
   }
-  useSync.setState({ loaded: true, config, phase: config ? 'idle' : 'off', error: null });
+  useSync.setState({
+    loaded: true,
+    config,
+    phase: config ? 'idle' : 'off',
+    error: lost ? 'This device’s sync sign-in couldn’t be read (for example after restoring the app onto a new phone). Set up sync again: choose “Join existing sync”.' : null,
+  });
+  if (lost) await saveRaw('', SYNC_CONFIG_KEY);
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

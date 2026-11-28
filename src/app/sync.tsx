@@ -1,8 +1,9 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { cryptoAvailable } from '../domain/sync/crypto';
 import { changeSyncPassphrase, defaultDeviceName, disconnectSync, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
+import { kdfImplementation } from '../sync/platformCrypto';
 import { confirm } from '../ui/confirm';
 import { Screen } from '../ui/components/Screen';
 import { Button, FieldLabel, noOutline, Segmented } from '../ui/primitives';
@@ -35,8 +36,8 @@ function Unsupported() {
   return (
     <Card title="Sync isn’t available here yet">
       <Help>
-        Sync encrypts your data on this device before it leaves, and this version of the app can’t do that encryption on {Platform.OS}. It works in the web
-        app now; Android support is coming next.
+        Sync encrypts your data on this device before it leaves, and this device can’t do that encryption. Please report this, with your device and
+        Android version.
       </Help>
     </Card>
   );
@@ -58,6 +59,8 @@ function SetupForm({ onCreated }: { onCreated: (recoveryKey: string) => void }) 
   const [startFresh, setStartFresh] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const notice = useSync((s) => s.error);
+  const slowKdf = useSlowKdf();
 
   const problem =
     !url.trim() || !username.trim() || !password
@@ -97,6 +100,7 @@ function SetupForm({ onCreated }: { onCreated: (recoveryKey: string) => void }) 
 
   return (
     <>
+      {notice && <Text style={[styles.error, { color: t.overdue }]}>{notice}</Text>}
       <Card title="Sync between your devices">
         <Help>
           FocusFlow keeps a full copy of your data on each device and exchanges changes through a folder you control. Everything is encrypted on this device
@@ -172,8 +176,18 @@ function SetupForm({ onCreated }: { onCreated: (recoveryKey: string) => void }) 
       </Card>
 
       {error && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
+      {slowKdf && (
+        <Help>This build derives the encryption key from your passphrase in JavaScript, so connecting can take up to a minute on this device.</Help>
+      )}
       <View style={styles.buttons}>
-        {busy ? <ActivityIndicator color={t.accent} /> : <Button title={mode === 'create' ? 'Set up sync' : 'Join sync'} kind="primary" icon="sync-outline" onPress={submit} />}
+        {busy ? (
+          <>
+            <ActivityIndicator color={t.accent} />
+            <Help>Connecting and encrypting… this can take a few seconds.</Help>
+          </>
+        ) : (
+          <Button title={mode === 'create' ? 'Set up sync' : 'Join sync'} kind="primary" icon="sync-outline" onPress={submit} />
+        )}
       </View>
     </>
   );
@@ -289,6 +303,19 @@ function ChangePassphrase({ onDone }: { onDone: () => void }) {
 }
 
 // ------------------------------------------------------------------ bits
+
+/** True on a build without the native key derivation (setup is slower there). */
+function useSlowKdf(): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    kdfImplementation().then((k) => live && setSlow(k === 'javascript'));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return slow;
+}
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   const t = useTheme();

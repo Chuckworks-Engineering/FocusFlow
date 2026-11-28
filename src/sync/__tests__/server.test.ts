@@ -34,7 +34,7 @@ class Device {
   db: Database = emptyDatabase();
   meta: SyncMeta;
   cursor: SyncCursor = EMPTY_CURSOR;
-  key!: CryptoKey;
+  key!: Uint8Array;
   now = Date.UTC(2026, 10, 28, 9);
   constructor(
     id: string,

@@ -5,7 +5,7 @@
  *    device's changes since the last push as one new encrypted batch.
  */
 import type { Database } from '../domain/types';
-import { createVault, decryptText, encryptText, parseVault, unlockWithPassphrase, unlockWithRecoveryKey, type Vault } from '../domain/sync/crypto';
+import { createVault, type DataKey, decryptText, encryptText, parseVault, unlockWithPassphrase, unlockWithRecoveryKey, type Vault } from '../domain/sync/crypto';
 import { compareHLC, type HLC, hlcDevice } from '../domain/sync/hlc';
 import { changesSince, type FieldChange, type SyncMeta } from '../domain/sync/replica';
 import { BATCH_SUFFIX, SyncError, type SyncTransport } from './transport';
@@ -37,7 +37,7 @@ export async function connect(
   transport: SyncTransport,
   secret: Unlock | { create: string },
   iterations?: number,
-): Promise<{ key: CryptoKey; vault: Vault; recoveryKey?: string; created: boolean }> {
+): Promise<{ key: DataKey; vault: Vault; recoveryKey?: string; created: boolean }> {
   await transport.init();
   const existing = await transport.getFile(VAULT_PATH);
   if (existing) {
@@ -70,7 +70,7 @@ export interface SyncResult {
  */
 export async function syncOnce(opts: {
   transport: SyncTransport;
-  key: CryptoKey;
+  key: DataKey;
   cursor: SyncCursor;
   read: () => { db: Database; meta: SyncMeta };
   apply: (changes: FieldChange[]) => void;
