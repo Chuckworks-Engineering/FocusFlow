@@ -2,22 +2,36 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.6.0 — 2026-11-28
 
 ### Added
-- **Collapsible folders in the sidebar** (and phone menu): tap a folder to fold it away; a folded folder shows how many projects it holds. Folded folders and sections stay that way after restarting the app.
-- **Drag and drop:** drag an action's **≡** handle in the Inbox or a project to move it, sideways to indent or outdent (sub-actions come along); on Projects, drag projects between folders and rearrange folders. Each move can be undone. Shown with Sort: Manual.
-- **Swipe actions (Android):** swipe an action right to complete it, or left for Flag, Tomorrow (defer) and Delete, each with Undo.
 - **Home screen widget (Android):** *FocusFlow Today* shows Today's count and first five actions. Tap the header for Today, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
-- **Delete a project from its ⋯ menu** (on the project screen and in the library). Deleting asks first everywhere, including the button in Project info, and says how many actions go with the project.
-- **⋯ menus on the library's projects and folders** (sidebar and phone menu): project info, focus, mark reviewed, rename, new project in a folder, and delete (with a confirmation; deleting a folder keeps its projects).
-- **App icon shortcuts (Android):** long-press the FocusFlow icon for New action (opens Quick Entry), Inbox, Today and Forecast; each can be dragged to the home screen.
-- **Today** perspective: overdue actions, actions due today (including inherited dates), actions starting today, and flagged actions, each listed once, with a badge that turns red when something is overdue. Actions added there are flagged. Keyboard shortcut **8** (1–7 are unchanged).
+- **Swipe actions (Android):** swipe an action right to complete it, or left for Flag, Tomorrow (defer) and Delete, each with Undo.
+- **Drag and drop:** drag an action's **≡** handle in the Inbox or a project to move it, sideways to indent or outdent (sub-actions come along); on Projects, drag projects between folders and rearrange folders. Each move can be undone. Shown with Sort: Manual.
+- **Collapsible folders in the sidebar** (and phone menu): tap a folder to fold it away; a folded folder shows how many projects it holds. Folded folders and sections stay that way after restarting the app.
 
 ### Changed
 - **Renaming a project is quicker:** tap its name at the top of the project to edit it in place (Enter saves, Escape cancels). **New project in folder** on Projects now asks for the name first, instead of creating "New Project" to rename later.
 - **Move to project…** (the ⋯ menu, selection, Process, and the inspector's Project field) can create the project: type a name that doesn't exist yet and choose **New project “…”**. The new project goes at the top level of the library; moving the actions there and creating it is one Undo step. **Add tag…** can create a tag the same way.
 - Name and title fields in the inspector save when you press Enter, and when you leave the screen, without having to tap another field first.
+
+## 1.5.0 — 2026-11-28
+
+Same code as 1.4.0.
+
+## 1.4.0 — 2026-11-28
+
+### Added
+- **Delete a project from its ⋯ menu** (on the project screen and in the library). Deleting asks first everywhere, including the button in Project info, and says how many actions go with the project.
+- **⋯ menus on the library's projects and folders** (sidebar and phone menu): project info, focus, mark reviewed, rename, new project in a folder, and delete (with a confirmation; deleting a folder keeps its projects).
+- **App icon shortcuts (Android):** long-press the FocusFlow icon for New action (opens Quick Entry), Inbox, Today and Forecast; each can be dragged to the home screen.
+
+## 1.3.0 — 2026-11-28
+
+### Added
+- **Today** perspective: overdue actions, actions due today (including inherited dates), actions starting today, and flagged actions, each listed once, with a badge that turns red when something is overdue. Actions added there are flagged. Keyboard shortcut **8** (1–7 are unchanged).
+
+### Changed
 - CI: GitHub Actions updated to their current major versions (checkout v7, setup-node v7, setup-java v6, cache v6, upload-artifact v7), which run on Node.js 24 instead of the retiring Node.js 20.
 
 ### Fixed
