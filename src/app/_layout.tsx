@@ -2,6 +2,7 @@ import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReminderBridge } from '../notifications/ReminderBridge';
 import { useStore } from '../store/useStore';
@@ -49,37 +50,40 @@ export default function RootLayout() {
   );
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style={t.dark ? 'light' : 'dark'} />
-      <View style={[styles.root, { backgroundColor: t.bg }]}>
-        {wide ? (
-          <>
-            <Sidebar />
-            <View style={styles.main}>{stack}</View>
-            {inspectorOpen && <InspectorPane />}
-          </>
-        ) : (
-          <View style={styles.phone}>
-            <View style={styles.main}>{stack}</View>
-            <TabBar />
-          </View>
-        )}
-      </View>
-      <ReminderBridge />
-      <SyncBridge />
-      <WidgetBridge />
-      <Snackbar />
-      <QuickEntry />
-      <ShortcutsHelp />
-      <SelectionBar />
-      <FocusPicker />
-      <ActionMenu />
-      {!wide && <Drawer />}
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <SafeAreaProvider>
+        <StatusBar style={t.dark ? 'light' : 'dark'} />
+        <View style={[styles.root, { backgroundColor: t.bg }]}>
+          {wide ? (
+            <>
+              <Sidebar />
+              <View style={styles.main}>{stack}</View>
+              {inspectorOpen && <InspectorPane />}
+            </>
+          ) : (
+            <View style={styles.phone}>
+              <View style={styles.main}>{stack}</View>
+              <TabBar />
+            </View>
+          )}
+        </View>
+        <ReminderBridge />
+        <SyncBridge />
+        <WidgetBridge />
+        <Snackbar />
+        <QuickEntry />
+        <ShortcutsHelp />
+        <SelectionBar />
+        <FocusPicker />
+        <ActionMenu />
+        {!wide && <Drawer />}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   root: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
   phone: { flex: 1 },

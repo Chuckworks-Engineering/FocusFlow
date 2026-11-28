@@ -9,12 +9,20 @@ import { Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
 import { setVisibleOrder } from '../../store/visibleOrder';
+import { SwipeableTaskRow } from './SwipeableTaskRow';
 import { TaskRow } from './TaskRow';
 
 export function RowView({ index, row }: { index: Index; row: Row }) {
   switch (row.kind) {
-    case 'task':
-      return <TaskRow index={index} taskId={row.taskId} depth={row.depth} showProject={row.showProject} />;
+    case 'task': {
+      const task = index.db.tasks[row.taskId];
+      if (!task) return null;
+      return (
+        <SwipeableTaskRow taskId={row.taskId} title={task.title} flagged={task.flagged} completed={!!task.completedAt}>
+          <TaskRow index={index} taskId={row.taskId} depth={row.depth} showProject={row.showProject} />
+        </SwipeableTaskRow>
+      );
+    }
     case 'project':
       return <ProjectRow index={index} projectId={row.projectId} depth={row.depth} />;
     case 'folder':

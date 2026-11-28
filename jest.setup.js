@@ -1,3 +1,9 @@
+require('react-native-gesture-handler/jestSetup');
+
+// Swipeable rows need Reanimated's native runtime. In tests, render just the row and record the
+// props by testID (test/swipeables.js), so a test can trigger a swipe or press a swipe action.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => require('./test/mockSwipeable'));
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
