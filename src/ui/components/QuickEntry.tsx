@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatRelative } from '../../domain/dates';
+import { appendDictation } from '../../domain/dictation';
 import { matchProject, parseQuickEntry } from '../../domain/quickEntry';
 import { useActiveFocus, useStore } from '../../store/useStore';
 import { Button, Chip, Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
+import { DictationButton, DictationStatus } from '../voice/DictationButton';
+import { useDictation } from '../voice/useDictation';
 
 /** Capture sheet. Enter saves and stays open for rapid capture; Esc closes. */
 export function QuickEntry() {
@@ -14,8 +17,12 @@ export function QuickEntry() {
   const [text, setText] = useState('');
   const [added, setAdded] = useState(0);
   const focus = useActiveFocus();
+  // Dictation adds to what was in the field when the mic was tapped.
+  const dictationBase = useRef('');
+  const dictation = useDictation((spoken) => setText(appendDictation(dictationBase.current, spoken)));
   const inboxHidden = !!focus && !focus.includeInbox;
   const close = () => {
+    dictation.stop();
     useStore.getState().setUI({ quickEntryOpen: false });
     setText('');
     setAdded(0);
@@ -47,17 +54,22 @@ export function QuickEntry() {
                 </Text>
               )}
             </View>
-            <TextInput
-              autoFocus
-              value={text}
-              onChangeText={setText}
-              onSubmitEditing={save}
-              blurOnSubmit={false}
-              onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
-              placeholder="What do you need to do?"
-              placeholderTextColor={t.textTertiary}
-              style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
-            />
+            <View style={[styles.inputRow, { borderColor: dictation.listening ? t.overdue : t.border, backgroundColor: t.surfaceAlt }]}>
+              <TextInput
+                autoFocus
+                value={text}
+                onChangeText={setText}
+                onSubmitEditing={save}
+                blurOnSubmit={false}
+                onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
+                placeholder={dictation.listening ? 'Listening…' : 'What do you need to do?'}
+                placeholderTextColor={t.textTertiary}
+                accessibilityLabel="Quick Entry text"
+                style={[styles.input, { color: t.text }, noOutline]}
+              />
+              <DictationButton dictation={dictation} size={24} label="Dictate in Quick Entry" onBeforeStart={() => (dictationBase.current = text)} />
+            </View>
+            <DictationStatus dictation={dictation} />
             <View style={styles.preview}>
               {parsed.projectQuery && (
                 <Chip
@@ -107,7 +119,8 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: space.md },
   title: { fontSize: font.heading, fontWeight: '700', flex: 1 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 12, fontSize: font.heading },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingRight: 10 },
+  input: { flex: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: font.heading },
   preview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm, minHeight: 8 },
   help: { fontSize: font.small - 1, marginTop: space.md },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.lg },

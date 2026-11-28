@@ -1,6 +1,7 @@
 import { type ComponentRef, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { toISO, withTime } from '../../domain/dates';
+import { appendDictation } from '../../domain/dictation';
 import { blockSize, type DragRow as DropRow, dropDepth, dropTarget } from '../../domain/dragDrop';
 import * as ops from '../../domain/ops';
 import type { Row, Section } from '../../domain/perspectives';
@@ -10,6 +11,8 @@ import { useStore } from '../../store/useStore';
 import { DragArea, DragRow, useDragReorder } from '../dnd/DragReorder';
 import { Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
+import { DictationButton, DictationStatus } from '../voice/DictationButton';
+import { useDictation } from '../voice/useDictation';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
 import { setVisibleOrder } from '../../store/visibleOrder';
 import { SwipeableTaskRow } from './SwipeableTaskRow';
@@ -63,6 +66,8 @@ export function AddRow({ context }: { context: AddContext }) {
   const t = useTheme();
   const [text, setText] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const dictationBase = useRef('');
+  const dictation = useDictation((spoken) => setText(appendDictation(dictationBase.current, spoken)));
   const submit = () => {
     if (!text.trim()) return;
     useStore.getState().quickAdd(text, context);
@@ -70,9 +75,10 @@ export function AddRow({ context }: { context: AddContext }) {
     input.current?.focus();
   };
   return (
+    <>
     <Pressable
       onPress={() => input.current?.focus()}
-      style={[styles.addRow, { backgroundColor: t.surface, borderColor: t.border }]}
+      style={[styles.addRow, { backgroundColor: t.surface, borderColor: dictation.listening ? t.overdue : t.border }]}
       accessible={false}
     >
       <Icon name="add" size={20} color={t.accent} />
@@ -83,17 +89,22 @@ export function AddRow({ context }: { context: AddContext }) {
         onSubmitEditing={submit}
         blurOnSubmit={false}
         returnKeyType="done"
-        placeholder="Add action…"
+        placeholder={dictation.listening ? 'Listening…' : 'Add action…'}
         placeholderTextColor={t.textTertiary}
         accessibilityLabel="Add action"
         style={[styles.addInput, { color: t.text }, noOutline]}
       />
+      {!text.trim() || dictation.listening ? <DictationButton dictation={dictation} label="Dictate an action to add" onBeforeStart={() => (dictationBase.current = text)} /> : null}
       {!!text.trim() && (
         <Pressable onPress={submit} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add">
           <Icon name="arrow-up-circle" size={24} color={t.accent} />
         </Pressable>
       )}
     </Pressable>
+    <View style={styles.addStatus}>
+      <DictationStatus dictation={dictation} />
+    </View>
+    </>
   );
 }
 
@@ -269,6 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  addStatus: { marginHorizontal: space.md + space.md },
   addInput: { flex: 1, fontSize: font.body, paddingVertical: 10 },
   emptyTitle: { fontSize: font.heading, fontWeight: '600' },
   emptyMessage: { fontSize: font.small, textAlign: 'center', maxWidth: 340 },

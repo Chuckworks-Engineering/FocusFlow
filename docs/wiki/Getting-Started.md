@@ -66,11 +66,12 @@ Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**,
 
 ## Home screen widget (Android)
 
-Long-press an empty spot on your home screen, choose **Widgets**, and drag **FocusFlow Today** onto it. It shows how many actions are in [Today](Perspectives#built-in-perspectives) (red when something is overdue) and the first five, each with why it's there: overdue, due, starting or flagged.
+Long-press an empty spot on your home screen, choose **Widgets**, and drag **FocusFlow** onto it. It shows either [Today](Perspectives#built-in-perspectives) or your **Inbox**: the first five actions, each with why it's there (overdue, due, starting or flagged in Today; due date, flag and tags in the Inbox), and how many there are (red when something is overdue).
 
-- Tap **Today** to open the Today view, an action to open it, or **+** to add one with Quick Entry.
+- The tabs at the top switch between **Today** and **Inbox** right there on the home screen. Each widget remembers its own choice, so you can place one of each.
+- Tap the selected tab to open that list in FocusFlow, an action to open it, or **+** to add one with Quick Entry.
 - The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.
-- It shows all of Today, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
+- It shows everything, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
 
 ## Capture from other apps (Android)
 

@@ -1,7 +1,9 @@
 /**
- * What the Android home screen widget shows: Today's count and its first few
- * actions, with a short detail line each. Computed by the app and handed to
- * the native widget as JSON (it can't run app code itself).
+ * What the Android home screen widget shows: Today or the Inbox (each widget
+ * switches between them itself), each as a count and the first few actions
+ * with a short detail line. Computed by the app and handed to the native
+ * widget as JSON (it can't run app code itself), both lists at once so the
+ * switch needs no app.
  */
 import { formatRelative, formatTime, fromISO } from './dates';
 import { todaySections } from './perspectives';
@@ -18,15 +20,25 @@ export interface WidgetItem {
   overdue: boolean;
 }
 
-export interface TodayWidgetData {
-  v: 1;
-  /** URL scheme for links the widget opens (scheme://today, scheme://new, scheme://task/<id>). */
+export interface WidgetList {
+  count: number;
+  /** Something is overdue (the count turns red). */
+  overdue: boolean;
+  items: WidgetItem[];
+}
+
+export interface WidgetData {
+  v: 2;
+  /** URL scheme for links the widget opens (scheme://today, scheme://inbox, scheme://new, scheme://task/<id>). */
   scheme: string;
   /** Local date (YYYY-MM-DD) the data is for; the widget shows it as out of date on a later day. */
   date: string;
-  count: number;
-  overdue: boolean;
-  items: WidgetItem[];
+  today: WidgetList;
+  inbox: WidgetList;
+}
+
+export function widgetData(index: Index, scheme = 'focusflow', max = WIDGET_MAX_ITEMS): WidgetData {
+  return { v: 2, scheme, date: localDateKey(index.now), today: todayWidgetList(index, max), inbox: inboxWidgetList(index, max) };
 }
 
 export function localDateKey(d: Date): string {
@@ -34,7 +46,7 @@ export function localDateKey(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function todayWidgetData(index: Index, scheme = 'focusflow', max = WIDGET_MAX_ITEMS): TodayWidgetData {
+export function todayWidgetList(index: Index, max = WIDGET_MAX_ITEMS): WidgetList {
   const now = index.now;
   const sections = todaySections(index, 'remaining');
   const items: WidgetItem[] = [];
@@ -62,5 +74,21 @@ export function todayWidgetData(index: Index, scheme = 'focusflow', max = WIDGET
       });
     }
   }
-  return { v: 1, scheme, date: localDateKey(now), count, overdue: sections.some((s) => s.key === 'overdue'), items };
+  return { count, overdue: sections.some((s) => s.key === 'overdue'), items };
+}
+
+/** Remaining Inbox actions (top level, in the Inbox's order), with their due date, flag and tags. */
+export function inboxWidgetList(index: Index, max = WIDGET_MAX_ITEMS): WidgetList {
+  const now = index.now;
+  const remaining = index.inboxRoots.filter((t) => index.status(t.id).remaining);
+  const items: WidgetItem[] = remaining.slice(0, max).map((t) => {
+    const s = index.status(t.id);
+    const parts: string[] = [];
+    if (s.effectiveDue) parts.push(s.overdue ? `Overdue · ${formatRelative(s.effectiveDue, now)}` : `Due ${formatRelative(s.effectiveDue, now)}`);
+    if (t.flagged) parts.push('Flagged');
+    const tags = t.tagIds.map((id) => index.db.tags[id]?.title).filter(Boolean);
+    if (tags.length) parts.push(tags.join(', '));
+    return { id: t.id, title: t.title || 'Untitled action', detail: parts.join(' · '), overdue: s.overdue };
+  });
+  return { count: remaining.length, overdue: remaining.some((t) => index.status(t.id).overdue), items };
 }
