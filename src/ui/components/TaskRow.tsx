@@ -201,18 +201,28 @@ export const TaskRow = memo(function TaskRow({
           </View>
         )}
       </View>
-      <Pressable
-        onPress={() => store.commit((db) => ops.updateTask(db, taskId, { flagged: !task.flagged }))}
-        hitSlop={8}
-        accessibilityLabel={task.flagged ? 'Unflag' : 'Flag'}
-        style={styles.flag}
-      >
-        <Icon
-          name={task.flagged ? 'flag' : 'flag-outline'}
-          size={15}
-          color={task.flagged ? t.flag : status.effectiveFlagged ? `${t.flag}88` : t.border}
-        />
-      </Pressable>
+      {status.effectiveFlagged && (
+        <Pressable
+          onPress={() => task.flagged && store.commit((db) => ops.updateTask(db, taskId, { flagged: false }))}
+          disabled={!task.flagged}
+          hitSlop={8}
+          accessibilityLabel={task.flagged ? 'Unflag' : 'Flagged by its project or parent'}
+          style={styles.flag}
+        >
+          <Icon name="flag" size={15} color={task.flagged ? t.flag : `${t.flag}88`} />
+        </Pressable>
+      )}
+      {!selecting && (
+        <Pressable
+          onPress={() => store.setUI({ menuTaskIds: [taskId] })}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`More actions for ${task.title || 'Untitled'}`}
+          style={styles.more}
+        >
+          <Icon name="ellipsis-horizontal" size={17} color={t.textTertiary} />
+        </Pressable>
+      )}
     </HoverPressable>
   );
 });
@@ -234,4 +244,5 @@ const styles = StyleSheet.create({
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 260 },
   metaText: { fontSize: font.small - 1 },
   flag: { paddingTop: 3, paddingHorizontal: 2 },
+  more: { paddingTop: 2, paddingHorizontal: 4 },
 });

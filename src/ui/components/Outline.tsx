@@ -5,7 +5,7 @@ import type { Row, Section } from '../../domain/perspectives';
 import type { Index } from '../../domain/status';
 import { useStore } from '../../store/useStore';
 import { Icon } from '../primitives';
-import { font, space, useTheme } from '../theme';
+import { font, radius, space, useTheme } from '../theme';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
 import { setVisibleOrder } from '../../store/visibleOrder';
 import { TaskRow } from './TaskRow';
@@ -91,7 +91,25 @@ export function Outline({
           </Pressable>
         ) : null
       }
-      renderItem={({ item }) => <RowView index={index} row={item} />}
+      renderItem={({ item, index: i, section }) => {
+        const first = i === 0;
+        const last = i === section.data.length - 1;
+        // Each section's rows sit together in one rounded card.
+        return (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: t.surface, borderColor: t.border },
+              first && styles.cardFirst,
+              last && styles.cardLast,
+              !first && { borderTopWidth: 0 },
+              !last && { borderBottomWidth: 0 },
+            ]}
+          >
+            <RowView index={index} row={item} />
+          </View>
+        );
+      }}
       ListEmptyComponent={
         empty && total === 0 ? (
           <View style={styles.empty}>
@@ -107,6 +125,9 @@ export function Outline({
 }
 
 const styles = StyleSheet.create({
+  card: { marginHorizontal: space.md, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  cardFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, marginTop: space.sm },
+  cardLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'flex-end',

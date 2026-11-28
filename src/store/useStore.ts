@@ -44,6 +44,12 @@ export interface UIState {
   selectedIds: ID[];
   /** Touch selection mode (entered by long-press): taps toggle selection. */
   selecting: boolean;
+  /** Phone navigation drawer. */
+  drawerOpen: boolean;
+  /** Actions whose "⋯" menu is open. */
+  menuTaskIds: ID[] | null;
+  /** Inbox size when its "sort through" banner was dismissed (shown again when it grows). */
+  inboxBannerDismissedAt: number | null;
 }
 
 interface Store extends UIState {
@@ -69,6 +75,7 @@ interface Store extends UIState {
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setFocus(focus: Focus | null): void;
+  dismissInboxBanner(count: number): void;
 
   /** Ctrl/⌘-click or tap in selection mode: add/remove one action. */
   toggleSelected(id: ID): void;
@@ -103,6 +110,7 @@ export function migrate(raw: unknown): Database {
 interface Prefs {
   focus?: Focus | null;
   filters?: UIState['filters'];
+  inboxBannerDismissedAt?: number | null;
 }
 
 async function loadPrefs(): Promise<Prefs> {
@@ -112,15 +120,19 @@ async function loadPrefs(): Promise<Prefs> {
     const f = p.focus;
     const validFocus =
       f && Array.isArray(f.projectIds) && Array.isArray(f.folderIds) ? { projectIds: f.projectIds, folderIds: f.folderIds, includeInbox: f.includeInbox !== false } : null;
-    return { focus: validFocus, filters: p.filters && typeof p.filters === 'object' ? p.filters : {} };
+    return {
+      focus: validFocus,
+      filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
+      inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
+    };
   } catch {
     return {};
   }
 }
 
 function savePrefs() {
-  const { focus, filters } = useStore.getState();
-  saveRaw(JSON.stringify({ focus, filters }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  const { focus, filters, inboxBannerDismissedAt } = useStore.getState();
+  saveRaw(JSON.stringify({ focus, filters, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -169,6 +181,9 @@ export const useStore = create<Store>((set, get) => ({
   focusPickerOpen: false,
   selectedIds: [],
   selecting: false,
+  drawerOpen: false,
+  menuTaskIds: null,
+  inboxBannerDismissedAt: null,
 
   async hydrate() {
     if (get().hydrated) return;
@@ -183,7 +198,7 @@ export const useStore = create<Store>((set, get) => ({
     }
     const prefs = await loadPrefs();
     const sync = await loadSyncMeta(db);
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {} });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
     scheduleSave(db);
   },
 
@@ -283,6 +298,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setFocus(focus) {
     set({ focus, selectedTaskId: null, selectedProjectId: null });
+    savePrefs();
+  },
+
+  dismissInboxBanner(count) {
+    set({ inboxBannerDismissedAt: count });
     savePrefs();
   },
 

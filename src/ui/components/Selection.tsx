@@ -204,8 +204,8 @@ export function SelectionBar() {
     setMore(false);
     if (!cleared && selecting) s.clearSelection();
   };
-  const quick = (icon: IconName, text: string, onPress: () => void, color?: string) => (
-    <Pressable key={text} onPress={onPress} disabled={n === 0} style={[styles.quick, n === 0 && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={text} android_ripple={{ color: 'rgba(127,127,127,0.25)', borderless: true }}>
+  const quick = (icon: IconName, text: string, onPress: () => void, color?: string, label = text) => (
+    <Pressable key={text} onPress={onPress} disabled={n === 0} style={[styles.quick, n === 0 && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: 'rgba(127,127,127,0.25)', borderless: true }}>
       <Icon name={icon} size={22} color={color ?? t.text} />
       <Text style={{ color: t.textSecondary, fontSize: font.tiny }}>{text}</Text>
     </Pressable>
@@ -241,7 +241,7 @@ export function SelectionBar() {
             s.commit((db) => ops.updateMany(db, ids, { dueDate: due }));
             after({});
           })}
-          {quick('ellipsis-horizontal', 'More', () => setMore(true))}
+          {quick('ellipsis-horizontal', 'More', () => setMore(true), undefined, 'More actions')}
         </View>
       </View>
       <Modal visible={more} transparent animationType="slide" onRequestClose={() => setMore(false)} statusBarTranslucent navigationBarTranslucent>
@@ -258,6 +258,35 @@ export function SelectionBar() {
         </Pressable>
       </Modal>
     </>
+  );
+}
+
+/** The "⋯" menu on a row: the same actions as multi-select, for the actions in `menuTaskIds`. */
+export function ActionMenu() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const ids = useStore((s) => s.menuTaskIds);
+  const tasks = useStore((s) => s.db.tasks);
+  // Keep showing the last content while the sheet animates closed (e.g. after Delete).
+  const [last, setLast] = useState<ID[] | null>(ids);
+  if (ids && ids !== last) setLast(ids);
+  const shown = (ids ?? last ?? []).filter((id) => tasks[id] || !ids);
+  const close = () => useStore.getState().setUI({ menuTaskIds: null });
+  const title = shown.length === 1 ? tasks[shown[0]]?.title || 'Untitled' : `${shown.length} actions`;
+  return (
+    <Modal visible={!!ids} transparent animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Close menu">
+        <Pressable style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border, paddingBottom: insets.bottom + space.md }]} onPress={() => {}}>
+          <View style={[styles.handle, { backgroundColor: t.border }]} />
+          <Text style={[styles.sheetTitle, { color: t.text }]} numberOfLines={2}>
+            {title}
+          </Text>
+          <ScrollView>
+            <BatchActions ids={shown} after={close} />
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 

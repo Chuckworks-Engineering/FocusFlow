@@ -21,3 +21,12 @@ export function openProjectInfo(id: ID, wide: boolean) {
 export function openTag(id: ID | 'none') {
   router.push({ pathname: '/tag/[id]', params: { id } });
 }
+
+/**
+ * Goes to a top-level screen (tab, drawer or sidebar entry) without piling up
+ * history: clears the stack, then replaces the current screen.
+ */
+export function goToRoot(href: string) {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace(href as never);
+}

@@ -8,7 +8,7 @@ Everything below is implemented. **Web** has been checked end to end in a browse
 
 | Area | What works |
 | --- | --- |
-| **Inbox** | Capture, inline outline editing, sort into projects later |
+| **Inbox** | Capture, inline outline editing, sort into projects later; a "Process" flow that walks through the Inbox one item at a time (move to a project, tags, dates, flag, complete, delete or keep), offered by a dismissible banner |
 | **Projects** | Folders (nested), parallel / sequential / single-action projects, status (active, on hold, completed, dropped), nested action groups with their own parallel/sequential ordering, "complete with last action" |
 | **Tags** | Nested tags; on-hold/dropped tags make their actions unavailable; Untagged list |
 | **Dates** | Defer and due dates with natural-language input (`tomorrow 5pm`, `fri`, `3d`, `dec 24`, `next tue at 9:30am`); due/defer dates and flags are inherited from containers; overdue / due-soon colouring |
@@ -27,7 +27,7 @@ Everything below is implemented. **Web** has been checked end to end in a browse
 | **Undo / redo** | Every data change, up to 100 steps; Android gets an Undo snackbar after completing or deleting |
 | **Settings** | Theme (system/light/dark), "due soon" window, default due/defer times, default review interval, reminders, backup export/import, load sample data, erase all data |
 | **Storage** | Local-first: IndexedDB on web, AsyncStorage on Android. JSON backup export/import on both: a file download/upload on web, the system share sheet and file picker on Android |
-| **Layout** | Three panes (sidebar, outline, inspector) at ≥ 900 px wide; stack navigation with a floating "+" on phones |
+| **Layout** | Wide (≥ 900 px): three panes (sidebar, outline, inspector). Phones: a bottom tab bar (Inbox, Forecast, Flagged, Projects, More), a ☰ drawer with every perspective, the library, Focus and Settings, a top bar with ☰ or ←, and a floating "+". Lists are grouped in rounded cards, and each row has a "⋯" menu with the same actions as multi-select |
 
 ### Not built yet (known gaps vs. OmniFocus-class apps)
 
@@ -132,7 +132,7 @@ These couldn't be verified without a device:
 
 - [ ] Keyboard doesn't cover the inspector fields, inline title editing or Quick Entry (edge-to-edge + `adjustResize`)
 - [ ] Return key on the inline editor creates the next action and the keyboard stays up
-- [ ] System back closes dialogs and the "More" sheet, leaves selection mode, returns from action details, and exits from Home
+- [ ] System back closes dialogs, the drawer and the "⋯"/"More" sheets, leaves selection mode, returns from action details, and exits from the Inbox
 - [ ] Blocked actions show a dashed checkbox ring (Android dashed borders with radius)
 - [ ] Ripple and long-press (350 ms) feel right; long-press enters selection mode
 - [ ] Export backup → share sheet → save to Files/Drive; Import backup → pick that file

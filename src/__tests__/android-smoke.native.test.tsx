@@ -27,12 +27,61 @@ test('runs as Android', () => {
   expect(Platform.OS).toBe('android');
 });
 
-test('home shows the perspective list on a phone', async () => {
-  await boot('/');
+test('a phone opens on the Inbox with a tab bar, and ☰ opens the drawer with every perspective', async () => {
+  const r = await boot('/');
+  expect(await screen.findByText('Look into standing desks')).toBeOnTheScreen();
+  expect(r.getPathname()).toBe('/inbox');
+  for (const tab of ['Inbox', 'Forecast', 'Flagged', 'Projects', 'More']) expect(screen.getAllByText(tab).length).toBeGreaterThan(0);
+  await fireEvent.press(screen.getByLabelText('Open menu'));
   expect(await screen.findByText('FocusFlow')).toBeOnTheScreen();
-  for (const name of ['Inbox', 'Projects', 'Tags', 'Forecast', 'Flagged', 'Review', 'Completed']) {
+  for (const name of ['Tags', 'Review', 'Completed', 'Search', 'Settings']) {
     expect(screen.getAllByText(name).length).toBeGreaterThan(0);
   }
+  // Picking an entry navigates and closes the drawer.
+  await fireEvent.press(screen.getAllByText('Review')[0]);
+  expect(r.getPathname()).toBe('/review');
+});
+
+test('tab bar switches between the main views', async () => {
+  const r = await boot('/inbox');
+  await fireEvent.press(await screen.findByRole('tab', { name: /Forecast/ }));
+  expect(r.getPathname()).toBe('/forecast');
+  await fireEvent.press(screen.getByRole('tab', { name: /Projects/ }));
+  expect(r.getPathname()).toBe('/projects');
+});
+
+test('the ⋯ button on a row opens its action menu', async () => {
+  await boot('/inbox');
+  await fireEvent.press(await screen.findByLabelText('More actions for Call the dentist'));
+  await fireEvent.press(await screen.findByLabelText('Flag'));
+  expect(Object.values(useStore.getState().db.tasks).find((t) => t.title === 'Call the dentist')!.flagged).toBe(true);
+  expect(useStore.getState().menuTaskIds).toBeNull();
+});
+
+test('processing the Inbox: move to a project advances to the next item; finishing shows a summary', async () => {
+  const r = await boot('/inbox');
+  await fireEvent.press(await screen.findByText('Start'));
+  expect(r.getPathname()).toBe('/process');
+  expect(await screen.findByText('1 of 2')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Move to project…'));
+  await fireEvent.press(await screen.findByText('Household'));
+  const household = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Household')!.id;
+  expect(Object.values(useStore.getState().db.tasks).find((t) => t.title === 'Look into standing desks')!.projectId).toBe(household);
+  expect(await screen.findByText('2 of 2')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Keep in Inbox'));
+  expect(await screen.findByText('All sorted')).toBeOnTheScreen();
+  expect(screen.getByText('1 kept in the Inbox for later.')).toBeOnTheScreen();
+});
+
+test('the Inbox banner can be dismissed and stays dismissed until the Inbox grows', async () => {
+  await boot('/inbox');
+  expect(await screen.findByText(/items to sort through/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Dismiss'));
+  expect(screen.queryByText(/items to sort through/)).toBeNull();
+  await act(async () => {
+    useStore.getState().quickAdd('One more thing');
+  });
+  expect(await screen.findByText(/3 items to sort through/)).toBeOnTheScreen();
 });
 
 test.each([
@@ -104,7 +153,7 @@ test('long-press starts selection; More > Delete shows a snackbar whose Undo res
   expect(useStore.getState().selecting).toBe(true);
   expect(useStore.getState().selectedIds).toHaveLength(1);
   expect(await screen.findByText('1 selected')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(screen.getByLabelText('More actions'));
   await fireEvent.press(await screen.findByLabelText('Delete'));
   const gone = () => !Object.values(useStore.getState().db.tasks).some((x) => x.title === 'Call the dentist');
   expect(gone()).toBe(true);

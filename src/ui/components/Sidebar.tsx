@@ -5,10 +5,11 @@ import { perspectiveCount } from '../../domain/customPerspectives';
 import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
+import { goToRoot } from '../nav';
 import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
-export function PerspectiveList({ compact }: { compact: boolean }) {
+export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
   const index = useIndex();
   const path = usePathname();
@@ -42,7 +43,11 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
     return (
       <HoverPressable
         key={key}
-        onPress={() => (compact ? router.replace(href as never) : router.push(href as never))}
+        onPress={() => {
+          if (compact) goToRoot(href);
+          else router.push(href as never);
+          onNavigate?.();
+        }}
         style={[
           styles.item,
           compact ? styles.itemCompact : styles.itemLarge,
