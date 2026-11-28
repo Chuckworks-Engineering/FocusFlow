@@ -15,6 +15,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ### Changed
 - **Renaming a project is quicker:** tap its name at the top of the project to edit it in place (Enter saves, Escape cancels). **New project in folder** on Projects now asks for the name first, instead of creating "New Project" to rename later.
+- **Move to project…** (the ⋯ menu, selection, Process, and the inspector's Project field) can create the project: type a name that doesn't exist yet and choose **New project “…”**. The new project goes at the top level of the library; moving the actions there and creating it is one Undo step. **Add tag…** can create a tag the same way.
 - Name and title fields in the inspector save when you press Enter, and when you leave the screen, without having to tap another field first.
 - CI: GitHub Actions updated to their current major versions (checkout v7, setup-node v7, setup-java v6, cache v6, upload-artifact v7), which run on Node.js 24 instead of the retiring Node.js 20.
 

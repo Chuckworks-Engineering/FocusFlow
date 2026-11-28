@@ -39,6 +39,10 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 Tap a project's name at the top of its screen to rename it; press Enter (or tap away) to save, Escape to cancel. In the inspector (Project info, or an action's details), name fields save when you press Enter or leave the screen.
 
+## Moving actions to a new project
+
+**Move to project…** (in an action's ⋯ menu, the selection bar's More, Process, and the Project field in an action's details) lists your projects. If the one you want doesn't exist yet, type its name and choose **New project “…”**: FocusFlow creates it at the top level of Projects and moves the action there in one step you can undo. Drag it into a folder later if you like. **Add tag…** works the same way for new tags.
+
 ## Rearranging by dragging
 
 In the Inbox and in a project (with **Sort: Manual** and no filter typed), each action has a **≡** handle on the right. Drag it up or down to move the action; its sub-actions come along. Drag it **sideways** while moving to change its level: right to make it a sub-action of the action above, left to move it out. A line shows where it will land, indented to the level it will have. Near the top or bottom of the list, the list scrolls.

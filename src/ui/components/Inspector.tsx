@@ -203,6 +203,13 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         valueLabel={project ? project.title || 'Untitled Project' : 'Inbox'}
         valueIcon={project ? 'folder-outline' : 'file-tray-outline'}
         onPick={(pid) => commit((db) => ops.moveTask(db, taskId, { projectId: pid, parentId: null }))}
+        createNoun="project"
+        onCreate={(title) =>
+          commit((db) => {
+            const [next, pid] = ops.createProject(db, { title });
+            return ops.moveTask(next, taskId, { projectId: pid, parentId: null });
+          })
+        }
       />
       {parent && (
         <Text style={[styles.inherit, { color: t.textTertiary }]}>

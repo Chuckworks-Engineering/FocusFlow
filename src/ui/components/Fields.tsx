@@ -209,6 +209,8 @@ export function PickerModal({
   selectedId,
   onPick,
   onClose,
+  onCreate,
+  createNoun,
 }: {
   visible: boolean;
   title: string;
@@ -216,6 +218,9 @@ export function PickerModal({
   selectedId?: string | null;
   onPick: (id: string | null) => void;
   onClose: () => void;
+  /** Offers "New <noun> “…”" for what's typed in the search field, when nothing has that name. */
+  onCreate?: (name: string) => void;
+  createNoun?: string;
 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
@@ -223,18 +228,32 @@ export function PickerModal({
     () => items.filter((i) => !q || i.label.toLowerCase().includes(q.toLowerCase()) || i.sublabel?.toLowerCase().includes(q.toLowerCase())),
     [items, q],
   );
+  const name = q.trim();
+  const canCreate = !!onCreate && !!name && !items.some((i) => i.label.trim().toLowerCase() === name.toLowerCase());
+  const close = () => {
+    setQ('');
+    onClose();
+  };
+  const pick = (id: string | null) => {
+    onPick(id);
+    close();
+  };
+  const create = () => {
+    onCreate?.(name);
+    close();
+  };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={close}>
         <Pressable style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.border }]} onPress={() => {}}>
           <Text style={[styles.sheetTitle, { color: t.text }]}>{title}</Text>
           <TextInput
             autoFocus
             value={q}
             onChangeText={setQ}
-            placeholder="Search"
+            placeholder={onCreate ? `Search or create a ${createNoun ?? 'new one'}` : 'Search'}
             placeholderTextColor={t.textTertiary}
-            onSubmitEditing={() => shown[0] && (onPick(shown[0].id), onClose())}
+            onSubmitEditing={() => (shown[0] ? pick(shown[0].id) : canCreate && create())}
             style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
           />
           <FlatList
@@ -242,12 +261,25 @@ export function PickerModal({
             keyExtractor={(i) => i.id ?? '__none'}
             style={{ maxHeight: 380, marginTop: space.sm }}
             keyboardShouldPersistTaps="handled"
+            ListFooterComponent={
+              canCreate ? (
+                <HoverPressable
+                  onPress={create}
+                  style={styles.pickRow}
+                  hoverStyle={{ backgroundColor: t.hover }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`New ${createNoun ?? 'item'} ${name}`}
+                >
+                  <Icon name="add-circle-outline" size={16} color={t.accent} />
+                  <Text style={{ color: t.accent, fontSize: font.body, flex: 1 }} numberOfLines={2}>
+                    New {createNoun ?? 'item'} “{name}”
+                  </Text>
+                </HoverPressable>
+              ) : undefined
+            }
             renderItem={({ item }) => (
               <HoverPressable
-                onPress={() => {
-                  onPick(item.id);
-                  onClose();
-                }}
+                onPress={() => pick(item.id)}
                 style={[styles.pickRow, item.id === selectedId && { backgroundColor: t.selection }]}
                 hoverStyle={{ backgroundColor: t.hover }}
               >
@@ -275,6 +307,8 @@ export function PickerField(props: {
   items: PickerItem[];
   selectedId: string | null;
   onPick: (id: string | null) => void;
+  onCreate?: (name: string) => void;
+  createNoun?: string;
 }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
@@ -298,6 +332,8 @@ export function PickerField(props: {
         items={props.items}
         selectedId={props.selectedId}
         onPick={props.onPick}
+        onCreate={props.onCreate}
+        createNoun={props.createNoun}
         onClose={() => setOpen(false)}
       />
     </View>
