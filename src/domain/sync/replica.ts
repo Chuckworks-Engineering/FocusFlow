@@ -23,7 +23,7 @@
 import type { Database, ID } from '../types';
 import { compareHLC, formatHLC, type HLC, hlcDevice, parseHLC, receive, tick } from './hlc';
 
-export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives'] as const;
+export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives', 'notes'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
 /** `${collection}/${id}`, or SETTINGS_KEY for the settings object. */
@@ -220,7 +220,31 @@ const DEFAULTS: Record<Collection, Record<string, unknown>> = {
     title: '', icon: 'telescope', color: '#1F6F80', order: 0, availability: 'available',
     filter: { kind: 'group', match: 'all', rules: [] }, groupBy: 'none', sortBy: 'due', createdAt: '', modifiedAt: '',
   },
+  notes: { title: '', body: '', pinned: false, createdAt: '', modifiedAt: '' },
 };
+
+/**
+ * After an upgrade that adds a collection (e.g. notes): records of it that an
+ * older version kept aside as "unknown" (in the graveyard, still alive) move
+ * into the database, so they show up and sync normally.
+ */
+export function adoptKnownRecords(db: Database, meta: SyncMeta): { db: Database; meta: SyncMeta } {
+  let next: Database | null = null;
+  let graveyard: SyncMeta['graveyard'] | null = null;
+  for (const [key, fields] of Object.entries(meta.graveyard)) {
+    if (fields[EXISTS] !== true) continue;
+    const [c, id] = splitKey(key);
+    if (!(COLLECTIONS as readonly string[]).includes(c)) continue;
+    next ??= { ...db };
+    graveyard ??= { ...meta.graveyard };
+    const coll = { ...(records(next, c) as Record<ID, unknown>) };
+    const { [EXISTS]: _e, id: _id, ...rest } = fields;
+    coll[id] = { ...DEFAULTS[c], ...rest, id };
+    (next as unknown as Record<string, unknown>)[c] = coll;
+    delete graveyard[key];
+  }
+  return next ? { db: next, meta: { ...meta, graveyard: graveyard! } } : { db, meta };
+}
 
 /**
  * Merges remote changes: per field, the higher stamp wins. Order-independent

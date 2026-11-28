@@ -12,7 +12,7 @@ import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { ListSort, PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
-import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
+import { adoptKnownRecords, applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
@@ -116,6 +116,7 @@ export function migrate(raw: unknown): Database {
     folders: r.folders ?? {},
     tags: r.tags ?? {},
     perspectives: r.perspectives ?? {},
+    notes: r.notes ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }
@@ -224,7 +225,9 @@ export const useStore = create<Store>((set, get) => ({
       db = sampleDatabase();
     }
     const prefs = await loadPrefs();
-    const sync = await loadSyncMeta(db);
+    let sync = await loadSyncMeta(db);
+    // Records of collections this version added (kept aside by an older version) become visible.
+    ({ db, meta: sync } = adoptKnownRecords(db, sync));
     set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
     scheduleSave(db);
   },

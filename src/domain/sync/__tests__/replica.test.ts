@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as ops from '../../ops';
+import { createNote, deleteNote, updateNote } from '../../notes';
 import { buildIndex } from '../../status';
 import { type Database, emptyDatabase } from '../../types';
 import { applyRemoteChanges, changesSince, EXISTS, type FieldChange, initSyncMeta, latestOwnStamp, recordLocalChanges, SETTINGS_KEY, type SyncMeta, trimTombstones, fullState } from '../replica';
@@ -244,8 +245,14 @@ describe('convergence (randomized)', () => {
       if (roll < 0.84) return ops.toggleTaskComplete(db, t, now);
       if (roll < 0.9) return ops.deleteTask(db, t);
       if (roll < 0.94 && projects.length) return ops.deleteProject(db, pick(projects)!);
-      if (roll < 0.97 && tags.length) return ops.deleteTag(db, pick(tags)!);
-      return { ...db, settings: { ...db.settings, dueSoonDays: 1 + Math.floor(r() * 5) } };
+      if (roll < 0.93 && tags.length) return ops.deleteTag(db, pick(tags)!);
+      const notes = Object.keys(db.notes);
+      const nroll = r();
+      if (nroll < 0.25) return { ...db, settings: { ...db.settings, dueSoonDays: 1 + Math.floor(r() * 5) } };
+      if (nroll < 0.55 || notes.length === 0) return createNote(db, { title: `n${Math.floor(r() * 1000)}`, body: `b${Math.floor(r() * 1000)}` }, now)[0];
+      const n = notes[Math.floor(r() * notes.length)];
+      if (nroll < 0.85) return updateNote(db, n, r() < 0.5 ? { body: `e${Math.floor(r() * 1000)}` } : { pinned: r() < 0.5, title: `t${Math.floor(r() * 1000)}` }, now);
+      return deleteNote(db, n);
     });
   }
 
@@ -303,18 +310,18 @@ describe('forward compatibility', () => {
   it('keeps records of collections from newer versions and passes them on unchanged (incl. in snapshots)', () => {
     const old = new Device('OLD');
     const later = [
-      { key: 'notes/n1', field: EXISTS, value: true, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
-      { key: 'notes/n1', field: 'title', value: 'Shopping ideas', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
-      { key: 'notes/n1', field: 'body', value: '# Hi', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'attachments/a1', field: EXISTS, value: true, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'attachments/a1', field: 'title', value: 'receipt.pdf', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'attachments/a1', field: 'size', value: 1234, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
     ];
     old.receive(later);
     // This version doesn't show it, but holds on to it…
-    expect((old.db as unknown as Record<string, unknown>).notes).toBeUndefined();
+    expect((old.db as unknown as Record<string, unknown>).attachments).toBeUndefined();
     // …and re-emits exactly what it received when writing its whole state.
-    const state = fullState(old.db, old.meta).filter((c) => c.key === 'notes/n1');
+    const state = fullState(old.db, old.meta).filter((c) => c.key === 'attachments/a1');
     expect(state.sort((a, b) => a.field.localeCompare(b.field))).toEqual([...later].sort((a, b) => a.field.localeCompare(b.field)));
     // Trimming tombstones leaves it alone.
-    expect(trimTombstones(old.meta, T0 + 400 * 86400_000, 0).graveyard['notes/n1']).toEqual(old.meta.graveyard['notes/n1']);
+    expect(trimTombstones(old.meta, T0 + 400 * 86400_000, 0).graveyard['attachments/a1']).toEqual(old.meta.graveyard['attachments/a1']);
   });
 });
 
