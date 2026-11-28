@@ -9,6 +9,7 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 | Perspective | Shows |
 | --- | --- |
 | **Inbox** | Everything captured but not yet processed |
+| **Today** | What needs attention today, each action once: **Overdue**, **Due today** (including dates inherited from projects), **Starting today** (deferred to today), then **Flagged**. Shows Remaining by default, so a due action still shows even if something blocks it. Actions added from Today's **Add action…** row are flagged; the **+** on *Due today* adds one due today |
 | **Projects** | Your library of folders and projects |
 | **Tags** | Actions by tag, plus **Untagged** |
 | **Forecast** | Overdue items, today (including what becomes available today), the next days, and later, with a day strip showing counts |

@@ -8,7 +8,7 @@ import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
 
-export type PerspectiveId = 'inbox' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'review' | 'completed' | 'search';
+export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'review' | 'completed' | 'search';
 
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
@@ -39,6 +39,7 @@ export interface PerspectiveMeta {
 
 export const PERSPECTIVES: PerspectiveMeta[] = [
   { id: 'inbox', title: 'Inbox', icon: 'file-tray', defaultFilter: 'remaining', filterable: true },
+  { id: 'today', title: 'Today', icon: 'sunny', defaultFilter: 'remaining', filterable: true },
   { id: 'projects', title: 'Projects', icon: 'folder', defaultFilter: 'remaining', filterable: true },
   { id: 'tags', title: 'Tags', icon: 'pricetags', defaultFilter: 'available', filterable: true },
   { id: 'forecast', title: 'Forecast', icon: 'calendar', defaultFilter: 'remaining', filterable: false },
@@ -407,6 +408,54 @@ export function forecastSections(index: Index, dayKey?: string, days = 7): Secti
   return sections;
 }
 
+// -------------------------------------------------------------- today
+
+/**
+ * Today: what needs attention today, each action once, in priority order:
+ * overdue, due today, starting today (deferred to today), then flagged.
+ * Uses inherited due dates and flags, like Forecast and Flagged.
+ */
+export function todaySections(index: Index, filter: ViewFilter, sort: ListSort = 'due'): Section[] {
+  const start = startOfDay(index.now);
+  const end = endOfDay(index.now);
+  const shown = new Set<ID>();
+  const pick = (pred: (t: Task) => boolean) => {
+    const tasks = sortFlat(
+      index,
+      flatTasks(index, (t) => !shown.has(t.id) && actionFilter(index, t, filter) && pred(t)),
+      sort,
+    );
+    tasks.forEach((t) => shown.add(t.id));
+    return tasks.map((t) => taskRow(t));
+  };
+  const due = (t: Task) => index.status(t.id).effectiveDue;
+  const overdue = pick((t) => {
+    const d = due(t);
+    return !!d && d < start && index.status(t.id).remaining;
+  });
+  const dueToday = pick((t) => {
+    const d = due(t);
+    return !!d && d >= start && d <= end;
+  });
+  const starting = pick((t) => {
+    const defer = fromISO(t.deferDate);
+    return !!defer && defer >= start && defer <= end;
+  });
+  const flagged = pick((t) => index.status(t.id).effectiveFlagged);
+  const sections: Section[] = [];
+  if (overdue.length) sections.push({ key: 'overdue', title: 'Overdue', tone: 'overdue', rows: overdue });
+  sections.push({
+    key: 'due',
+    title: 'Due today',
+    tone: 'today',
+    addTarget: { projectId: null, parentId: null, dueDate: start },
+    rows: dueToday,
+  });
+  if (starting.length) sections.push({ key: 'starting', title: 'Starting today', rows: starting });
+  if (flagged.length) sections.push({ key: 'flagged', title: 'Flagged', rows: flagged });
+  return sections;
+}
+
 // -------------------------------------------------------------- review
 
 export function reviewProjects(index: Index): Project[] {
@@ -463,6 +512,9 @@ export function searchSections(index: Index, query: string, filter: ViewFilter):
 // -------------------------------------------------------------- badges
 
 export interface Badges {
+  /** Actions in Today (overdue, due or starting today, flagged). */
+  today: number;
+  todayOverdue: boolean;
   inbox: number;
   flagged: number;
   forecast: number;
@@ -487,7 +539,16 @@ export function badgeCounts(index: Index): Badges {
       if (s.overdue) forecastOverdue = true;
     }
   }
-  return { inbox, flagged, forecast, forecastOverdue, review: reviewProjects(index).length };
+  const todayRows = todaySections(index, 'remaining');
+  return {
+    inbox,
+    today: actionCount(index, todayRows),
+    todayOverdue: todayRows.some((s) => s.key === 'overdue'),
+    flagged,
+    forecast,
+    forecastOverdue,
+    review: reviewProjects(index).length,
+  };
 }
 
 /** Actions (not action groups) listed in some sections: the count shown next to a view's title. */

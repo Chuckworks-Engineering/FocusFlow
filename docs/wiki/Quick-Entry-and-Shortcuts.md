@@ -42,7 +42,7 @@ Press **?** in the app for this list.
 | Alt + ↑ / ↓ | Move the selected action up / down |
 | Delete / Backspace | Delete the selected action(s) |
 | I | Show or hide the inspector |
-| 1 – 7 | Inbox, Projects, Tags, Forecast, Flagged, Review, Completed |
+| 1 – 8 | Inbox, Projects, Tags, Forecast, Flagged, Review, Completed, Today |
 | / | Search |
 | Ctrl/⌘ + Z | Undo |
 | Ctrl/⌘ + Shift + Z | Redo |
