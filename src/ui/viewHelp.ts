@@ -58,6 +58,11 @@ export const VIEW_HELP = {
     body: 'A saved question to ask your lists, like “what can I do in 15 minutes?” or “what’s due this week?”. Edit it to change what it shows and how it’s grouped. Keep a few you actually use.',
     link: `${WIKI}/Perspectives#custom-perspectives`,
   },
+  notes: {
+    title: 'Notes',
+    body: 'Reference material that isn’t an action: meeting notes, ideas, checklists, project support material. Write in Markdown with the toolbar, and switch to Preview to read it formatted and tick checklist items. Actions belong in projects, not in notes.',
+    link: `${WIKI}/Notes`,
+  },
 } satisfies Record<string, ViewHelp>;
 
 export type ViewHelpKey = keyof typeof VIEW_HELP;

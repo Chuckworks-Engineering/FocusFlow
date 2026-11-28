@@ -30,7 +30,7 @@ export const TABS: Tab[] = [
 
 /** Paths that are top-level on phones: the top bar shows ☰ instead of ← there. */
 export function isRootPath(path: string): boolean {
-  return TABS.some((t) => t.href === path) || ['/tags', '/review', '/completed', '/search', '/settings', '/sync', '/'].includes(path) || path.startsWith('/perspective/');
+  return TABS.some((t) => t.href === path) || ['/tags', '/review', '/completed', '/search', '/settings', '/sync', '/notes', '/'].includes(path) || path.startsWith('/perspective/');
 }
 
 export function TabBar() {

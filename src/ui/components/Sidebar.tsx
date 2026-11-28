@@ -78,6 +78,8 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
   const collapsed = useStore((s) => s.collapsed);
   const perspectivesOpen = !collapsed['section:perspectives'];
   const libraryOpen = !collapsed['section:library'];
+  const toolsOpen = !collapsed['section:tools'];
+  const noteCount = Object.keys(index.db.notes).length;
 
   return (
     <View>
@@ -128,6 +130,8 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
           })}
         </>
       )}
+      <SectionHeader id="section:tools" label="TOOLS" open={toolsOpen} inset={!compact} />
+      {toolsOpen && item('tool:notes', '/notes', 'Notes', 'document-text-outline', t.accent, noteCount ? { n: noteCount } : null)}
     </View>
   );
 }
