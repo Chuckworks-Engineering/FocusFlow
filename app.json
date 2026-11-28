@@ -68,6 +68,18 @@
           "color": "#1F6F80",
           "enableRemoteNotifications": false
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "FocusFlow uses the microphone when you dictate an action.",
+          "speechRecognitionPermission": "FocusFlow uses speech recognition when you dictate an action.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
       ]
     ],
     "scheme": "focusflow",

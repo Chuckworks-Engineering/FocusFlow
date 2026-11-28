@@ -11,3 +11,5 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 jest.mock('expo-notifications', () => require('./test/mockNotifications'));
+
+jest.mock('expo-speech-recognition', () => require('./test/mockSpeech'));

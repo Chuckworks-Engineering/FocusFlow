@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Dictation:** a microphone in Quick Entry and the **Add action…** row turns speech into the action's text, shown as you speak. Recognition happens on the device when the phone has the language installed; otherwise the app says that the phone's (or browser's) speech service may send the audio to its provider. Needs the microphone permission on Android (asked the first time).
+
 ## 1.6.0 — 2026-11-28
 
 ### Added

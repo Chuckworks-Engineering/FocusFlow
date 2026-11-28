@@ -21,6 +21,16 @@ Anything else is the title. Without a project, the action goes to the Inbox.
 
 The same shorthand works in the **Add action…** row at the end of the Inbox, projects, tags and Flagged. There the action goes into that list (the project or tag you're looking at, or flagged), unless the shorthand says otherwise. After Enter, the row is ready for the next one.
 
+## Dictation
+
+Tap the **microphone** in Quick Entry or in the **Add action…** row and say the action. The words appear in the field as you speak; they're added after anything you'd already typed. Check them, then **Save** (or press Enter). Tap the stop button to finish early.
+
+- The first time, Android asks for permission to use the microphone.
+- Shorthand still works: say "pick up the parcel hashtag errands" and fix it up, or type `#errands` before or after dictating.
+- **Where your voice goes:** if your phone has the language installed for offline recognition, it's recognised on the device ("Recognised on this device" shows while listening). Otherwise Android's speech service (usually Google's) may send the audio to its servers, and FocusFlow says so while listening. On the web, the browser's own speech service is used, which may also send the audio to its provider. FocusFlow itself never stores or sends audio.
+- The microphone only appears where speech recognition is available (Android with a speech service such as the Google app; on the web, browsers that support speech recognition, such as Chrome).
+- Your keyboard's own dictation key (e.g. Gboard's mic) works too, in any field.
+
 ## Keyboard shortcuts (web)
 
 Press **?** in the app for this list.
