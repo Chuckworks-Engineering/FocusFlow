@@ -5,9 +5,8 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## 1.6.0 — 2026-11-28
 
 ### Added
-- **Widget: Today or Inbox.** Tabs in the widget's header switch it between Today and your Inbox (each widget remembers its choice, so you can place one of each). Tapping the selected tab opens that list. The widget is now called *FocusFlow* in the widget picker.
 - **Dictation:** a microphone in Quick Entry and the **Add action…** row turns speech into the action's text, shown as you speak. Recognition happens on the device when the phone has the language installed; otherwise the app says that the phone's (or browser's) speech service may send the audio to its provider. Needs the microphone permission on Android (asked the first time).
-- **Home screen widget (Android):** *FocusFlow Today* shows Today's count and first five actions. Tap the header for Today, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
+- **Home screen widget (Android):** *FocusFlow* shows Today or your Inbox (tabs in its header switch it, and each widget remembers its choice, so you can place one of each), with the count and first five actions. Tap the selected tab to open that list, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
 - **Swipe actions (Android):** swipe an action right to complete it, or left for Flag, Tomorrow (defer) and Delete, each with Undo.
 - **Drag and drop:** drag an action's **≡** handle in the Inbox or a project to move it, sideways to indent or outdent (sub-actions come along); on Projects, drag projects between folders and rearrange folders. Each move can be undone. Shown with Sort: Manual.
 - **Collapsible folders in the sidebar** (and phone menu): tap a folder to fold it away; a folded folder shows how many projects it holds. Folded folders and sections stay that way after restarting the app.
