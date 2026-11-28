@@ -14,7 +14,7 @@ wiki_url="${WIKI_URL:-${origin%.git}.wiki.git}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-echo "Cloning $wiki_url"
+echo "Cloning the wiki (${wiki_url%%://*}://…/$(basename "$wiki_url"))"
 git clone --quiet "$wiki_url" "$work/wiki"
 
 # Replace the wiki's pages with docs/wiki (pages removed there are removed here too).
