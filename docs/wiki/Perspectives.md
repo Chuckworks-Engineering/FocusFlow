@@ -1,0 +1,72 @@
+# Perspectives
+
+A **perspective** is a saved way of looking at your actions: a question you ask your system, such as *"What's due this week?"*, *"What can I do while I'm out?"* or *"What can I finish in 15 minutes?"*. Perspectives never change your data. They filter, group and sort it.
+
+In GTD terms, perspectives are how you **engage**: you choose what to do by context, time available, energy and priority. A good perspective gives you a short list you can act on without thinking about everything else.
+
+## Built-in perspectives
+
+| Perspective | Shows |
+| --- | --- |
+| **Inbox** | Everything captured but not yet processed |
+| **Projects** | Your library of folders and projects |
+| **Tags** | Actions by tag, plus **Untagged** |
+| **Forecast** | Overdue items, today (including what becomes available today), the next days, and later, with a day strip showing counts |
+| **Flagged** | All available flagged actions, including those flagged through their project |
+| **Review** | Projects due for review (see [The Weekly Review](Weekly-Review)) |
+| **Completed** | What you've finished, by date |
+| **Search** | Full-text search over titles and notes |
+
+![Forecast](images/desktop-forecast-dark.png)
+
+## Custom perspectives
+
+Create one with **New Perspective…** in the sidebar or menu. You choose:
+
+- **Name, icon and colour.**
+- **Show:**
+  - *Available actions*;
+  - *First available* (each project's next action, plus available Inbox actions);
+  - *Remaining*, *Completed*, *Dropped* or *All*.
+- **Conditions:**
+  - match **All**, **Any** or **None** of a list of rules;
+  - rules can be about **status** (flagged, due soon, overdue…), **tags** (including sub-tags), **projects or folders** (including everything inside), **dates** (due, defer, completed, added, modified: before, after, within the next/last N days…), **estimate** (e.g. at most 15 minutes) and **text**;
+  - groups can be nested, e.g. *flagged* AND (*Calls* OR *Errands*).
+- **Group by:** project, folder, tag, due date, defer date, completion date, or flagged.
+- **Sort by:** due date, defer date, date added, date modified, completion date, title, estimate, or project.
+
+The editor shows a **live count** of matching actions as you go.
+
+![Perspective editor](images/desktop-perspective-editor.png)
+
+### Rules worth knowing
+
+- Perspectives list **actions**: action groups don't appear themselves, but their sub-actions do.
+- Due and defer conditions use **inherited** dates, as Forecast does.
+- "Within the next N days" starts at the beginning of today; "within the last N days" ends now.
+- Grouping by tag lists an action under each of its tags (it's still counted once).
+- Deleting a tag, project or folder removes it from any perspective that used it.
+- [Focus mode](Focus-Mode) applies to custom perspectives too.
+
+## Examples
+
+| Perspective | Show | Conditions | Group by |
+| --- | --- | --- | --- |
+| **Errands & Calls**: for when you're out with your phone | Available | Tags: *Errands* or *Calls* (any) | Tag |
+| **Quick Wins**: a few minutes between meetings | Available | Estimate: at most 15 minutes | Project |
+| **Waiting For**: things others owe you | Remaining | Tags: *Waiting For* | Project |
+| **Due This Week** | Remaining | Due within the next 7 days | Due date |
+| **Today's Focus**: a short daily list | Available | Any of: flagged; due within the next 1 day | None, sorted by due |
+| **Work, next actions only** | First available | Folder: *Work* | Project |
+
+The first four come with the sample data, so you can open and tweak them.
+
+## Best practices
+
+- **Keep a few, and use them.** Five or six you use daily beat twenty you've forgotten. Delete the ones you don't open.
+- **Each perspective should answer one question.** If you can't name the question, it's probably two perspectives, or none.
+- **Prefer *Available* or *First available*.** Lists of things you can't do yet make you re-read and re-decide. Leave *Remaining* for planning and review.
+- **Contexts first, then priority.** Choose a perspective by where you are and what you have (computer, phone, out and about), then pick from it by priority, using flags or due dates.
+- **Don't rebuild the built-ins.** Forecast and Flagged already cover "what's due" and "what's flagged". Custom perspectives are for combinations they don't cover.
+- **Pair them with Focus.** One *Calls* perspective works for both work and personal: switch Focus instead of keeping two copies.
+- **Review them in your [Weekly Review](Weekly-Review):** are they still useful? Are their lists short enough to act on?
