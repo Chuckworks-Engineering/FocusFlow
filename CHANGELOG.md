@@ -4,6 +4,9 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Added
+- **Today** perspective: overdue actions, actions due today (including inherited dates), actions starting today, and flagged actions, each listed once, with a badge that turns red when something is overdue. Actions added there are flagged. Keyboard shortcut **8** (1–7 are unchanged).
+
 ### Changed
 - CI: GitHub Actions updated to their current major versions (checkout v7, setup-node v7, setup-java v6, cache v6, upload-artifact v7), which run on Node.js 24 instead of the retiring Node.js 20.
 

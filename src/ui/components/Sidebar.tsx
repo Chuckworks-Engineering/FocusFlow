@@ -30,6 +30,8 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     switch (id) {
       case 'inbox':
         return badges.inbox ? { n: badges.inbox } : null;
+      case 'today':
+        return badges.today ? { n: badges.today, color: badges.todayOverdue ? t.overdue : t.perspective.today } : null;
       case 'flagged':
         return badges.flagged ? { n: badges.flagged, color: t.flag } : null;
       case 'forecast':

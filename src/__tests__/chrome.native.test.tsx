@@ -117,3 +117,22 @@ test('project header: counts pill, filter within the project, and the ⋯ menu',
   await fireEvent.press(await screen.findByLabelText('Mark reviewed'));
   expect(useStore.getState().db.projects[project.id].lastReviewedAt).not.toBe(before);
 });
+
+test('Today lists overdue, due today and flagged actions; adding there flags; the menu shows its badge', async () => {
+  const r = await boot('/today');
+  expect(await screen.findByText('Overdue')).toBeOnTheScreen();
+  expect(screen.getAllByText('Renew library card').length).toBeGreaterThan(0);
+  expect(screen.getByText('Due today')).toBeOnTheScreen();
+  expect(screen.getAllByText('Water the plants').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Flagged').length).toBeGreaterThan(1); // the section and the tab
+
+  const add = screen.getByLabelText('Add action');
+  await fireEvent.changeText(add, 'Book the venue');
+  await fireEvent(add, 'submitEditing');
+  expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Book the venue')!.flagged).toBe(true);
+
+  await fireEvent.press(screen.getByLabelText('Open menu'));
+  const today = await screen.findAllByText('Today');
+  expect(today.length).toBeGreaterThan(0);
+  expect(r.getPathname()).toBe('/today');
+});

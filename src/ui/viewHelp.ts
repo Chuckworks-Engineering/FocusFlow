@@ -13,6 +13,11 @@ export const VIEW_HELP = {
     body: 'Everything you’ve captured but not yet decided about. Get things out of your head quickly, then use Process to give each item a home: a project, tags and dates, or done or deleted. An empty Inbox means nothing is waiting for a decision.',
     link: `${WIKI}/GTD-with-FocusFlow`,
   },
+  today: {
+    title: 'Today',
+    body: 'What needs your attention today: overdue actions, actions due today, actions that start today, and flagged actions, each listed once. Actions you add here are flagged. Flag what you intend to do today; keep due dates for real deadlines.',
+    link: `${WIKI}/Perspectives#built-in-perspectives`,
+  },
   projects: {
     title: 'Projects',
     body: 'Every outcome that takes more than one step, grouped in folders by area of your life. Sequential projects show only their next step as available. Put projects you aren’t working on now On Hold.',

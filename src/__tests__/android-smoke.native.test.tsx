@@ -86,6 +86,7 @@ test('the Inbox banner can be dismissed and stays dismissed until the Inbox grow
 
 test.each([
   ['/inbox', 'Look into standing desks'],
+  ['/today', 'Water the plants'],
   ['/projects', 'Quarterly report'],
   ['/tags', 'Errands'],
   ['/forecast', 'Renew library card'],

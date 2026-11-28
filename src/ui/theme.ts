@@ -31,6 +31,7 @@ export interface Theme {
 
 const perspectiveLight: Record<PerspectiveId, string> = {
   inbox: '#2F7BE6',
+  today: '#D99A00',
   projects: '#6A56D8',
   tags: '#D98A1F',
   forecast: '#DB3E4B',
@@ -42,6 +43,7 @@ const perspectiveLight: Record<PerspectiveId, string> = {
 
 const perspectiveDark: Record<PerspectiveId, string> = {
   inbox: '#5C9CF5',
+  today: '#F0C24B',
   projects: '#9282F0',
   tags: '#F0AA45',
   forecast: '#F26A73',

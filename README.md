@@ -53,7 +53,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Inbox and Process Inbox:** capture from anywhere, including **Share → FocusFlow** from other Android apps, or with one-line shorthand (`Call Alex #calls ::Quarterly ! @due(fri 3pm)`), then walk through the Inbox one item at a time.
 - **Projects and action groups:** parallel, sequential and single-action projects; folders; nested actions; defer and due dates with natural language (`tomorrow 5pm`, `next tue`, `3d`); repeats.
 - **Tags as contexts:** nested tags, on-hold tags, "Waiting For".
-- **Forecast, Flagged and Review:** what's due, what matters and which projects need a look.
+- **Today, Forecast, Flagged and Review:** what needs attention today, what's coming up, what matters and which projects need a look.
 - **Custom perspectives:** your own saved views, built from All / Any / None conditions, with grouping and sorting.
 - **Notes:** reference material in Markdown, with a formatting toolbar, tickable checklists and search.
 - **Focus mode:** limit the whole app to one area of your life, such as Work, with one tap.
@@ -84,7 +84,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 | **Reminders (Android)** | Local notifications at the due time, optionally 15 min / 1 h / 1 day before, and when a deferred action becomes available; **Complete** and **Snooze 1 hour** buttons; tapping opens the action. Off by default (Settings → Reminders). Optional precise timing via Android's "Alarms & reminders" permission. Not available on web |
 | **View filters** | Available / Remaining / All per perspective, remembered across restarts |
 | **Quick Entry** | One-line shorthand: `Call Alex #calls ::Quarterly ! @due(fri 3pm) @defer(wed) @est(15m)` |
-| **Keyboard (web)** | Q quick entry, N / Shift+N new action / sub-action, Enter edit, Space complete, F flag, Shift+F focus, ↑/↓ select (Shift extends), Ctrl/⌘-A select all, Tab/Shift-Tab indent, Alt+↑/↓ move, Delete, 1–7 perspectives, `/` search, I inspector, Esc, Ctrl/⌘-Z / Shift-Z undo/redo, `?` for the full list |
+| **Keyboard (web)** | Q quick entry, N / Shift+N new action / sub-action, Enter edit, Space complete, F flag, Shift+F focus, ↑/↓ select (Shift extends), Ctrl/⌘-A select all, Tab/Shift-Tab indent, Alt+↑/↓ move, Delete, 1–8 perspectives, `/` search, I inspector, Esc, Ctrl/⌘-Z / Shift-Z undo/redo, `?` for the full list |
 | **Undo / redo** | Every data change, up to 100 steps; Android gets an Undo snackbar after completing or deleting |
 | **Settings** | Theme (system/light/dark), "due soon" window, default due/defer times, default review interval, reminders, backup export/import, load sample data, erase all data |
 | **Sync** | Keep devices in step through a **WebDAV folder (e.g. Nextcloud)** or a **self-hosted FocusFlow server** ([`server/`](server/README.md)). **End-to-end encrypted**: a sync passphrase (plus a one-time recovery key) encrypts everything on the device, so the server only stores scrambled data. Syncs on open, after edits and every minute; per-field merging keeps both devices' edits. Old change files are compacted into snapshots automatically. Web and Android (Android sign-in secrets in secure storage) |

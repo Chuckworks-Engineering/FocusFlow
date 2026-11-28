@@ -47,6 +47,6 @@ Shared text is saved as written: `#hashtags` in it stay part of the title rather
 2. **Process.** When the Inbox has a few items, tap **Start** on the Inbox banner (or **Process**). For each item, decide: move it to a project, add tags and dates, mark it done, delete it, or keep it for later.
 3. **Create a project** for anything that takes more than one step: **Projects → +**. Choose **Sequential** if the steps must happen in order.
 4. **Tag by context** (where or with what you can do it): *Calls*, *Errands*, *Computer*, *Waiting For*.
-5. **Work from perspectives:** **Forecast** for what's due, **Flagged** for what you've marked important, or a custom perspective like *Errands & Calls* when you're out.
+5. **Work from perspectives:** **Today** for what needs attention today, **Forecast** for what's coming up, **Flagged** for what you've marked important, or a custom perspective like *Errands & Calls* when you're out.
 
 Next: **[GTD with FocusFlow](GTD-with-FocusFlow)**.
