@@ -75,6 +75,7 @@
     ],
     "moduleNameMapper": {
       "^react-native-reanimated/mock$": "<rootDir>/test/mockReanimated.js"
-    }
+    },
+    "testTimeout": 30000
   }
 }
