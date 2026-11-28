@@ -5,6 +5,7 @@ import { perspectiveCount } from '../../domain/customPerspectives';
 import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
+import { useSync } from '../../sync/controller';
 import { goToRoot } from '../nav';
 import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
@@ -146,10 +147,21 @@ export function Sidebar() {
         <IconButton name="arrow-redo" label="Redo" onPress={store.redo} disabled={!canRedo} />
         <View style={{ flex: 1 }} />
         <IconButton name="help-circle-outline" label="Keyboard shortcuts (?)" onPress={() => store.setUI({ shortcutsOpen: true })} />
+        <SyncButton />
         <IconButton name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
       </View>
     </View>
   );
+}
+
+/** Sync status at a glance; opens the Sync screen. */
+function SyncButton() {
+  const t = useTheme();
+  const phase = useSync((s) => s.phase);
+  const error = useSync((s) => s.error);
+  const label = phase === 'off' ? 'Sync (off)' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? `Sync failed: ${error ?? ''}` : 'Sync (on)';
+  const name = phase === 'off' ? 'cloud-offline-outline' : phase === 'error' ? 'alert-circle-outline' : phase === 'syncing' ? 'sync' : 'cloud-done-outline';
+  return <IconButton name={name} label={label} color={phase === 'error' ? t.overdue : phase === 'off' ? undefined : t.accent} onPress={() => router.push('/sync')} />;
 }
 
 const styles = StyleSheet.create({

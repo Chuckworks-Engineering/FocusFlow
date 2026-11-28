@@ -4,6 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { parseTimeOfDay } from '../domain/dates';
 import { emptyDatabase, type Settings } from '../domain/types';
 import { useStore } from '../store/useStore';
+import { useSync } from '../sync/controller';
+import { router } from 'expo-router';
 import { exportBackup, importBackup } from '../ui/backup';
 import { confirm } from '../ui/confirm';
 import { sampleDatabase } from '../store/sample';
@@ -19,6 +21,9 @@ export default function SettingsScreen() {
   const settings = useStore((s) => s.db.settings);
   const [message, setMessage] = useState<string | null>(null);
   const s = useStore.getState();
+  const syncOn = useSync((x) => !!x.config);
+  const syncPhase = useSync((x) => x.phase);
+  const everywhere = syncOn ? ' Sync is on, so this also happens on your other devices.' : '';
   const update = (patch: Partial<Settings>) => s.commit((db) => ({ ...db, settings: { ...db.settings, ...patch } }));
   const timeValid = (v: string) => /^\d{1,2}:\d{2}$/.test(v.trim());
   const normTime = (v: string) => {
@@ -73,10 +78,23 @@ export default function SettingsScreen() {
           />
         </Section>
 
+        <Section title="Sync">
+          <Text style={[styles.help, { color: t.textSecondary }]}>
+            {syncOn
+              ? syncPhase === 'error'
+                ? 'Sync is on, but the last sync failed.'
+                : 'Sync is on. Changes are exchanged with your other devices, end-to-end encrypted.'
+              : 'Keep your devices in step through a WebDAV folder (e.g. Nextcloud) or your own FocusFlow server. Your data is encrypted before it leaves this device.'}
+          </Text>
+          <View style={styles.buttons}>
+            <Button title={syncOn ? 'Manage sync…' : 'Set up sync…'} icon="sync-outline" onPress={() => router.push('/sync')} />
+          </View>
+        </Section>
+
         <Section title="Data">
           <Text style={[styles.help, { color: t.textSecondary }]}>
-            Your data is stored only on this device ({Platform.OS === 'web' ? 'in this browser’s IndexedDB' : 'in app storage'}). There is no sync yet,
-            so export a backup regularly.
+            Your data is stored on this device ({Platform.OS === 'web' ? 'in this browser’s IndexedDB' : 'in app storage'})
+            {syncOn ? ' and synced to your other devices.' : '. Sync is off, so export a backup regularly.'}
           </Text>
           <View style={styles.buttons}>
             <Button
@@ -91,7 +109,7 @@ export default function SettingsScreen() {
                 try {
                   const db = await importBackup();
                   if (!db) return;
-                  if (await confirm('Import backup?', 'This replaces all current data. You can undo it until the app restarts.', 'Replace', true)) {
+                  if (await confirm('Import backup?', `This replaces all current data. You can undo it until the app restarts.${everywhere}`, 'Replace', true)) {
                     s.replaceDatabase(db);
                     setMessage('Backup imported.');
                   }
@@ -104,7 +122,7 @@ export default function SettingsScreen() {
               title="Load sample data"
               icon="sparkles-outline"
               onPress={async () => {
-                if (await confirm('Load sample data?', 'This replaces all current data. You can undo it until the app restarts.', 'Replace', true))
+                if (await confirm('Load sample data?', `This replaces all current data. You can undo it until the app restarts.${everywhere}`, 'Replace', true))
                   s.replaceDatabase(sampleDatabase());
               }}
             />
@@ -113,7 +131,7 @@ export default function SettingsScreen() {
               kind="danger"
               icon="trash-outline"
               onPress={async () => {
-                if (await confirm('Erase everything?', 'All projects, actions and tags will be deleted. You can undo it until the app restarts.', 'Erase', true))
+                if (await confirm('Erase everything?', `All projects, actions and tags will be deleted. You can undo it until the app restarts.${everywhere}`, 'Erase', true))
                   s.replaceDatabase(emptyDatabase());
               }}
             />

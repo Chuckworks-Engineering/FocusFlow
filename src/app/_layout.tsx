@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReminderBridge } from '../notifications/ReminderBridge';
 import { useStore } from '../store/useStore';
+import { SyncBridge } from '../sync/SyncBridge';
 import { FocusPicker } from '../ui/components/FocusPicker';
 import { InspectorPane } from '../ui/components/Inspector';
 import { Drawer, TabBar } from '../ui/components/MobileChrome';
@@ -64,6 +65,7 @@ export default function RootLayout() {
         )}
       </View>
       <ReminderBridge />
+      <SyncBridge />
       <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />

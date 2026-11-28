@@ -26,12 +26,13 @@ Everything below is implemented. **Web** has been checked end to end in a browse
 | **Keyboard (web)** | Q quick entry, N / Shift+N new action / sub-action, Enter edit, Space complete, F flag, Shift+F focus, ↑/↓ select (Shift extends), Ctrl/⌘-A select all, Tab/Shift-Tab indent, Alt+↑/↓ move, Delete, 1–7 perspectives, `/` search, I inspector, Esc, Ctrl/⌘-Z / Shift-Z undo/redo, `?` for the full list |
 | **Undo / redo** | Every data change, up to 100 steps; Android gets an Undo snackbar after completing or deleting |
 | **Settings** | Theme (system/light/dark), "due soon" window, default due/defer times, default review interval, reminders, backup export/import, load sample data, erase all data |
+| **Sync (web)** | Keep devices in step through a **WebDAV folder (e.g. Nextcloud)** or a **self-hosted FocusFlow server** ([`server/`](server/README.md)). **End-to-end encrypted**: a sync passphrase (plus a one-time recovery key) encrypts everything on the device, so the server only stores scrambled data. Syncs on open, after edits and every minute; per-field merging keeps both devices' edits. Android sync is next |
 | **Storage** | Local-first: IndexedDB on web, AsyncStorage on Android. JSON backup export/import on both: a file download/upload on web, the system share sheet and file picker on Android |
 | **Layout** | Wide (≥ 900 px): three panes (sidebar, outline, inspector). Phones: a bottom tab bar (Inbox, Forecast, Flagged, Projects, More), a ☰ drawer with every perspective, the library, Focus and Settings, a top bar with ☰ or ←, and a floating "+". Lists are grouped in rounded cards, and each row has a "⋯" menu with the same actions as multi-select |
 
 ### Not built yet (known gaps vs. OmniFocus-class apps)
 
-- **Sync** across devices (the data model is plain JSON with ids and timestamps, ready for a sync layer)
+- **Sync on Android** (web sync works; Android needs an encryption provider, see [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)) and compaction of old sync files
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
 - Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
 - Repeating **projects** (repeating actions work)
@@ -84,19 +85,21 @@ These are FocusFlow's own definitions. Each lives in a pure, unit-tested module 
 ```
 src/
   app/              Expo Router routes (file-based): perspectives, project/[id], tag/[id], task/[id],
-                    perspective/[id], perspective-edit/[id], settings…
+                    perspective/[id], perspective-edit/[id], settings, sync…
   domain/           Pure TypeScript, no React: model, availability engine, ops (incl. batch),
                     perspectives, custom perspectives, focus, reminders planner, ordering,
-                    date & quick-entry parsing; sync/ (clocks, change capture, merge).
+                    date & quick-entry parsing; sync/ (clocks, change capture, merge, encryption).
                     Unit tests in __tests__ folders (vitest)
   store/            zustand store (undo/redo, selection, focus), persistence: storage.ts (AsyncStorage)
                     / storage.web.ts (IndexedDB), data and preferences under separate keys; sample data
+  sync/             Sync client: transports (WebDAV, FocusFlow server), engine, controller (auto-sync)
   notifications/    expo-notifications scheduling and response handling (platform.web.ts is a no-op)
   ui/               Theme, primitives, components (outline rows, inspector, quick entry, sidebar,
                     selection bar, focus picker, perspective editor…), backup.ts / backup.web.ts
   __tests__/        Android render tests (*.native.test.tsx, jest-expo/android)
 test/               Jest mocks (expo-notifications)
 plugins/            Expo config plugin for release signing (+ its vitest test)
+server/             Self-hosted FocusFlow sync server (Node, no dependencies, Dockerfile)
 docs/RELEASING.md   Building, releasing and installing the Android APK
 .github/workflows/  Android APK build and release workflow
 ```
@@ -106,8 +109,9 @@ docs/RELEASING.md   Building, releasing and installing the Android APK
 ```bash
 npm install
 npm run web           # dev server for the browser
-npm test              # all tests: vitest (domain + plugin) and jest-expo (Android render tests)
+npm test              # all tests: vitest (domain, sync client, plugin), the sync server, and jest-expo (Android)
 npm run test:domain   # vitest only
+npm run test:server   # sync server only (node --test)
 npm run test:android  # jest-expo only
 npm run lint
 npm run typecheck
@@ -144,11 +148,11 @@ These couldn't be verified without a device:
 
 ## Roadmap (proposed)
 
-Done so far: core GTD (web), the Android parity pass (touch idioms, backups, icons, reminders, APK builds), custom perspectives, Focus mode and multi-select.
+Done so far: core GTD (web), the Android parity pass (touch idioms, backups, icons, reminders, APK builds), custom perspectives, Focus mode, multi-select, the phone layout, and end-to-end encrypted sync on web.
 
 1. **Run the on-device checklist** on a real Android phone and fix what turns up.
 2. **Drag-and-drop** reordering (needs a gesture library and on-device testing).
-3. **Sync** across devices (user-configurable WebDAV/Nextcloud or a self-hosted FocusFlow server, end-to-end encrypted, web first): the sync-ready data model and merge engine are done; transports, encryption and the Sync screen are next. See [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
+3. **Sync on Android**, then compaction of old sync files. See [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
 4. Repeating projects, calendar overlay in Forecast, reminders on web.
 
 ## License

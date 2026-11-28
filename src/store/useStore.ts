@@ -12,7 +12,7 @@ import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
-import { coverUnstamped, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta } from '../domain/sync/replica';
+import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
@@ -66,6 +66,14 @@ interface Store extends UIState {
   undo(): void;
   redo(): void;
   replaceDatabase(db: Database): void;
+  /**
+   * Merges changes from other devices (sync). They aren't undoable, and the
+   * undo history is cleared when anything changed, because undoing past a
+   * merge would silently revert another device's edits.
+   */
+  applyRemote(changes: FieldChange[]): number;
+  /** Throws away this device's data and starts empty, as a fresh device (used when joining an existing sync folder). */
+  resetForJoin(): void;
 
   setUI(patch: Partial<UIState>): void;
   /** Shows a snackbar offering Undo for the last change. */
@@ -139,10 +147,20 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleSave(db: Database) {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     saveRaw(JSON.stringify(db)).catch((e) => console.warn('FocusFlow: save failed', e));
     const meta = useStore.getState().sync;
     if (meta) saveRaw(JSON.stringify(meta), SYNC_KEY).catch((e) => console.warn('FocusFlow: sync metadata save failed', e));
   }, 300);
+}
+
+/** Writes the current data and sync metadata now (sync calls this before recording what it has merged). */
+export async function persistNow(): Promise<void> {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  const { db, sync } = useStore.getState();
+  await saveRaw(JSON.stringify(db));
+  if (sync) await saveRaw(JSON.stringify(sync), SYNC_KEY);
 }
 
 /** Stamps the difference between two databases as this device's changes (for sync). */
@@ -228,6 +246,22 @@ export const useStore = create<Store>((set, get) => ({
 
   replaceDatabase(db) {
     set((s) => ({ db, sync: stamp(s.sync, s.db, db), past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    scheduleSave(db);
+  },
+
+  applyRemote(changes) {
+    const { db, sync } = get();
+    if (!sync || !changes.length) return 0;
+    const r = applyRemoteChanges(db, sync, changes, Date.now());
+    if (r.db !== db) set({ db: r.db, sync: r.meta, past: [], future: [] });
+    else set({ sync: r.meta });
+    scheduleSave(r.db);
+    return r.applied;
+  },
+
+  resetForJoin() {
+    const db = emptyDatabase();
+    set({ db, sync: initSyncMeta(db, newDeviceId()), past: [], future: [], selectedTaskId: null, selectedProjectId: null, selectedIds: [], selecting: false });
     scheduleSave(db);
   },
 

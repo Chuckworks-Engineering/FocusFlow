@@ -30,7 +30,7 @@ export const TABS: Tab[] = [
 
 /** Paths that are top-level on phones: the top bar shows ☰ instead of ← there. */
 export function isRootPath(path: string): boolean {
-  return TABS.some((t) => t.href === path) || ['/tags', '/review', '/completed', '/search', '/settings', '/'].includes(path) || path.startsWith('/perspective/');
+  return TABS.some((t) => t.href === path) || ['/tags', '/review', '/completed', '/search', '/settings', '/sync', '/'].includes(path) || path.startsWith('/perspective/');
 }
 
 export function TabBar() {
@@ -149,6 +149,7 @@ export function Drawer() {
           </ScrollView>
           <View style={[styles.footer, { borderTopColor: t.border }]}>
             {footerItem(focused ? 'scan' : 'scan-outline', focused ? 'Change focus' : 'Focus', () => useStore.getState().setUI({ focusPickerOpen: true }), focused ? t.accent : undefined)}
+            {footerItem('sync-outline', 'Sync', () => goToRoot('/sync'))}
             {footerItem('settings-outline', 'Settings', () => goToRoot('/settings'))}
             {Platform.OS === 'web' && footerItem('help-circle-outline', 'Keyboard shortcuts', () => useStore.getState().setUI({ shortcutsOpen: true }))}
           </View>
