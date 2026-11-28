@@ -44,7 +44,7 @@ test('the selection bar replaces the floating button and Complete applies to all
 test('More > Move to project moves every selected action', async () => {
   await boot('/inbox');
   await selectTwoInboxActions();
-  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(screen.getByLabelText('More actions'));
   await fireEvent.press(await screen.findByLabelText('Move to project…'));
   await fireEvent.press(await screen.findByText('Household'));
   const household = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Household')!.id;
@@ -56,7 +56,7 @@ test('More > Move to project moves every selected action', async () => {
 test('More > Add tag adds the tag to each selected action', async () => {
   await boot('/inbox');
   await selectTwoInboxActions();
-  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(screen.getByLabelText('More actions'));
   await fireEvent.press(await screen.findByLabelText('Add tag…'));
   await fireEvent.press(await screen.findByText('Errands'));
   const errands = Object.values(useStore.getState().db.tags).find((t) => t.title === 'Errands')!.id;

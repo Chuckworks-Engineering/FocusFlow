@@ -16,8 +16,9 @@ async function boot(url: string) {
 
 const byTitle = (title: string) => Object.values(useStore.getState().db.perspectives).find((p) => p.title === title);
 
-test('phone home lists sample perspectives with counts and a New Perspective entry', async () => {
+test('the drawer lists sample perspectives with counts and a New Perspective entry', async () => {
   await boot('/');
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
   expect(await screen.findByText('Errands & Calls')).toBeOnTheScreen();
   expect(screen.getByText('Quick Wins')).toBeOnTheScreen();
   expect(screen.getByText('New Perspective…')).toBeOnTheScreen();

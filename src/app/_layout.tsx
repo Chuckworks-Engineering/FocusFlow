@@ -5,13 +5,15 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReminderBridge } from '../notifications/ReminderBridge';
 import { useStore } from '../store/useStore';
+import { SyncBridge } from '../sync/SyncBridge';
 import { FocusPicker } from '../ui/components/FocusPicker';
 import { InspectorPane } from '../ui/components/Inspector';
+import { Drawer, TabBar } from '../ui/components/MobileChrome';
 import { QuickEntry } from '../ui/components/QuickEntry';
 import { ShortcutsHelp, useKeyboardShortcuts } from '../ui/components/Shortcuts';
 import { Sidebar } from '../ui/components/Sidebar';
 import { Snackbar } from '../ui/components/Snackbar';
-import { SelectionBar, useClearSelectionOnNavigate } from '../ui/components/Selection';
+import { ActionMenu, SelectionBar, useClearSelectionOnNavigate } from '../ui/components/Selection';
 import { useIsWide } from '../ui/primitives';
 import { useTheme } from '../ui/theme';
 
@@ -56,15 +58,21 @@ export default function RootLayout() {
             {inspectorOpen && <InspectorPane />}
           </>
         ) : (
-          stack
+          <View style={styles.phone}>
+            <View style={styles.main}>{stack}</View>
+            <TabBar />
+          </View>
         )}
       </View>
       <ReminderBridge />
+      <SyncBridge />
       <Snackbar />
       <QuickEntry />
       <ShortcutsHelp />
       <SelectionBar />
       <FocusPicker />
+      <ActionMenu />
+      {!wide && <Drawer />}
     </SafeAreaProvider>
   );
 }
@@ -72,5 +80,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
+  phone: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

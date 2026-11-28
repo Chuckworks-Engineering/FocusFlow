@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { createApp } from '../server.mjs';
+
+let dir, app, base;
+
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'ffserver-'));
+  app = createApp({ dataDir: dir, allowedOrigins: ['https://app.example'], maxBody: 1000 });
+  await app.store.addUser('alice', 'alice-password');
+  await app.store.addUser('bob', 'bob-password');
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${app.server.address().port}`;
+});
+
+after(async () => {
+  await new Promise((r) => app.server.close(r));
+  await rm(dir, { recursive: true, force: true });
+});
+
+const login = async (username, password, device = 'test') =>
+  fetch(`${base}/v1/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, device }) });
+const tokenFor = async (u, p) => (await (await login(u, p)).json()).token;
+const authed = (token, path, init = {}) => fetch(`${base}${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` } });
+
+test('health is public', async () => {
+  assert.deepEqual(await (await fetch(`${base}/v1/health`)).json(), { ok: true });
+});
+
+test('login: right password gives a token, wrong password or unknown user is refused', async () => {
+  assert.equal((await login('alice', 'nope')).status, 401);
+  assert.equal((await login('nobody', 'whatever')).status, 401);
+  const token = await tokenFor('alice', 'alice-password');
+  assert.ok(token.length > 30);
+  assert.deepEqual(await (await authed(token, '/v1/me')).json(), { username: 'alice' });
+});
+
+test('everything but health/login needs a valid token', async () => {
+  assert.equal((await fetch(`${base}/v1/me`)).status, 401);
+  assert.equal((await authed('bogus', '/v1/list/batches')).status, 401);
+});
+
+test('files round-trip, are listed, and are private to each user', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  const b = await tokenFor('bob', 'bob-password');
+  assert.equal((await authed(a, '/v1/files/vault.json')).status, 404);
+  assert.equal((await authed(a, '/v1/files/vault.json', { method: 'PUT', body: '{"v":1}' })).status, 201);
+  assert.equal(await (await authed(a, '/v1/files/vault.json')).text(), '{"v":1}');
+  await authed(a, '/v1/files/batches/002-x.ffb', { method: 'PUT', body: 'two' });
+  await authed(a, '/v1/files/batches/001-x.ffb', { method: 'PUT', body: 'one' });
+  assert.deepEqual(await (await authed(a, '/v1/list/batches')).json(), { names: ['001-x.ffb', '002-x.ffb'] });
+  assert.equal(await (await authed(a, '/v1/files/batches/001-x.ffb')).text(), 'one');
+  // Bob sees none of it.
+  assert.equal((await authed(b, '/v1/files/vault.json')).status, 404);
+  assert.deepEqual(await (await authed(b, '/v1/list/batches')).json(), { names: [] });
+});
+
+test('snapshots (.ffs) are stored and listed; sync files can be deleted, the vault cannot', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'PUT', body: 'snap' })).status, 201);
+  assert.ok((await (await authed(a, '/v1/list/batches')).json()).names.includes('003-x.ffs'));
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'DELETE' })).status, 200);
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs')).status, 404);
+  // Deleting something already gone is fine.
+  assert.equal((await authed(a, '/v1/files/batches/003-x.ffs', { method: 'DELETE' })).status, 200);
+  assert.equal((await authed(a, '/v1/files/vault.json', { method: 'DELETE' })).status, 405);
+  assert.equal((await authed(a, '/v1/files/vault.json')).status, 200);
+});
+
+test('rejects path tricks and unexpected names', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  for (const p of ['/v1/files/../accounts.json', '/v1/files/batches/..%2F..%2Faccounts.json', '/v1/files/batches/x.txt', '/v1/files/other.json', '/v1/files/batches/a%2Fb.ffb']) {
+    const r = await authed(a, p);
+    assert.ok([400, 404].includes(r.status), `${p} → ${r.status}`);
+  }
+  assert.ok(!(await readdir(dir)).some((n) => n.endsWith('.ffb')));
+});
+
+test('bodies over the limit are refused', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  const r = await authed(a, '/v1/files/batches/big.ffb', { method: 'PUT', body: 'x'.repeat(5000) }).catch(() => null);
+  // The server answers 413, or drops the connection mid-upload; either way nothing is stored.
+  if (r) assert.equal(r.status, 413);
+  assert.equal((await authed(a, '/v1/files/batches/big.ffb')).status, 404);
+});
+
+test('logout and revoke-devices invalidate tokens', async () => {
+  const t1 = await tokenFor('bob', 'bob-password');
+  await authed(t1, '/v1/logout', { method: 'POST' });
+  assert.equal((await authed(t1, '/v1/me')).status, 401);
+  const t2 = await tokenFor('bob', 'bob-password');
+  assert.ok((await app.store.revokeDevices('bob')) >= 1);
+  assert.equal((await authed(t2, '/v1/me')).status, 401);
+});
+
+test('CORS: allowed origins get headers and preflight works; others get none', async () => {
+  const pre = await fetch(`${base}/v1/files/vault.json`, { method: 'OPTIONS', headers: { Origin: 'https://app.example', 'Access-Control-Request-Method': 'PUT' } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get('access-control-allow-origin'), 'https://app.example');
+  assert.match(pre.headers.get('access-control-allow-headers'), /Authorization/);
+  assert.match(pre.headers.get('access-control-allow-methods'), /DELETE/);
+  const other = await fetch(`${base}/v1/health`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+});
+
+test('repeated failed sign-ins are rate limited', async () => {
+  let last;
+  for (let i = 0; i < 11; i++) last = await login('alice', 'wrong');
+  assert.equal(last.status, 429);
+  // Even the right password is refused while blocked.
+  assert.equal((await login('alice', 'alice-password')).status, 429);
+});
+
+test('accounts file stores no plain passwords or tokens', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const raw = await readFile(join(dir, 'accounts.json'), 'utf8');
+  assert.ok(!raw.includes('alice-password'));
+});
+
+test('usernames and passwords are validated; removing a user deletes their data', async () => {
+  await assert.rejects(app.store.addUser('Bad Name', 'longenough'), /lowercase/);
+  await assert.rejects(app.store.addUser('carol', 'short'), /8 characters/);
+  await assert.rejects(app.store.addUser('alice', 'another-pass'), /already exists/);
+  await app.store.addUser('carol', 'carol-password');
+  await app.store.removeUser('carol');
+  assert.ok(!(await readdir(join(dir, 'files'))).includes('carol'));
+});

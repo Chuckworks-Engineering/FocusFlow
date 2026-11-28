@@ -1,0 +1,13 @@
+{
+  "name": "focusflow-sync-server",
+  "version": "1.0.0",
+  "description": "Small self-hosted sync server for FocusFlow (stores only end-to-end encrypted data)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs serve",
+    "test": "node --test test/*.test.mjs"
+  }
+}

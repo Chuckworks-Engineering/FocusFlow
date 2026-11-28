@@ -6,6 +6,8 @@ import { useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
 const DURATION_MS = 4500;
+/** Space for the phone tab bar (about 56 dp) plus the gap the floating + button uses. */
+const TAB_BAR_CLEARANCE = 56 + 24;
 
 /** Bottom message with an Undo action, shown after completing or deleting. */
 export function Snackbar() {
@@ -28,8 +30,8 @@ export function Snackbar() {
       pointerEvents="box-none"
       style={[
         styles.wrap,
-        // On phones, sit to the left of the floating "+" button.
-        wide ? { left: 0, right: 0, alignItems: 'center', bottom: space.xl } : { left: space.lg, right: 92, bottom: insets.bottom + 24 },
+        // On phones, sit above the tab bar, to the left of the floating "+" button.
+        wide ? { left: 0, right: 0, alignItems: 'center', bottom: space.xl } : { left: space.lg, right: 92, bottom: insets.bottom + TAB_BAR_CLEARANCE },
       ]}
     >
       <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: t.dark ? '#ECEDEF' : '#26282C' }]}>

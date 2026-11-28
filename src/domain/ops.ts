@@ -4,7 +4,8 @@
  * sync straightforward.
  */
 import { addDays, startOfDay, toISO } from './dates';
-import { newId } from './ids';
+import { newId, stableId } from './ids';
+import { compareByOrder, positionAfterAll, positionAt } from './order';
 import { emptyGroup, pruneRule } from './customPerspectives';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
@@ -18,15 +19,24 @@ function siblingsOf(db: Database, projectId: ID | null, parentId: ID | null, exc
   return Object.values(db.tasks)
     .filter((t) => t.id !== excludeId)
     .filter((t) => (parentId ? t.parentId === parentId : !t.parentId && t.projectId === projectId))
-    .sort((a, b) => a.order - b.order);
+    .sort(compareByOrder);
 }
 
-/** Rewrites `order` of the given ordered siblings to 0..n-1. */
-function renumber(tasks: Record<ID, Task>, ordered: Task[], now: Date) {
-  ordered.forEach((t, i) => {
-    const current = tasks[t.id];
-    if (current.order !== i) tasks[t.id] = { ...current, order: i, modifiedAt: nowISO(now) };
-  });
+/**
+ * Gives `id` (already in `tasks`) the position `index` among `sibs` (sorted,
+ * excluding it). Only that task changes, unless the gap is exhausted and the
+ * siblings must be respaced (rare).
+ */
+function place(tasks: Record<ID, Task>, sibs: Task[], id: ID, index: number, now: Date) {
+  let pos = positionAt(sibs, index);
+  if ('renumber' in pos) {
+    const respaced = sibs.map((s, i) => ({ ...s, order: i }));
+    respaced.forEach((s) => {
+      if (tasks[s.id].order !== s.order) tasks[s.id] = { ...tasks[s.id], order: s.order, modifiedAt: nowISO(now) };
+    });
+    pos = positionAt(respaced, index) as { order: number };
+  }
+  if (tasks[id].order !== pos.order) tasks[id] = { ...tasks[id], order: pos.order, modifiedAt: nowISO(now) };
 }
 
 function setTask(db: Database, task: Task): Database {
@@ -71,10 +81,8 @@ export function createTask(db: Database, input: NewTaskInput, now = new Date()):
   };
   const sibs = siblingsOf(db, projectId, parentId);
   const afterIdx = input.afterId ? sibs.findIndex((s) => s.id === input.afterId) : -1;
-  const ordered = [...sibs];
-  ordered.splice(afterIdx >= 0 ? afterIdx + 1 : ordered.length, 0, task);
   const tasks = { ...db.tasks, [id]: task };
-  renumber(tasks, ordered, now);
+  place(tasks, sibs, id, afterIdx >= 0 ? afterIdx + 1 : sibs.length, now);
   return [{ ...db, tasks }, id];
 }
 
@@ -110,8 +118,6 @@ export function moveTask(
   const parentId = parent ? parent.id : null;
 
   const tasks = { ...db.tasks };
-  // Close the gap in the old container.
-  renumber(tasks, siblingsOf(db, t.projectId, t.parentId, id), now);
   const moved: Task = { ...t, projectId, parentId, modifiedAt: nowISO(now) };
   tasks[id] = moved;
   // Project membership flows down the subtree.
@@ -120,8 +126,7 @@ export function moveTask(
   }
   const newSibs = siblingsOf({ ...db, tasks }, projectId, parentId, id);
   const at = dest.index === undefined ? newSibs.length : Math.max(0, Math.min(dest.index, newSibs.length));
-  newSibs.splice(at, 0, moved);
-  renumber(tasks, newSibs, now);
+  place(tasks, newSibs, id, at, now);
   return { ...db, tasks };
 }
 
@@ -141,6 +146,8 @@ export function outdentTask(db: Database, id: ID, now = new Date()): Database {
   const t = db.tasks[id];
   if (!t || !t.parentId) return db;
   const parent = db.tasks[t.parentId];
+  // Parent deleted elsewhere (possible after sync): it's already shown top-level; make that real.
+  if (!parent) return moveTask(db, id, { projectId: t.projectId, parentId: null }, now);
   const parentSibs = siblingsOf(db, parent.projectId, parent.parentId);
   const pi = parentSibs.findIndex((s) => s.id === parent.id);
   return moveTask(db, id, { projectId: parent.projectId, parentId: parent.parentId, index: pi + 1 }, now);
@@ -153,10 +160,9 @@ export function shiftTask(db: Database, id: ID, delta: -1 | 1, now = new Date())
   const i = sibs.findIndex((s) => s.id === id);
   const j = i + delta;
   if (j < 0 || j >= sibs.length) return db;
-  const ordered = [...sibs];
-  [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+  // Re-place it among the others at its new index (only this task changes).
   const tasks = { ...db.tasks };
-  renumber(tasks, ordered, now);
+  place(tasks, sibs.filter((s) => s.id !== id), id, j, now);
   return { ...db, tasks };
 }
 
@@ -165,7 +171,12 @@ function cloneSubtree(db: Database, rootId: ID, rootPatch: Partial<Task>, now: D
   const index = buildIndex(db, now);
   const idMap = new Map<ID, ID>();
   const ids = [rootId, ...descendantIds(index, rootId)];
-  ids.forEach((old) => idMap.set(old, newId()));
+  // Deterministic ids, so the same completion on two devices produces the same next
+  // occurrence. (If that id already exists locally, e.g. the task was uncompleted and
+  // completed again, fall back to a fresh id.)
+  const derivedRoot = stableId(`repeat:${rootId}`);
+  const newRoot = db.tasks[derivedRoot] ? newId() : derivedRoot;
+  ids.forEach((old) => idMap.set(old, old === rootId ? newRoot : stableId(`repeat-child:${newRoot}:${old}`)));
   const tasks = { ...db.tasks };
   for (const old of ids) {
     const src = db.tasks[old];
@@ -217,8 +228,14 @@ export function completeTask(db: Database, id: ID, now = new Date(), opts = { ca
   // A repeating task spawns its next occurrence before being completed.
   if (t.repeat) {
     const dates = nextOccurrence(t.repeat, t, now);
-    next = cloneSubtree(next, id, { ...dates, order: t.order + 0.5 }, now);
-    renumber(next.tasks, siblingsOf(next, t.projectId, t.parentId), now);
+    const before = new Set(Object.keys(next.tasks));
+    next = cloneSubtree(next, id, dates, now);
+    // Put the new occurrence right after the original.
+    const cloneId = Object.keys(next.tasks).find((k) => !before.has(k) && next.tasks[k].parentId === t.parentId && next.tasks[k].projectId === t.projectId)!;
+    const sibs = siblingsOf(next, t.projectId, t.parentId, cloneId);
+    const tasks = { ...next.tasks };
+    place(tasks, sibs, cloneId, sibs.findIndex((s) => s.id === id) + 1, now);
+    next = { ...next, tasks };
   }
   // Completing a group completes its remaining children too.
   const index = buildIndex(next, now);
@@ -237,7 +254,8 @@ export function uncompleteTask(db: Database, id: ID, now = new Date()): Database
   let next = updateTask(db, id, { completedAt: null }, now);
   // Re-open completed ancestors so the task becomes visible again.
   let pid = t.parentId;
-  while (pid) {
+  let guard = 0;
+  while (pid && guard++ < 256) {
     const p = next.tasks[pid];
     if (!p) break;
     if (p.completedAt) next = updateTask(next, pid, { completedAt: null }, now);
@@ -285,7 +303,7 @@ export function createProject(
     droppedAt: null,
     completeWithLastAction: input.completeWithLastAction ?? false,
     folderId,
-    order: input.order ?? sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    order: input.order ?? positionAfterAll(sibs),
     status: input.status ?? 'active',
     type: input.type ?? 'parallel',
     reviewIntervalDays: interval,
@@ -343,7 +361,7 @@ export function createFolder(db: Database, title: string, parentId: ID | null = 
     id,
     title,
     parentId,
-    order: sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    order: positionAfterAll(sibs),
     status: 'active',
     createdAt: nowISO(now),
     modifiedAt: nowISO(now),
@@ -379,7 +397,7 @@ export function createTag(db: Database, title: string, parentId: ID | null = nul
     id,
     title,
     parentId,
-    order: sibs.reduce((m, s) => Math.max(m, s.order + 1), 0),
+    order: positionAfterAll(sibs),
     status: 'active',
     createdAt: nowISO(now),
     modifiedAt: nowISO(now),
@@ -456,7 +474,7 @@ export function createPerspective(
     title: input.title ?? 'New Perspective',
     icon: input.icon ?? 'telescope',
     color: input.color ?? '#1F6F80',
-    order: input.order ?? Object.values(db.perspectives).reduce((m, x) => Math.max(m, x.order + 1), 0),
+    order: input.order ?? positionAfterAll(Object.values(db.perspectives)),
     availability: input.availability ?? 'available',
     filter: input.filter ?? emptyGroup('all'),
     groupBy: input.groupBy ?? 'project',
@@ -490,15 +508,20 @@ export function duplicatePerspective(db: Database, id: ID, now = new Date()): [D
 
 /** Moves a perspective up or down in the sidebar order. */
 export function shiftPerspective(db: Database, id: ID, delta: -1 | 1, now = new Date()): Database {
-  const ordered = Object.values(db.perspectives).sort((a, b) => a.order - b.order);
+  const ordered = Object.values(db.perspectives).sort(compareByOrder);
   const i = ordered.findIndex((p) => p.id === id);
   const j = i + delta;
   if (i < 0 || j < 0 || j >= ordered.length) return db;
-  [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+  const others = ordered.filter((p) => p.id !== id);
   const perspectives = { ...db.perspectives };
-  ordered.forEach((p, k) => {
-    if (p.order !== k) perspectives[p.id] = { ...p, order: k, modifiedAt: nowISO(now) };
-  });
+  let pos = positionAt(others, j);
+  if ('renumber' in pos) {
+    others.forEach((p, k) => {
+      if (p.order !== k) perspectives[p.id] = { ...p, order: k, modifiedAt: nowISO(now) };
+    });
+    pos = positionAt(others.map((p, k) => ({ ...p, order: k })), j) as { order: number };
+  }
+  perspectives[id] = { ...perspectives[id], order: pos.order, modifiedAt: nowISO(now) };
   return { ...db, perspectives };
 }
 

@@ -1,0 +1,369 @@
+#!/usr/bin/env node
+/**
+ * FocusFlow sync server: a small, dependency-free file store for encrypted
+ * FocusFlow sync data. It never sees your tasks: devices encrypt everything
+ * before upload (see docs/SYNC_DESIGN.md).
+ *
+ *   node server.mjs serve                     start the server (default)
+ *   node server.mjs add-user <name>           create an account (password from stdin)
+ *   node server.mjs set-password <name>       change a password (from stdin)
+ *   node server.mjs remove-user <name>        delete an account and its data
+ *   node server.mjs list-users                list accounts and signed-in devices
+ *   node server.mjs revoke-devices <name>     sign out all of an account's devices
+ *
+ * Environment:
+ *   PORT=8787  HOST=0.0.0.0  DATA_DIR=./data
+ *   ALLOWED_ORIGINS=*   comma-separated origins allowed to call the API from a
+ *                       browser (e.g. https://focusflow.example.com), or *
+ *   MAX_BODY_BYTES=20971520
+ * Put it behind an HTTPS reverse proxy (e.g. Caddy) for use over the internet.
+ */
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+
+const scrypt = promisify(scryptCb);
+
+const BATCH_NAME = /^[0-9A-Za-z._-]{1,200}\.ff[bs]$/;
+const USER_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
+
+export function config(env = process.env) {
+  return {
+    port: Number(env.PORT ?? 8787),
+    host: env.HOST ?? '0.0.0.0',
+    dataDir: resolve(env.DATA_DIR ?? './data'),
+    allowedOrigins: (env.ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
+    maxBody: Number(env.MAX_BODY_BYTES ?? 20 * 1024 * 1024),
+  };
+}
+
+// ------------------------------------------------------------------ account store
+
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+
+export class Store {
+  constructor(dataDir) {
+    this.dataDir = dataDir;
+    this.accountsFile = join(dataDir, 'accounts.json');
+    this.queue = Promise.resolve();
+  }
+
+  async load() {
+    try {
+      return JSON.parse(await readFile(this.accountsFile, 'utf8'));
+    } catch (e) {
+      if (e.code === 'ENOENT') return { users: {}, tokens: {} };
+      throw e;
+    }
+  }
+
+  /** Serialises read-modify-write updates of accounts.json. */
+  update(fn) {
+    const run = this.queue.then(async () => {
+      const data = await this.load();
+      const result = await fn(data);
+      await atomicWrite(this.accountsFile, JSON.stringify(data, null, 2));
+      return result;
+    });
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  userDir(user) {
+    return join(this.dataDir, 'files', user);
+  }
+
+  async addUser(name, password) {
+    if (!USER_NAME.test(name)) throw new Error('Usernames are lowercase letters, digits, dot, dash or underscore.');
+    if (!password || password.length < 8) throw new Error('Use a password of at least 8 characters.');
+    const salt = randomBytes(16).toString('hex');
+    const hash = (await scrypt(password, salt, 64)).toString('hex');
+    await this.update((d) => {
+      if (d.users[name]) throw new Error(`User ${name} already exists.`);
+      d.users[name] = { salt, hash, createdAt: new Date().toISOString() };
+    });
+    await mkdir(join(this.userDir(name), 'batches'), { recursive: true });
+  }
+
+  async setPassword(name, password) {
+    if (!password || password.length < 8) throw new Error('Use a password of at least 8 characters.');
+    const salt = randomBytes(16).toString('hex');
+    const hash = (await scrypt(password, salt, 64)).toString('hex');
+    await this.update((d) => {
+      if (!d.users[name]) throw new Error(`No user ${name}.`);
+      d.users[name] = { ...d.users[name], salt, hash };
+    });
+  }
+
+  async removeUser(name) {
+    await this.update((d) => {
+      if (!d.users[name]) throw new Error(`No user ${name}.`);
+      delete d.users[name];
+      for (const [k, t] of Object.entries(d.tokens)) if (t.user === name) delete d.tokens[k];
+    });
+    await rm(this.userDir(name), { recursive: true, force: true });
+  }
+
+  async revokeDevices(name) {
+    return this.update((d) => {
+      let n = 0;
+      for (const [k, t] of Object.entries(d.tokens)) {
+        if (t.user !== name) continue;
+        delete d.tokens[k];
+        n++;
+      }
+      return n;
+    });
+  }
+
+  async checkPassword(name, password) {
+    const u = (await this.load()).users[name];
+    // Hash anyway for unknown users, so timing doesn't reveal which usernames exist.
+    const salt = u?.salt ?? '00';
+    const hash = await scrypt(String(password ?? ''), salt, 64);
+    return !!u && timingSafeEqual(hash, Buffer.from(u.hash, 'hex'));
+  }
+
+  async issueToken(name, device) {
+    const token = randomBytes(32).toString('base64url');
+    await this.update((d) => {
+      d.tokens[sha256(token)] = { user: name, device: String(device ?? 'device').slice(0, 80), createdAt: new Date().toISOString() };
+    });
+    return token;
+  }
+
+  async userForToken(token) {
+    if (!token) return null;
+    const t = (await this.load()).tokens[sha256(token)];
+    return t?.user ?? null;
+  }
+
+  async revokeToken(token) {
+    await this.update((d) => {
+      delete d.tokens[sha256(token)];
+    });
+  }
+}
+
+async function atomicWrite(file, body) {
+  await mkdir(join(file, '..'), { recursive: true });
+  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
+  await writeFile(tmp, body);
+  await rename(tmp, file);
+}
+
+// ------------------------------------------------------------------ HTTP
+
+/** Very small in-memory limiter for failed sign-ins (per client address). */
+class LoginLimiter {
+  constructor(max = 10, windowMs = 15 * 60_000) {
+    this.max = max;
+    this.windowMs = windowMs;
+    this.fails = new Map();
+  }
+  blocked(key) {
+    const f = this.fails.get(key);
+    if (!f) return false;
+    if (Date.now() - f.first > this.windowMs) {
+      this.fails.delete(key);
+      return false;
+    }
+    return f.count >= this.max;
+  }
+  fail(key) {
+    const f = this.fails.get(key);
+    if (!f || Date.now() - f.first > this.windowMs) this.fails.set(key, { first: Date.now(), count: 1 });
+    else f.count++;
+  }
+  reset(key) {
+    this.fails.delete(key);
+  }
+}
+
+function readBody(req, max) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > max) {
+        reject(Object.assign(new Error('Too large'), { status: 413 }));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024 * 1024 }) {
+  const store = new Store(dataDir);
+  const limiter = new LoginLimiter();
+
+  const cors = (req, res) => {
+    const origin = req.headers.origin;
+    if (!origin) return;
+    if (allowedOrigins.includes('*')) res.setHeader('Access-Control-Allow-Origin', '*');
+    else if (allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+  };
+
+  const send = (res, status, body, type = 'application/json') => {
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  };
+
+  const handler = async (req, res) => {
+    cors(req, res);
+    if (req.method === 'OPTIONS') return res.writeHead(204).end();
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+    try {
+      if (path === '/v1/health') return send(res, 200, { ok: true });
+
+      if (path === '/v1/login' && req.method === 'POST') {
+        const who = req.socket.remoteAddress ?? 'unknown';
+        if (limiter.blocked(who)) return send(res, 429, { error: 'Too many failed sign-ins. Try again later.' });
+        let body;
+        try {
+          body = JSON.parse(await readBody(req, 10_000));
+        } catch {
+          return send(res, 400, { error: 'Bad request' });
+        }
+        if (!(await store.checkPassword(String(body.username ?? ''), body.password))) {
+          limiter.fail(who);
+          return send(res, 401, { error: 'Wrong username or password' });
+        }
+        limiter.reset(who);
+        return send(res, 200, { token: await store.issueToken(String(body.username), body.device) });
+      }
+
+      // Everything else needs a token.
+      const auth = req.headers.authorization ?? '';
+      const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+      const user = await store.userForToken(token);
+      if (!user) return send(res, 401, { error: 'Not signed in' });
+
+      if (path === '/v1/me') return send(res, 200, { username: user });
+      if (path === '/v1/logout' && req.method === 'POST') {
+        await store.revokeToken(token);
+        return send(res, 200, { ok: true });
+      }
+      if (path === '/v1/list/batches' && req.method === 'GET') {
+        let names = [];
+        try {
+          names = (await readdir(join(store.userDir(user), 'batches'))).filter((n) => BATCH_NAME.test(n));
+        } catch (e) {
+          if (e.code !== 'ENOENT') throw e;
+        }
+        return send(res, 200, { names: names.sort() });
+      }
+      if (path.startsWith('/v1/files/')) {
+        const rel = decodeURIComponent(path.slice('/v1/files/'.length));
+        let file;
+        if (rel === 'vault.json') file = join(store.userDir(user), 'vault.json');
+        else if (rel.startsWith('batches/') && BATCH_NAME.test(rel.slice(8))) file = join(store.userDir(user), 'batches', rel.slice(8));
+        else return send(res, 400, { error: 'Bad file name' });
+        if (req.method === 'GET') {
+          try {
+            return send(res, 200, await readFile(file, 'utf8'), 'text/plain; charset=utf-8');
+          } catch (e) {
+            if (e.code === 'ENOENT') return send(res, 404, { error: 'Not found' });
+            throw e;
+          }
+        }
+        if (req.method === 'PUT') {
+          await atomicWrite(file, await readBody(req, maxBody));
+          return send(res, 201, { ok: true });
+        }
+        if (req.method === 'DELETE') {
+          // Only sync files can be deleted; the vault stays.
+          if (file.endsWith('vault.json')) return send(res, 405, { error: 'Method not allowed' });
+          await rm(file, { force: true });
+          return send(res, 200, { ok: true });
+        }
+        return send(res, 405, { error: 'Method not allowed' });
+      }
+      return send(res, 404, { error: 'Not found' });
+    } catch (e) {
+      if (e.status === 413) return send(res, 413, { error: 'Too large' });
+      console.error(e);
+      return send(res, 500, { error: 'Server error' });
+    }
+  };
+
+  return { store, server: createServer((req, res) => void handler(req, res)) };
+}
+
+// ------------------------------------------------------------------ CLI
+
+async function readPassword() {
+  if (process.env.FOCUSFLOW_PASSWORD) return process.env.FOCUSFLOW_PASSWORD;
+  if (process.stdin.isTTY) process.stderr.write('Password (input is visible; or pipe it in / set FOCUSFLOW_PASSWORD): ');
+  const chunks = [];
+  for await (const c of process.stdin) {
+    chunks.push(c);
+    if (process.stdin.isTTY && String(c).includes('\n')) break;
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8').replace(/\r?\n$/, '');
+}
+
+async function main(argv) {
+  const cfg = config();
+  const [cmd = 'serve', name] = argv;
+  const store = new Store(cfg.dataDir);
+  const need = () => {
+    if (!name) throw new Error(`Usage: node server.mjs ${cmd} <username>`);
+  };
+  switch (cmd) {
+    case 'serve': {
+      await mkdir(cfg.dataDir, { recursive: true });
+      const { server } = createApp(cfg);
+      server.listen(cfg.port, cfg.host, () => console.log(`FocusFlow sync server on http://${cfg.host}:${cfg.port} (data: ${cfg.dataDir})`));
+      break;
+    }
+    case 'add-user':
+      need();
+      await store.addUser(name, await readPassword());
+      console.log(`Created ${name}.`);
+      break;
+    case 'set-password':
+      need();
+      await store.setPassword(name, await readPassword());
+      console.log(`Password changed for ${name}. Existing devices stay signed in; use revoke-devices to sign them out.`);
+      break;
+    case 'remove-user':
+      need();
+      await store.removeUser(name);
+      console.log(`Removed ${name} and their data.`);
+      break;
+    case 'revoke-devices':
+      need();
+      console.log(`Signed out ${await store.revokeDevices(name)} device(s) of ${name}.`);
+      break;
+    case 'list-users': {
+      const d = await store.load();
+      for (const [u, info] of Object.entries(d.users)) {
+        const devices = Object.values(d.tokens).filter((t) => t.user === u);
+        console.log(`${u}  (created ${info.createdAt}; ${devices.length} device(s)${devices.length ? ': ' + devices.map((t) => t.device).join(', ') : ''})`);
+      }
+      break;
+    }
+    default:
+      throw new Error(`Unknown command ${cmd}`);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main(process.argv.slice(2)).catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

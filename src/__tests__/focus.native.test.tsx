@@ -22,6 +22,7 @@ afterEach(async () => {
 
 test('focusing on a folder from the picker limits every view', async () => {
   await boot('/');
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
   await fireEvent.press(await screen.findByLabelText('Focus'));
   await fireEvent.press(await screen.findByLabelText('Folder Work'));
   await fireEvent(screen.getByLabelText('Keep showing the Inbox'), 'valueChange', false);
@@ -32,10 +33,12 @@ test('focusing on a folder from the picker limits every view', async () => {
   expect(focus.folderIds).toHaveLength(1);
   expect(focus.includeInbox).toBe(false);
 
-  // Home library shows only the Work folder's project.
+  // The drawer's library shows only the Work folder's project.
+  expect(screen.getByLabelText(/Focused on Work/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Open menu'));
   expect(await screen.findByText('Quarterly report')).toBeOnTheScreen();
   expect(screen.queryByText('Spring cleaning')).toBeNull();
-  expect(screen.getByLabelText(/Focused on Work/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getAllByLabelText('Close menu')[0]);
 
   // Flagged: only Work actions (the Inbox's flagged action is hidden).
   const { router } = require('expo-router');

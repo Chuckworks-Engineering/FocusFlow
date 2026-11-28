@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide (wiki)
+    url: https://github.com/smith8ca/FocusFlow/wiki
+    about: How to use FocusFlow, GTD concepts and best practices.
+  - name: Report a security problem privately
+    url: https://github.com/smith8ca/FocusFlow/security/advisories/new
+    about: Please don't report security problems in public issues.

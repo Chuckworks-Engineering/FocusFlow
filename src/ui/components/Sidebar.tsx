@@ -2,12 +2,15 @@ import { router, usePathname } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { perspectiveCount } from '../../domain/customPerspectives';
+import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
+import { useSync } from '../../sync/controller';
+import { goToRoot } from '../nav';
 import { HoverPressable, Icon, IconButton, type IconName, toIconName } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
-export function PerspectiveList({ compact }: { compact: boolean }) {
+export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
   const index = useIndex();
   const path = usePathname();
@@ -16,7 +19,7 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
   const custom = useMemo(
     () =>
       Object.values(index.db.perspectives)
-        .sort((a, b) => a.order - b.order)
+        .sort(compareByOrder)
         .map((p) => ({ p, count: perspectiveCount(index, p) })),
     [index],
   );
@@ -41,7 +44,11 @@ export function PerspectiveList({ compact }: { compact: boolean }) {
     return (
       <HoverPressable
         key={key}
-        onPress={() => (compact ? router.replace(href as never) : router.push(href as never))}
+        onPress={() => {
+          if (compact) goToRoot(href);
+          else router.push(href as never);
+          onNavigate?.();
+        }}
         style={[
           styles.item,
           compact ? styles.itemCompact : styles.itemLarge,
@@ -140,10 +147,21 @@ export function Sidebar() {
         <IconButton name="arrow-redo" label="Redo" onPress={store.redo} disabled={!canRedo} />
         <View style={{ flex: 1 }} />
         <IconButton name="help-circle-outline" label="Keyboard shortcuts (?)" onPress={() => store.setUI({ shortcutsOpen: true })} />
+        <SyncButton />
         <IconButton name="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
       </View>
     </View>
   );
+}
+
+/** Sync status at a glance; opens the Sync screen. */
+function SyncButton() {
+  const t = useTheme();
+  const phase = useSync((s) => s.phase);
+  const error = useSync((s) => s.error);
+  const label = phase === 'off' ? 'Sync (off)' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? `Sync failed: ${error ?? ''}` : 'Sync (on)';
+  const name = phase === 'off' ? 'cloud-offline-outline' : phase === 'error' ? 'alert-circle-outline' : phase === 'syncing' ? 'sync' : 'cloud-done-outline';
+  return <IconButton name={name} label={label} color={phase === 'error' ? t.overdue : phase === 'off' ? undefined : t.accent} onPress={() => router.push('/sync')} />;
 }
 
 const styles = StyleSheet.create({

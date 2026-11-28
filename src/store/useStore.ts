@@ -12,12 +12,13 @@ import { parseQuickEntry, matchProject } from '../domain/quickEntry';
 import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
+import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
 import { buildIndex, type Index } from '../domain/status';
 import { toISO } from '../domain/dates';
 import { type Database, DEFAULT_SETTINGS, emptyDatabase, type ID, SCHEMA_VERSION } from '../domain/types';
 import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
-import { PREFS_KEY } from './storageKeys';
+import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
 
 const UNDO_LIMIT = 100;
@@ -43,10 +44,18 @@ export interface UIState {
   selectedIds: ID[];
   /** Touch selection mode (entered by long-press): taps toggle selection. */
   selecting: boolean;
+  /** Phone navigation drawer. */
+  drawerOpen: boolean;
+  /** Actions whose "⋯" menu is open. */
+  menuTaskIds: ID[] | null;
+  /** Inbox size when its "sort through" banner was dismissed (shown again when it grows). */
+  inboxBannerDismissedAt: number | null;
 }
 
 interface Store extends UIState {
   db: Database;
+  /** Sync metadata: every local change is stamped here (see src/domain/sync). Not part of undo. */
+  sync: SyncMeta | null;
   hydrated: boolean;
   past: Database[];
   future: Database[];
@@ -57,6 +66,14 @@ interface Store extends UIState {
   undo(): void;
   redo(): void;
   replaceDatabase(db: Database): void;
+  /**
+   * Merges changes from other devices (sync). They aren't undoable, and the
+   * undo history is cleared when anything changed, because undoing past a
+   * merge would silently revert another device's edits.
+   */
+  applyRemote(changes: FieldChange[]): number;
+  /** Throws away this device's data and starts empty, as a fresh device (used when joining an existing sync folder). */
+  resetForJoin(): void;
 
   setUI(patch: Partial<UIState>): void;
   /** Shows a snackbar offering Undo for the last change. */
@@ -66,6 +83,7 @@ interface Store extends UIState {
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setFocus(focus: Focus | null): void;
+  dismissInboxBanner(count: number): void;
 
   /** Ctrl/⌘-click or tap in selection mode: add/remove one action. */
   toggleSelected(id: ID): void;
@@ -100,6 +118,7 @@ export function migrate(raw: unknown): Database {
 interface Prefs {
   focus?: Focus | null;
   filters?: UIState['filters'];
+  inboxBannerDismissedAt?: number | null;
 }
 
 async function loadPrefs(): Promise<Prefs> {
@@ -109,27 +128,60 @@ async function loadPrefs(): Promise<Prefs> {
     const f = p.focus;
     const validFocus =
       f && Array.isArray(f.projectIds) && Array.isArray(f.folderIds) ? { projectIds: f.projectIds, folderIds: f.folderIds, includeInbox: f.includeInbox !== false } : null;
-    return { focus: validFocus, filters: p.filters && typeof p.filters === 'object' ? p.filters : {} };
+    return {
+      focus: validFocus,
+      filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
+      inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
+    };
   } catch {
     return {};
   }
 }
 
 function savePrefs() {
-  const { focus, filters } = useStore.getState();
-  saveRaw(JSON.stringify({ focus, filters }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  const { focus, filters, inboxBannerDismissedAt } = useStore.getState();
+  saveRaw(JSON.stringify({ focus, filters, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleSave(db: Database) {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     saveRaw(JSON.stringify(db)).catch((e) => console.warn('FocusFlow: save failed', e));
+    const meta = useStore.getState().sync;
+    if (meta) saveRaw(JSON.stringify(meta), SYNC_KEY).catch((e) => console.warn('FocusFlow: sync metadata save failed', e));
   }, 300);
+}
+
+/** Writes the current data and sync metadata now (sync calls this before recording what it has merged). */
+export async function persistNow(): Promise<void> {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  const { db, sync } = useStore.getState();
+  await saveRaw(JSON.stringify(db));
+  if (sync) await saveRaw(JSON.stringify(sync), SYNC_KEY);
+}
+
+/** Stamps the difference between two databases as this device's changes (for sync). */
+function stamp(sync: SyncMeta | null, prev: Database, next: Database): SyncMeta | null {
+  return sync ? recordLocalChanges(sync, prev, next, Date.now()) : sync;
+}
+
+async function loadSyncMeta(db: Database): Promise<SyncMeta> {
+  try {
+    const raw = await loadRaw(SYNC_KEY);
+    const meta = raw ? (JSON.parse(raw) as SyncMeta) : null;
+    if (meta && meta.version === 1 && meta.deviceId && meta.clocks) return trimTombstones(coverUnstamped(meta, db, Date.now()), Date.now());
+  } catch (e) {
+    console.warn('FocusFlow: could not load sync metadata; starting fresh', e);
+  }
+  return initSyncMeta(db, newDeviceId());
 }
 
 export const useStore = create<Store>((set, get) => ({
   db: emptyDatabase(),
+  sync: null,
   hydrated: false,
   past: [],
   future: [],
@@ -147,6 +199,9 @@ export const useStore = create<Store>((set, get) => ({
   focusPickerOpen: false,
   selectedIds: [],
   selecting: false,
+  drawerOpen: false,
+  menuTaskIds: null,
+  inboxBannerDismissedAt: null,
 
   async hydrate() {
     if (get().hydrated) return;
@@ -160,14 +215,16 @@ export const useStore = create<Store>((set, get) => ({
       db = sampleDatabase();
     }
     const prefs = await loadPrefs();
-    set({ db, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {} });
+    const sync = await loadSyncMeta(db);
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
+    scheduleSave(db);
   },
 
   commit(fn) {
     const prev = get().db;
     const next = fn(prev);
     if (next === prev) return;
-    set((s) => ({ db: next, past: [...s.past.slice(-UNDO_LIMIT + 1), prev], future: [] }));
+    set((s) => ({ db: next, sync: stamp(s.sync, prev, next), past: [...s.past.slice(-UNDO_LIMIT + 1), prev], future: [] }));
     scheduleSave(next);
   },
 
@@ -175,7 +232,7 @@ export const useStore = create<Store>((set, get) => ({
     const { past, db, future } = get();
     if (!past.length) return;
     const prev = past[past.length - 1];
-    set({ db: prev, past: past.slice(0, -1), future: [db, ...future] });
+    set({ db: prev, sync: stamp(get().sync, db, prev), past: past.slice(0, -1), future: [db, ...future] });
     scheduleSave(prev);
   },
 
@@ -183,12 +240,28 @@ export const useStore = create<Store>((set, get) => ({
     const { past, db, future } = get();
     if (!future.length) return;
     const [next, ...rest] = future;
-    set({ db: next, past: [...past, db], future: rest });
+    set({ db: next, sync: stamp(get().sync, db, next), past: [...past, db], future: rest });
     scheduleSave(next);
   },
 
   replaceDatabase(db) {
-    set((s) => ({ db, past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    set((s) => ({ db, sync: stamp(s.sync, s.db, db), past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    scheduleSave(db);
+  },
+
+  applyRemote(changes) {
+    const { db, sync } = get();
+    if (!sync || !changes.length) return 0;
+    const r = applyRemoteChanges(db, sync, changes, Date.now());
+    if (r.db !== db) set({ db: r.db, sync: r.meta, past: [], future: [] });
+    else set({ sync: r.meta });
+    scheduleSave(r.db);
+    return r.applied;
+  },
+
+  resetForJoin() {
+    const db = emptyDatabase();
+    set({ db, sync: initSyncMeta(db, newDeviceId()), past: [], future: [], selectedTaskId: null, selectedProjectId: null, selectedIds: [], selecting: false });
     scheduleSave(db);
   },
 
@@ -259,6 +332,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setFocus(focus) {
     set({ focus, selectedTaskId: null, selectedProjectId: null });
+    savePrefs();
+  },
+
+  dismissInboxBanner(count) {
+    set({ inboxBannerDismissedAt: count });
     savePrefs();
   },
 

@@ -3,7 +3,9 @@
  * sections containing rows; the UI renders these without further logic.
  */
 import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, startOfDay, WEEKDAYS } from './dates';
+import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
+import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
 
 export type PerspectiveId = 'inbox' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'review' | 'completed' | 'search';
@@ -108,10 +110,12 @@ export function libraryRows(index: Index, filter: ViewFilter): Row[] {
   const out: Row[] = [];
   const folderVisible = (fid: ID): boolean =>
     filter === 'all' || db.folders[fid].status === 'active';
+  // Folders whose parent is missing or in a cycle (possible after sync) show at the top level.
+  const broken = brokenParentLinks(db.folders);
   const visit = (folderId: ID | null, depth: number) => {
     const folders = Object.values(db.folders)
-      .filter((f) => f.parentId === folderId)
-      .sort((a, b) => a.order - b.order);
+      .filter((f) => effectiveParentId(db.folders, broken, f.id) === folderId)
+      .sort(compareByOrder);
     for (const f of folders) {
       if (!folderVisible(f.id)) continue;
       out.push({ kind: 'folder', key: `f:${f.id}`, folderId: f.id, depth });
@@ -161,7 +165,7 @@ function flatSort(index: Index) {
     if (da !== dbb) return da - dbb;
     const pa = a.projectId ? index.db.projects[a.projectId]?.title ?? '' : '';
     const pb = b.projectId ? index.db.projects[b.projectId]?.title ?? '' : '';
-    return pa.localeCompare(pb) || a.order - b.order;
+    return pa.localeCompare(pb) || compareByOrder(a, b);
   };
 }
 
@@ -184,18 +188,7 @@ export function flaggedSections(index: Index, filter: ViewFilter): Section[] {
 
 export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null): Section[] {
   const { db } = index;
-  const tags = Object.values(db.tags)
-    .filter((t) => filter === 'all' || t.status !== 'dropped')
-    .sort((a, b) => a.order - b.order);
-  // Build tag paths depth-first so sub-tags follow their parents.
-  const ordered: { id: ID; depth: number }[] = [];
-  const visit = (parentId: ID | null, depth: number) => {
-    for (const t of tags.filter((x) => x.parentId === parentId)) {
-      ordered.push({ id: t.id, depth });
-      visit(t.id, depth + 1);
-    }
-  };
-  visit(null, 0);
+  const ordered = tagTree(index, filter === 'all');
 
   const sections: Section[] = [];
   const add = (tagId: ID | null, title: string) => {
@@ -217,6 +210,28 @@ export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | n
   for (const { id } of ordered) add(id, tagPath(index, id));
   add(null, 'Untagged');
   return sections;
+}
+
+/**
+ * Tags depth-first (sub-tags after their parent), sorted by position. Tags
+ * whose parent is missing or in a cycle (possible after sync) are top-level.
+ * Dropped tags (and everything under them) are left out unless `includeDropped`.
+ */
+export function tagTree(index: Index, includeDropped: boolean): { id: ID; depth: number }[] {
+  const { db } = index;
+  const broken = brokenParentLinks(db.tags);
+  const tags = Object.values(db.tags)
+    .filter((t) => includeDropped || t.status !== 'dropped')
+    .sort(compareByOrder);
+  const out: { id: ID; depth: number }[] = [];
+  const visit = (parentId: ID | null, depth: number) => {
+    for (const t of tags.filter((x) => effectiveParentId(db.tags, broken, x.id) === parentId)) {
+      out.push({ id: t.id, depth });
+      visit(t.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return out;
 }
 
 export function tagPath(index: Index, tagId: ID): string {

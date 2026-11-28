@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an idea or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the need or the workflow, e.g. "When I'm in another app, I want to …"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could FocusFlow help?
+      description: Your idea for how it could work. Sketches or screenshots of other apps are welcome.
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Platforms
+      multiple: true
+      options:
+        - Android
+        - Web
+        - Sync / server
+  - type: textarea
+    id: gtd
+    attributes:
+      label: How does it fit your GTD workflow?
+      description: Optional. Which step does it help with (capture, clarify, organise, review, do)?

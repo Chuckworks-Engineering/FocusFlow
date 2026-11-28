@@ -1,0 +1,68 @@
+# Concepts
+
+## Actions and action groups
+
+An **action** is a single, concrete thing to do. Actions can have **sub-actions**, which turns them into an **action group**: a container whose sub-actions are the real actions. An action group is complete when its last sub-action is, if "complete with last action" is on.
+
+Each container (project or action group) is **parallel** (do the steps in any order) or **sequential** (in order: only the first remaining step is available).
+
+## Projects
+
+A **project** is any outcome that takes more than one action. A project has:
+
+- a **type**:
+  - **Parallel:** all actions available at once.
+  - **Sequential:** one at a time, in order.
+  - **Single actions:** a list of unrelated actions, e.g. "Household chores".
+- a **status**:
+  - **Active**, **On Hold** (paused: its actions aren't available), **Completed** or **Dropped**.
+- optional **defer** and **due** dates and a **flag**, which its actions inherit;
+- a **review interval**: how often it should come up in [Review](Weekly-Review).
+
+## Folders
+
+**Folders** group projects (and other folders) into **areas of responsibility**: *Work*, *Personal*, *Home*, *Health*. They're also what [Focus mode](Focus-Mode) works with.
+
+## Tags
+
+**Tags** describe *where*, *with whom* or *with what* you can do an action: *Calls*, *Errands*, *Computer*, *Sam*, *Low energy*. An action can have several tags. Tags can be nested (*Errands → Hardware store*), and conditions on a tag include its sub-tags.
+
+- A tag that's **On Hold** or **Dropped** makes its actions unavailable. This is useful for *Waiting For* or *Someday*.
+- **Tags → Untagged** lists actions without any tag.
+
+## Dates and flags
+
+- **Defer until:** the action isn't available before this date and time.
+- **Due:** a real deadline. Overdue and due-soon actions are coloured. The "due soon" window is set in **Settings**.
+- Dates accept natural language: `today`, `tomorrow 5pm`, `fri`, `next tue at 9:30am`, `3d`, `dec 24`.
+- Dates and flags are **inherited**: an action in a project due Friday is due Friday at the latest, and a flagged project flags everything inside it.
+
+## Availability
+
+FocusFlow shows **available** actions by default: the ones you could do right now. An action isn't available (it's *blocked*) if:
+
+- it, or a container, is **deferred** to the future;
+- its project is **On Hold**;
+- one of its tags (or a parent tag) is **On Hold** or **Dropped**;
+- it's not first in a **sequential** project or group;
+- its parent is blocked.
+
+Most lists have an **Available / Remaining / All** switch:
+
+- **Available:** actions you can do now.
+- **Remaining:** not completed or dropped, available or not.
+- **All:** including completed and dropped actions.
+
+## Repeats
+
+An action can repeat:
+
+- **every N days/weeks/months/years** (fixed schedule);
+- **defer again N after completion** (e.g. "water the plants 3 days after I last did");
+- **due again N after completion**.
+
+Completing it creates the next occurrence. The completed one stays in **Completed**.
+
+## Undo
+
+Every change can be undone (up to 100 steps): **Ctrl/⌘+Z** on the web, or the **Undo** button in the sidebar and the snackbar on Android. Undo history is cleared when sync brings in changes from another device, so undo can't silently reverse someone else's edit.

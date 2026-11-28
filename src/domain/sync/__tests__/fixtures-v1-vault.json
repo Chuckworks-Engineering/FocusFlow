@@ -1,0 +1,30 @@
+{
+  "passphrase": "Grüße – correct horse 🐴",
+  "recoveryKey": "M9TY-42ZW-7ND6-WMZ1-AYTN-FT80-YDRM-H0WK",
+  "vault": {
+    "format": "focusflow-vault",
+    "version": 1,
+    "createdAt": "2026-11-28T01:46:38.304Z",
+    "passphrase": {
+      "kdf": "PBKDF2-SHA256",
+      "iterations": 1000,
+      "salt": "RKdZTWDoradMSW9r7MGj8A==",
+      "wrapped": {
+        "iv": "bidgRu9CGBEKzXSH",
+        "ct": "kNU7Dk2NuckboyB+WuCgxm5M1hjuHm2sIp3LBLs2Nl0nr0JHykWfwK7Xkrx1TLOo"
+      }
+    },
+    "recovery": {
+      "kdf": "HKDF-SHA256",
+      "salt": "bVz7YHvfhMHaNBYzueKbIA==",
+      "wrapped": {
+        "iv": "fZoIAUI4GvCYZ0ha",
+        "ct": "YZyL+OS5gCFIzIjlgLCPH70DAE9RMS1bORNNWueFP57tO2CxUXgEaeJQ/K4EkMuL"
+      }
+    }
+  },
+  "name": "0001-x.ffb",
+  "payload": "AYlJYr/WouVWaKhIVGgCE2RiICp7cdcakc2kF8UPHwlv0w9uEP0SojDHip7FFmFnwH5ZvbbpCsA=",
+  "plaintext": "{\"hello\":\"wörld ✓ 🐴\"}",
+  "dataKey": "oxVBq5deWkrzb3U5fa2g+JwHQVqbt1BLZdysfW6SwJM="
+}

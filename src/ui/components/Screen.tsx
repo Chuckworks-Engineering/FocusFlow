@@ -1,12 +1,11 @@
-import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ReactNode, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ViewFilter } from '../../domain/perspectives';
 import { useStore } from '../../store/useStore';
 import { FocusPill } from './FocusPicker';
-import { Icon, IconButton, type IconName, Segmented, useIsWide } from '../primitives';
-import { font, space, useTheme } from '../theme';
+import { TopBar } from './MobileChrome';
+import { HoverPressable, Icon, type IconName, Segmented, useIsWide } from '../primitives';
+import { font, radius, space, useTheme } from '../theme';
 
 export const FILTER_OPTIONS: { value: ViewFilter; label: string }[] = [
   { value: 'available', label: 'Available' },
@@ -38,22 +37,12 @@ export function Screen({
 }) {
   const t = useTheme();
   const wide = useIsWide();
-  const insets = useSafeAreaInsets();
   const selecting = useStore((s) => s.selecting || s.selectedIds.length > 1);
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
-      <View style={[styles.header, { paddingTop: (wide ? space.lg : insets.top + space.sm) }]}>
+      {!wide && <TopBar title={title} />}
+      <View style={[styles.header, { paddingTop: wide ? space.lg : space.md }]}>
         <View style={styles.titleRow}>
-          {!wide && (
-            <IconButton
-              name="chevron-back"
-              label="Back"
-              color={t.accent}
-              size={24}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-              style={{ marginLeft: -8 }}
-            />
-          )}
           {icon && <Icon name={icon} size={24} color={color ?? t.accent} />}
           <Text numberOfLines={1} style={[styles.title, { color: t.text }]}>
             {title}
@@ -64,7 +53,7 @@ export function Screen({
         <FocusPill />
         {filter && onFilter && (
           <View style={{ marginTop: space.md, alignSelf: 'flex-start' }}>
-            <Segmented options={FILTER_OPTIONS} value={filter} onChange={onFilter} />
+            {wide ? <Segmented options={FILTER_OPTIONS} value={filter} onChange={onFilter} /> : <FilterMenu value={filter} onChange={onFilter} />}
           </View>
         )}
       </View>
@@ -73,7 +62,7 @@ export function Screen({
         <Pressable
           onPress={() => useStore.getState().setUI({ quickEntryOpen: true })}
           accessibilityLabel="Quick entry"
-          style={[styles.fab, { backgroundColor: t.accent, bottom: insets.bottom + 20 }]}
+          style={[styles.fab, { backgroundColor: t.accent, bottom: 20 }]}
         >
           <Icon name="add" size={30} color={t.accentText} />
         </Pressable>
@@ -82,7 +71,57 @@ export function Screen({
   );
 }
 
+/** Compact dropdown for the Available / Remaining / All view filter (phones). */
+export function FilterMenu({ value, onChange }: { value: ViewFilter; onChange: (f: ViewFilter) => void }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const label = FILTER_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  return (
+    <>
+      <HoverPressable
+        onPress={() => setOpen(true)}
+        style={[styles.chip, { borderColor: t.border, backgroundColor: t.surface }]}
+        hoverStyle={{ backgroundColor: t.hover }}
+        accessibilityRole="button"
+        accessibilityLabel={`Show: ${label}`}
+      >
+        <Icon name="options-outline" size={16} color={t.textSecondary} />
+        <Text style={{ color: t.text, fontSize: font.small }}>{label}</Text>
+        <Icon name="chevron-down" size={14} color={t.textTertiary} />
+      </HoverPressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
+        <Pressable style={styles.menuBackdrop} onPress={() => setOpen(false)}>
+          <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <Text style={[styles.menuTitle, { color: t.textTertiary }]}>SHOW</Text>
+            {FILTER_OPTIONS.map((o) => (
+              <HoverPressable
+                key={o.value}
+                onPress={() => {
+                  onChange(o.value);
+                  setOpen(false);
+                }}
+                style={styles.menuItem}
+                hoverStyle={{ backgroundColor: t.hover }}
+                accessibilityRole="menuitem"
+                accessibilityState={{ selected: o.value === value }}
+              >
+                <Text style={{ color: t.text, fontSize: font.body, flex: 1 }}>{o.label}</Text>
+                {o.value === value && <Icon name="checkmark" size={18} color={t.accent} />}
+              </HoverPressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8 },
+  menuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', justifyContent: 'center', alignItems: 'center', padding: space.xl },
+  menu: { width: '100%', maxWidth: 300, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },
+  menuTitle: { fontSize: font.tiny, fontWeight: '700', letterSpacing: 0.6, paddingHorizontal: space.lg, paddingVertical: 6 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 12 },
   root: { flex: 1 },
   header: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
