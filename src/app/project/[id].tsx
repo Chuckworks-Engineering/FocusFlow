@@ -2,10 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as ops from '../../domain/ops';
-import { folderPath, projectSections, reviewProjects } from '../../domain/perspectives';
+import { folderPath, OUTLINE_SORTS, projectSections, reviewProjects } from '../../domain/perspectives';
 import { focusDatabase, projectInFocus } from '../../domain/focus';
 import { buildIndex } from '../../domain/status';
-import { useActiveFocus, useFilter, useFullIndex, useStore } from '../../store/useStore';
+import { useActiveFocus, useFilter, useFullIndex, useSort, useStore } from '../../store/useStore';
 import { Outline } from '../../ui/components/Outline';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from '../../ui/components/Rows';
 import { Screen } from '../../ui/components/Screen';
@@ -22,10 +22,11 @@ export default function ProjectScreen() {
   const focus = useActiveFocus();
   const filter = useFilter('projects');
   const collapsed = useStore((s) => s.collapsed);
+  const sort = useSort('projects', 'manual');
   const p = index.db.projects[id];
   const sections = useMemo(
-    () => (p ? projectSections(index, p.id, filter, new Set(Object.keys(collapsed))) : []),
-    [index, p, filter, collapsed],
+    () => (p ? projectSections(index, p.id, filter, new Set(Object.keys(collapsed)), sort) : []),
+    [index, p, filter, collapsed, sort],
   );
   const projectId = p?.id;
   useEffect(() => {
@@ -70,6 +71,10 @@ export default function ProjectScreen() {
       subtitle={subtitle}
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('projects', f)}
+      sort={sort}
+      sortOptions={OUTLINE_SORTS}
+      onSort={(x) => useStore.getState().setSort('projects', x)}
+      help="project"
       actions={
         <>
           <IconButton

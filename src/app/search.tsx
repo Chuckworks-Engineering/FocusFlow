@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { searchSections } from '../domain/perspectives';
+import { actionCount, searchSections } from '../domain/perspectives';
 import { useFilter, useIndex, useStore } from '../store/useStore';
 import { Outline } from '../ui/components/Outline';
 import { Screen } from '../ui/components/Screen';
@@ -19,7 +19,7 @@ export default function Search() {
   const [autoFocus] = useState(() => !wide || !useStore.getState().searchQuery);
   const sections = useMemo(() => searchSections(index, q, filter), [index, q, filter]);
   return (
-    <Screen title="Search" icon="search" color={t.perspective.search} filter={filter} onFilter={(f) => useStore.getState().setFilter('search', f)}>
+    <Screen title="Search" icon="search" color={t.perspective.search} help="search" count={q ? actionCount(index, sections) : undefined} filter={filter} onFilter={(f) => useStore.getState().setFilter('search', f)}>
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
         <TextInput
           autoFocus={autoFocus}

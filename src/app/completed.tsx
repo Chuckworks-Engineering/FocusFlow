@@ -10,7 +10,7 @@ export default function Completed() {
   const index = useIndex();
   const sections = useMemo(() => completedSections(index), [index]);
   return (
-    <Screen title="Completed" icon="checkmark-done-circle" color={t.perspective.completed}>
+    <Screen title="Completed" icon="checkmark-done-circle" color={t.perspective.completed} help="completed">
       <Outline
         index={index}
         sections={sections}

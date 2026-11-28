@@ -36,6 +36,7 @@ export default function Tags() {
       color={t.perspective.tags}
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('tags', f)}
+      help="tags"
       actions={<IconButton name="add" label="New tag" color={t.accent} onPress={() => setCreating(true)} />}
     >
       <FlatList

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import * as ops from '../domain/ops';
 import { parseQuickEntry, matchProject } from '../domain/quickEntry';
-import type { PerspectiveId, ViewFilter } from '../domain/perspectives';
+import type { ListSort, PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
 import { applyRemoteChanges, coverUnstamped, type FieldChange, initSyncMeta, newDeviceId, recordLocalChanges, type SyncMeta, trimTombstones } from '../domain/sync/replica';
@@ -32,6 +32,8 @@ export interface UIState {
   focusTaskId: ID | null;
   collapsed: Record<ID, true>;
   filters: Partial<Record<PerspectiveId, ViewFilter>>;
+  /** Sort order per list (Inbox, projects, tags, Flagged). Persisted as a preference. */
+  sorts: Partial<Record<PerspectiveId, ListSort>>;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -84,6 +86,7 @@ interface Store extends UIState {
   selectProject(projectId: ID | null): void;
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
+  setSort(p: PerspectiveId, sort: ListSort): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -120,6 +123,7 @@ export function migrate(raw: unknown): Database {
 interface Prefs {
   focus?: Focus | null;
   filters?: UIState['filters'];
+  sorts?: UIState['sorts'];
   inboxBannerDismissedAt?: number | null;
 }
 
@@ -133,6 +137,7 @@ async function loadPrefs(): Promise<Prefs> {
     return {
       focus: validFocus,
       filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
+      sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
     };
   } catch {
@@ -141,8 +146,8 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, inboxBannerDismissedAt } = useStore.getState();
-  saveRaw(JSON.stringify({ focus, filters, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  const { focus, filters, sorts, inboxBannerDismissedAt } = useStore.getState();
+  saveRaw(JSON.stringify({ focus, filters, sorts, inboxBannerDismissedAt }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -193,6 +198,7 @@ export const useStore = create<Store>((set, get) => ({
   focusTaskId: null,
   collapsed: {},
   filters: {},
+  sorts: {},
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -219,7 +225,7 @@ export const useStore = create<Store>((set, get) => ({
     }
     const prefs = await loadPrefs();
     const sync = await loadSyncMeta(db);
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null });
     scheduleSave(db);
   },
 
@@ -333,6 +339,11 @@ export const useStore = create<Store>((set, get) => ({
     savePrefs();
   },
 
+  setSort(p, sort) {
+    set((s) => ({ sorts: { ...s.sorts, [p]: sort } }));
+    savePrefs();
+  },
+
   setFocus(focus) {
     set({ focus, selectedTaskId: null, selectedProjectId: null });
     savePrefs();
@@ -441,4 +452,9 @@ export function useMinuteTick(): number {
 export function useFilter(p: PerspectiveId): ViewFilter {
   const f = useStore((s) => s.filters[p]);
   return f ?? PERSPECTIVES.find((x) => x.id === p)?.defaultFilter ?? 'remaining';
+}
+
+/** The sort chosen for a list, or its default (manual for outlines, due date for flat lists). */
+export function useSort(p: PerspectiveId, fallback: ListSort): ListSort {
+  return useStore((s) => s.sorts[p]) ?? fallback;
 }

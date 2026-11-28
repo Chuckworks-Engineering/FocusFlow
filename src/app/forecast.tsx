@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { forecastDays, forecastSections } from '../domain/perspectives';
+import { actionCount, forecastDays, forecastSections } from '../domain/perspectives';
 import { useIndex } from '../store/useStore';
 import { Outline } from '../ui/components/Outline';
 import { Screen } from '../ui/components/Screen';
@@ -40,7 +40,7 @@ export default function Forecast() {
   );
 
   return (
-    <Screen title="Forecast" icon="calendar" color={t.perspective.forecast} subtitle={day ? 'Tap the selected day again to show everything' : undefined}>
+    <Screen title="Forecast" icon="calendar" color={t.perspective.forecast} help="forecast" count={actionCount(index, sections)} subtitle={day ? 'Tap the selected day again to show everything' : undefined}>
       <View>{strip}</View>
       <Outline index={index} sections={sections} />
     </Screen>

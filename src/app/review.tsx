@@ -18,6 +18,9 @@ export default function Review() {
       title="Review"
       icon="cafe"
       color={t.perspective.review}
+      help="review"
+      count={projects.length}
+      countNoun={['project', 'projects']}
       subtitle={projects.length ? `${projects.length} project${projects.length === 1 ? '' : 's'} to review. Open one to review it, then mark it reviewed.` : undefined}
     >
       <FlatList

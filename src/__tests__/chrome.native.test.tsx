@@ -53,3 +53,21 @@ test('+ next to Library creates a folder or a project (and opens the project)', 
   expect(p).toBeDefined();
   expect(r.getPathname()).toBe(`/project/${p.id}`);
 });
+
+test('view headers: a count, a help sheet, and a sort menu that reorders and is remembered', async () => {
+  useStore.setState({ sorts: {} });
+  await boot('/inbox');
+  expect(await screen.findByText('2 actions')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByLabelText('About Inbox'));
+  expect(await screen.findByText(/Everything you’ve captured but not yet decided about/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Got it'));
+
+  await fireEvent.press(screen.getByLabelText('Sort: Manual'));
+  await fireEvent.press(await screen.findByLabelText('Title'));
+  expect(useStore.getState().sorts.inbox).toBe('title');
+  expect(screen.getByLabelText('Sort: Title')).toBeOnTheScreen();
+  // Title order: "Call the dentist" before "Look into standing desks".
+  const rendered = screen.getAllByText(/Call the dentist|Look into standing desks/).map((n) => n.props.children);
+  expect(rendered.indexOf('Call the dentist')).toBeLessThan(rendered.indexOf('Look into standing desks'));
+});
