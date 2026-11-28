@@ -13,7 +13,7 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 - **Sidebar:**
   - a **Search** field at the top: results appear as you type;
-  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron; **+** next to Library adds a project or folder; each project's **⋯** has Project info, Focus, Mark reviewed, Rename and Delete, and each folder's has New project in folder, Focus, Rename and Delete;
+  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron, and tap a folder to fold its projects away (a folded folder shows how many projects it holds); folded sections and folders stay folded after a restart; **+** next to Library adds a project or folder; each project's **⋯** has Project info, Focus, Mark reviewed, Rename and Delete, and each folder's has New project in folder, Focus, Rename and Delete;
   - at the bottom: new action, Focus, undo/redo and keyboard shortcuts, then **Sync** (with its status) and **Settings**.
 - **The list** in the middle.
 - **The inspector** on the right: details of the selected action or project. Press **I** to show or hide it.

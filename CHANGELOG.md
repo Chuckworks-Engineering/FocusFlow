@@ -5,6 +5,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **Collapsible folders in the sidebar** (and phone menu): tap a folder to fold it away; a folded folder shows how many projects it holds. Folded folders and sections stay that way after restarting the app.
 - **Drag and drop:** drag an action's **≡** handle in the Inbox or a project to move it, sideways to indent or outdent (sub-actions come along); on Projects, drag projects between folders and rearrange folders. Each move can be undone. Shown with Sort: Manual.
 - **Swipe actions (Android):** swipe an action right to complete it, or left for Flag, Tomorrow (defer) and Delete, each with Undo.
 - **Home screen widget (Android):** *FocusFlow Today* shows Today's count and first five actions. Tap the header for Today, an action to open it, or **+** for Quick Entry. It updates when you change something or open the app.
