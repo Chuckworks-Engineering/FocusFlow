@@ -5,6 +5,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **⋯ menus on the library's projects and folders** (sidebar and phone menu): project info, focus, mark reviewed, rename, new project in a folder, and delete (with a confirmation; deleting a folder keeps its projects).
 - **App icon shortcuts (Android):** long-press the FocusFlow icon for New action (opens Quick Entry), Inbox, Today and Forecast; each can be dragged to the home screen.
 - **Today** perspective: overdue actions, actions due today (including inherited dates), actions starting today, and flagged actions, each listed once, with a badge that turns red when something is overdue. Actions added there are flagged. Keyboard shortcut **8** (1–7 are unchanged).
 
