@@ -136,3 +136,20 @@ test('Today lists overdue, due today and flagged actions; adding there flags; th
   expect(today.length).toBeGreaterThan(0);
   expect(r.getPathname()).toBe('/today');
 });
+
+test.each([
+  ['/inbox', '/inbox'],
+  ['/today', '/today'],
+  ['/forecast', '/forecast'],
+])('launcher shortcut link %s opens %s', async (url, path) => {
+  const r = await boot(url);
+  expect(r.getPathname()).toBe(path);
+});
+
+test('the “New action” launcher shortcut (focusflow://new) opens Quick Entry over the Inbox', async () => {
+  useStore.setState({ quickEntryOpen: false });
+  const r = await boot('/new');
+  expect(await screen.findByPlaceholderText('What do you need to do?')).toBeOnTheScreen();
+  expect(useStore.getState().quickEntryOpen).toBe(true);
+  expect(r.getPathname()).toBe('/inbox');
+});

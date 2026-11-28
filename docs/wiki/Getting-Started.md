@@ -35,6 +35,10 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
 - **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
 
+## Shortcuts on the app icon (Android)
+
+Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.
+
 ## Capture from other apps (Android)
 
 In any app that can share text or a link (browser, email, chat…), tap **Share → FocusFlow**. FocusFlow opens **Add to Inbox** with the title and a note filled in: the text becomes the title, and links go in the note. Edit them if you like, then **Save to Inbox**.
