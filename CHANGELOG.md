@@ -14,6 +14,8 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 - **Today** perspective: overdue actions, actions due today (including inherited dates), actions starting today, and flagged actions, each listed once, with a badge that turns red when something is overdue. Actions added there are flagged. Keyboard shortcut **8** (1–7 are unchanged).
 
 ### Changed
+- **Renaming a project is quicker:** tap its name at the top of the project to edit it in place (Enter saves, Escape cancels). **New project in folder** on Projects now asks for the name first, instead of creating "New Project" to rename later.
+- Name and title fields in the inspector save when you press Enter, and when you leave the screen, without having to tap another field first.
 - CI: GitHub Actions updated to their current major versions (checkout v7, setup-node v7, setup-java v6, cache v6, upload-artifact v7), which run on Node.js 24 instead of the retiring Node.js 20.
 
 ### Fixed

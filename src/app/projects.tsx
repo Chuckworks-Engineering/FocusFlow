@@ -19,6 +19,8 @@ export default function Projects() {
   const filter = useFilter('projects');
   const rows = useMemo(() => libraryRows(index, filter), [index, filter]);
   const [naming, setNaming] = useState<null | 'project' | 'folder'>(null);
+  // Folder a new project goes into (New project in folder).
+  const [namingIn, setNamingIn] = useState<ID | null>(null);
   const [editingFolder, setEditingFolder] = useState<ID | null>(null);
   const folder = editingFolder ? index.db.folders[editingFolder] : undefined;
   const commit = useStore.getState().commit;
@@ -98,10 +100,13 @@ export default function Projects() {
         visible={naming !== null}
         title={naming === 'folder' ? 'New Folder' : 'New Project'}
         confirmLabel="Create"
-        onClose={() => setNaming(null)}
+        onClose={() => {
+          setNaming(null);
+          setNamingIn(null);
+        }}
         onSubmit={(name) => {
           if (naming === 'folder') commit((db) => ops.createFolder(db, name)[0]);
-          else openProject(useStore.getState().addProject({ title: name }));
+          else openProject(useStore.getState().addProject({ title: name, folderId: namingIn }));
         }}
       />
       <NameModal
@@ -133,9 +138,9 @@ export default function Projects() {
                 title="New project in folder"
                 icon="add"
                 onPress={() => {
-                  const id = useStore.getState().addProject({ title: 'New Project', folderId: folder.id });
+                  setNamingIn(folder.id);
                   setEditingFolder(null);
-                  openProject(id);
+                  setNaming('project');
                 }}
               />
               <Button

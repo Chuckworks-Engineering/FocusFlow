@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { addDays, formatRelative, fromISO, startOfDay, toISO, withTime } from '../../domain/dates';
 import { parseDate } from '../../domain/parseDate';
@@ -10,7 +10,11 @@ import { useResettable } from '../useResettable';
 import { Chip, FieldLabel, HoverPressable, Icon, type IconName, noOutline, Segmented } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
-/** A text input that keeps a local draft and commits on blur / submit. */
+/**
+ * A text input that keeps a local draft and commits it on blur, on submit, and when it goes away
+ * (e.g. leaving the screen with the keyboard still open). With `submitOnEnter`, Enter commits a
+ * multiline field (it wraps long text but holds one line, like a title) instead of adding a line.
+ */
 export function CommitInput({
   value,
   onCommit,
@@ -18,6 +22,7 @@ export function CommitInput({
   multiline,
   large,
   autoFocus,
+  submitOnEnter,
 }: {
   value: string;
   onCommit: (v: string) => void;
@@ -25,16 +30,34 @@ export function CommitInput({
   multiline?: boolean;
   large?: boolean;
   autoFocus?: boolean;
+  submitOnEnter?: boolean;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useResettable(value);
   const commit = () => draft !== value && onCommit(draft);
+  // Latest draft and handler, for committing on unmount.
+  const pending = useRef({ draft, value, onCommit });
+  useEffect(() => {
+    pending.current = { draft, value, onCommit };
+  });
+  useEffect(
+    () => () => {
+      const p = pending.current;
+      if (p.draft !== p.value) p.onCommit(p.draft);
+    },
+    [],
+  );
+  const enterSubmits = !multiline || submitOnEnter;
   return (
     <TextInput
       value={draft}
       onChangeText={setDraft}
       onBlur={commit}
-      onSubmitEditing={multiline ? undefined : commit}
+      onSubmitEditing={enterSubmits ? commit : undefined}
+      submitBehavior={multiline && submitOnEnter ? 'blurAndSubmit' : undefined}
+      // React Native Web reads blurOnSubmit rather than submitBehavior.
+      {...(multiline && submitOnEnter ? { blurOnSubmit: true } : null)}
+      returnKeyType={enterSubmits ? 'done' : undefined}
       placeholder={placeholder}
       placeholderTextColor={t.textTertiary}
       multiline={multiline}

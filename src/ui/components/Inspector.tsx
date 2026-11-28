@@ -177,7 +177,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         <Text style={[styles.kicker, { color: t.textTertiary }]}>ACTION · {statusText.toUpperCase()}</Text>
         {onClose && <IconButton name="close" label="Close inspector" onPress={onClose} />}
       </View>
-      <CommitInput key={`title-${taskId}`} large multiline value={task.title} placeholder="Untitled action" onCommit={(title) => update({ title: title.replace(/\n/g, ' ') })} />
+      <CommitInput key={`title-${taskId}`} large multiline submitOnEnter value={task.title} placeholder="Untitled action" onCommit={(title) => update({ title: title.replace(/\n/g, ' ') })} />
       <View style={[styles.chips, { marginTop: space.md, marginBottom: space.lg }]}>
         <Chip
           label={task.completedAt ? 'Completed' : 'Complete'}
@@ -316,7 +316,7 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
         </Text>
         {onClose && <IconButton name="close" label="Close inspector" onPress={onClose} />}
       </View>
-      <CommitInput key={`ptitle-${projectId}`} large multiline value={p.title} placeholder="Untitled project" onCommit={(title) => update({ title: title.replace(/\n/g, ' ') })} />
+      <CommitInput key={`ptitle-${projectId}`} large multiline submitOnEnter value={p.title} placeholder="Untitled project" onCommit={(title) => update({ title: title.replace(/\n/g, ' ') })} />
       <View style={[styles.chips, { marginTop: space.md, marginBottom: space.lg }]}>
         <Chip label="Flagged" icon={p.flagged ? 'flag' : 'flag-outline'} color={t.flag} active={p.flagged} onPress={() => update({ flagged: !p.flagged })} />
       </View>
