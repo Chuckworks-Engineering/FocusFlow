@@ -6,7 +6,7 @@ FocusFlow maps the five GTD steps like this:
 
 | Step | What it means | In FocusFlow |
 | --- | --- | --- |
-| **1. Capture** | Collect everything that has your attention | **Inbox** and **Quick Entry** (+, or **Q** on the web). Shorthand lets you add tags, a project and dates while capturing, but you don't have to. |
+| **1. Capture** | Collect everything that has your attention | **Inbox**, **Quick Entry** (+, or **Q** on the web), and **Share → FocusFlow** from other Android apps. Shorthand lets you add tags, a project and dates while capturing, but you don't have to. |
 | **2. Clarify** | Decide what each item is. Is it actionable? What's the next action? | **Process Inbox** walks through items one at a time. Not actionable: delete it, or keep it as a note in a project. Takes less than two minutes: do it and mark it done. |
 | **3. Organise** | Put it where it belongs | **Projects** (outcomes with more than one step), **folders** (areas of responsibility), **tags** (contexts, people, energy), **defer dates** (not before…), **due dates** (only real deadlines), **flags** (today's priorities). |
 | **4. Reflect** | Keep the system current and trustworthy | **Review** shows projects whose review is due. Go through each one, then **Mark Reviewed**. See [The Weekly Review](Weekly-Review). |

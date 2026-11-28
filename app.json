@@ -36,7 +36,17 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "text/plain"
+            ]
+          }
+        }
+      ],
       "expo-secure-store",
       "expo-asset",
       [

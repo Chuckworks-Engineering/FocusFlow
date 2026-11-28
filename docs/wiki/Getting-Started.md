@@ -35,6 +35,12 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
 - **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
 
+## Capture from other apps (Android)
+
+In any app that can share text or a link (browser, email, chat…), tap **Share → FocusFlow**. FocusFlow opens **Add to Inbox** with the title and a note filled in: the text becomes the title, and links go in the note. Edit them if you like, then **Save to Inbox**.
+
+Shared text is saved as written: `#hashtags` in it stay part of the title rather than becoming tags. Decide where it belongs when you process your Inbox. Images and files can't be shared into FocusFlow yet.
+
 ## Your first five minutes
 
 1. **Capture.** Press **+** (or **Q** on the web) and type what's on your mind, one thing per entry. It lands in the **Inbox**.
