@@ -4,20 +4,26 @@ import { searchSections } from '../domain/perspectives';
 import { useFilter, useIndex, useStore } from '../store/useStore';
 import { Outline } from '../ui/components/Outline';
 import { Screen } from '../ui/components/Screen';
-import { noOutline } from '../ui/primitives';
+import { noOutline, useIsWide } from '../ui/primitives';
 import { font, radius, space, useTheme } from '../ui/theme';
 
 export default function Search() {
   const t = useTheme();
   const index = useIndex();
   const filter = useFilter('search');
-  const [q, setQ] = useState('');
+  const wide = useIsWide();
+  // Shared with the sidebar's search field, so typing there shows results here.
+  const q = useStore((s) => s.searchQuery);
+  const setQ = (searchQuery: string) => useStore.getState().setUI({ searchQuery });
+  // Grab focus only if the search didn't start in the sidebar (where the user is still typing).
+  const [autoFocus] = useState(() => !wide || !useStore.getState().searchQuery);
   const sections = useMemo(() => searchSections(index, q, filter), [index, q, filter]);
   return (
     <Screen title="Search" icon="search" color={t.perspective.search} filter={filter} onFilter={(f) => useStore.getState().setFilter('search', f)}>
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
         <TextInput
-          autoFocus
+          autoFocus={autoFocus}
+          accessibilityLabel="Search titles and notes"
           value={q}
           onChangeText={setQ}
           placeholder="Search titles and notes"

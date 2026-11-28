@@ -50,6 +50,8 @@ export interface UIState {
   menuTaskIds: ID[] | null;
   /** Inbox size when its "sort through" banner was dismissed (shown again when it grows). */
   inboxBannerDismissedAt: number | null;
+  /** Text in the search field (shared by the sidebar and the Search screen). */
+  searchQuery: string;
 }
 
 interface Store extends UIState {
@@ -202,6 +204,7 @@ export const useStore = create<Store>((set, get) => ({
   drawerOpen: false,
   menuTaskIds: null,
   inboxBannerDismissedAt: null,
+  searchQuery: '',
 
   async hydrate() {
     if (get().hydrated) return;

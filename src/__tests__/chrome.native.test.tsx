@@ -1,0 +1,55 @@
+/// <reference types="jest" />
+/** Phone drawer: search, collapsible sections, adding to the library. */
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { useStore } from '../store/useStore';
+
+jest.setTimeout(30000);
+
+async function boot(url = '/inbox') {
+  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false });
+  const r = await renderRouter('./src/app', { initialUrl: url });
+  await act(async () => {
+    await useStore.getState().hydrate();
+  });
+  return r;
+}
+
+test('the drawer’s search field opens Search; typing there finds actions', async () => {
+  const r = await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(await screen.findByRole('search'));
+  expect(r.getPathname()).toBe('/search');
+  await fireEvent.changeText(await screen.findByLabelText('Search titles and notes'), 'dentist');
+  expect(useStore.getState().searchQuery).toBe('dentist');
+  expect((await screen.findAllByText('Call the dentist')).length).toBeGreaterThan(0);
+});
+
+test('Perspectives and Library collapse and expand', async () => {
+  await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  expect(await screen.findByText('Quick Wins')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Collapse Perspectives'));
+  expect(screen.queryByText('Quick Wins')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Collapse Library'));
+  expect(screen.queryByText('Spring cleaning')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Expand Perspectives'));
+  expect(screen.getByText('Quick Wins')).toBeOnTheScreen();
+});
+
+test('+ next to Library creates a folder or a project (and opens the project)', async () => {
+  const r = await boot();
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(screen.getByLabelText('Add to library'));
+  await fireEvent.press(await screen.findByLabelText('New folder'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Name'), 'Health');
+  await fireEvent.press(screen.getByText('Create'));
+  expect(Object.values(useStore.getState().db.folders).some((f) => f.title === 'Health')).toBe(true);
+
+  await fireEvent.press(screen.getByLabelText('Add to library'));
+  await fireEvent.press(await screen.findByLabelText('New project'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Name'), 'Run a 10k');
+  await fireEvent.press(screen.getByText('Create'));
+  const p = Object.values(useStore.getState().db.projects).find((x) => x.title === 'Run a 10k')!;
+  expect(p).toBeDefined();
+  expect(r.getPathname()).toBe(`/project/${p.id}`);
+});
