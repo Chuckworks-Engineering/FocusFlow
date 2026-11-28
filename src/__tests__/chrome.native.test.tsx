@@ -96,3 +96,24 @@ test('the “Add action…” row adds into the current list, accepts shorthand,
   await fireEvent(inFlagged, 'submitEditing');
   expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Urgent thing')!.flagged).toBe(true);
 });
+
+test('project header: counts pill, filter within the project, and the ⋯ menu', async () => {
+  await boot('/inbox');
+  const project = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Quarterly report')!;
+  const { router } = require('expo-router');
+  await act(async () => router.push(`/project/${project.id}`));
+  expect(await screen.findByText(/4 remaining · 2 available/)).toBeOnTheScreen();
+
+  await fireEvent.changeText(screen.getByLabelText('Filter actions in this project'), 'draft');
+  expect(screen.getAllByText('Draft summary').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Pull numbers from finance')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Filter actions in this project'), 'nothing like this');
+  expect(await screen.findByText('No matching actions')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Clear filter'));
+  expect(screen.getAllByText('Pull numbers from finance').length).toBeGreaterThan(0);
+
+  const before = useStore.getState().db.projects[project.id].lastReviewedAt;
+  await fireEvent.press(screen.getByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Mark reviewed'));
+  expect(useStore.getState().db.projects[project.id].lastReviewedAt).not.toBe(before);
+});

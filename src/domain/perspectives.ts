@@ -86,15 +86,35 @@ export function outlineRows(
   collapsed: Set<ID>,
   depth = 0,
   showProject = false,
+  /** If given, only these tasks are listed (and collapsed groups containing them open up). */
+  only?: Set<ID>,
 ): Row[] {
   const out: Row[] = [];
   for (const t of roots) {
+    if (only && !only.has(t.id)) continue;
     if (!passesFilter(index, t, filter)) continue;
     out.push({ kind: 'task', key: `t:${t.id}`, taskId: t.id, depth, showProject });
     const kids = index.childrenOfTask.get(t.id);
-    if (kids && !collapsed.has(t.id)) out.push(...outlineRows(index, kids, filter, collapsed, depth + 1, showProject));
+    if (kids && (only || !collapsed.has(t.id))) out.push(...outlineRows(index, kids, filter, collapsed, depth + 1, showProject, only));
   }
   return out;
+}
+
+/** Tasks matching a text query (title or note), plus their ancestors so the outline still makes sense. */
+export function matchingWithAncestors(index: Index, roots: Task[], query: string): Set<ID> {
+  const q = query.trim().toLowerCase();
+  const keep = new Set<ID>();
+  const seen = new Set<ID>();
+  const visit = (t: Task): boolean => {
+    if (seen.has(t.id)) return keep.has(t.id);
+    seen.add(t.id);
+    let any = t.title.toLowerCase().includes(q) || t.note.toLowerCase().includes(q);
+    for (const c of index.childrenOfTask.get(t.id) ?? []) if (visit(c)) any = true;
+    if (any) keep.add(t.id);
+    return any;
+  };
+  for (const r of roots) visit(r);
+  return keep;
 }
 
 function projectVisible(index: Index, p: Project, filter: ViewFilter): boolean {
@@ -162,13 +182,22 @@ export function libraryRows(index: Index, filter: ViewFilter): Row[] {
   return out;
 }
 
-export function projectSections(index: Index, projectId: ID, filter: ViewFilter, collapsed: Set<ID>, sort: ListSort = 'manual'): Section[] {
+export function projectSections(
+  index: Index,
+  projectId: ID,
+  filter: ViewFilter,
+  collapsed: Set<ID>,
+  sort: ListSort = 'manual',
+  query = '',
+): Section[] {
+  const roots = sortTasks(index, index.rootsOfProject.get(projectId) ?? [], sort);
+  const only = query.trim() ? matchingWithAncestors(index, roots, query) : undefined;
   return [
     {
       key: `p:${projectId}`,
       title: null,
       addTarget: { projectId, parentId: null },
-      rows: outlineRows(index, sortTasks(index, index.rootsOfProject.get(projectId) ?? [], sort), filter, collapsed),
+      rows: outlineRows(index, roots, filter, collapsed, 0, false, only),
     },
   ];
 }

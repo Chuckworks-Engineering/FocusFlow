@@ -3,7 +3,7 @@
  * drawer (☰ / More) with every perspective, the library and app-level items.
  * Wide layouts use the persistent sidebar instead.
  */
-import { router, usePathname } from 'expo-router';
+import { router, useCanGoBack, usePathname } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -165,7 +165,8 @@ export function TopBar({ title }: { title: string }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
-  const root = isRootPath(path) || !router.canGoBack();
+  const canGoBack = useCanGoBack();
+  const root = isRootPath(path) || !canGoBack;
   return (
     <View style={[styles.topBar, { paddingTop: insets.top, borderBottomColor: t.border, backgroundColor: t.bg }]}>
       <View style={styles.topSide}>

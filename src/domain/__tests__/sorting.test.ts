@@ -73,3 +73,22 @@ describe('sorting lists', () => {
     expect(actionCount(index, twice)).toBe(4);
   });
 });
+
+describe('filtering within a project', () => {
+  it('keeps matches (title or note) and their ancestors, opening collapsed groups', () => {
+    let db = emptyDatabase();
+    let p: ID, g: ID;
+    [db, p] = ops.createProject(db, { title: 'Trip' }, NOW);
+    [db, g] = ops.createTask(db, { title: 'Book travel', projectId: p }, NOW);
+    [db] = ops.createTask(db, { title: 'Flights', parentId: g, note: 'compare airlines' }, NOW);
+    [db] = ops.createTask(db, { title: 'Hotel', parentId: g }, NOW);
+    [db] = ops.createTask(db, { title: 'Pack', projectId: p }, NOW);
+    const index = buildIndex(db, NOW);
+    const collapsed = new Set([g]);
+    expect(titles(db, projectSections(index, p, 'remaining', collapsed, 'manual', 'AIRLINE')[0].rows)).toEqual(['Book travel', 'Flights']);
+    expect(titles(db, projectSections(index, p, 'remaining', collapsed, 'manual', 'pack')[0].rows)).toEqual(['Pack']);
+    expect(titles(db, projectSections(index, p, 'remaining', collapsed, 'manual', 'zzz')[0].rows)).toEqual([]);
+    // No query: collapsed group stays collapsed.
+    expect(titles(db, projectSections(index, p, 'remaining', collapsed)[0].rows)).toEqual(['Book travel', 'Pack']);
+  });
+});
