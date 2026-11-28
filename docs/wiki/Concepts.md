@@ -23,7 +23,7 @@ In a project's view:
 
 - the pill under the title shows **remaining** and **available** actions; tap it for the project's details;
 - **Filter actions…** narrows the outline to actions whose title or note matches, keeping their parent actions so the outline still makes sense;
-- the **⋯** menu has **Focus on this project**, **Project info** and **Mark reviewed**.
+- the **⋯** menu has **Focus on this project**, **Project info**, **Mark reviewed** and **Delete project…**. Deleting a project also deletes its actions; FocusFlow asks first, and you can undo it.
 
 ## Folders
 

@@ -195,3 +195,36 @@ test('library ⋯ menus: rename a folder, new project in a folder, focus, delete
   expect(Object.values(db().projects).some((p) => p.title === 'Spring cleaning')).toBe(false);
   alert.mockRestore();
 });
+
+test('a project can be deleted from its own ⋯ menu and from Project info, after confirming', async () => {
+  const { Alert } = require('react-native');
+  let answer = 'Cancel';
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    const buttons = args[2] as { text: string; onPress?: () => void }[];
+    buttons.find((b) => b.text === answer)?.onPress?.();
+  });
+  const r = await boot('/inbox');
+  const { router } = require('expo-router');
+  const projectId = (title: string) => Object.values(useStore.getState().db.projects).find((p) => p.title === title)?.id;
+
+  const household = projectId('Household')!;
+  await act(async () => router.push(`/project/${household}`));
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Delete project…'));
+  expect(alert.mock.calls[0][1]).toMatch(/and its \d+ actions/);
+  expect(projectId('Household')).toBe(household); // cancelled
+
+  answer = 'Delete';
+  await fireEvent.press(screen.getByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Delete project…'));
+  expect(projectId('Household')).toBeUndefined();
+  expect(r.getPathname()).toBe('/projects');
+  expect(await screen.findByText('Deleted project “Household”')).toBeOnTheScreen();
+
+  const report = projectId('Quarterly report')!;
+  await act(async () => router.push(`/project-info/${report}`));
+  await fireEvent.press(await screen.findByText('Delete project and its actions'));
+  expect(projectId('Quarterly report')).toBeUndefined();
+  expect(r.getPathname()).toBe('/projects');
+  alert.mockRestore();
+});

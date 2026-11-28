@@ -8,6 +8,7 @@ import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../.
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { useSync } from '../../sync/controller';
 import { confirm } from '../confirm';
+import { deleteProjectAsk } from '../projectActions';
 import { goToRoot, openProjectInfo } from '../nav';
 import { NameModal } from './Fields';
 import { MenuButton } from './MenuButton';
@@ -185,14 +186,7 @@ function LibraryMenu({ kind, id, title, onNavigate }: { kind: 'project' | 'folde
             label: 'Delete project…',
             icon: 'trash-outline' as const,
             destructive: true,
-            onPress: async () => {
-              const n = Object.values(s().db.tasks).filter((x) => x.projectId === id).length;
-              const what = n ? `“${title}” and its ${n} ${n === 1 ? 'action' : 'actions'}` : `“${title}”`;
-              if (!(await confirm('Delete project?', `This deletes ${what}. You can undo it until the app restarts.`, 'Delete', true))) return;
-              s().commit((db) => ops.deleteProject(db, id));
-              s().notify(`Deleted project “${title}”`);
-              if (path === `/project/${id}`) router.replace('/projects');
-            },
+            onPress: () => void deleteProjectAsk(id, { openPath: path }),
           },
         ]
       : [
