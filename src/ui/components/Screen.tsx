@@ -177,46 +177,6 @@ export function OptionMenu<T extends string>({
   );
 }
 
-export interface MenuItem {
-  label: string;
-  icon: IconName;
-  onPress: () => void;
-  destructive?: boolean;
-}
-
-/** A ⋯ button that opens a small menu of actions. */
-export function MenuButton({ label, items }: { label: string; items: MenuItem[] }) {
-  const t = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton name="ellipsis-horizontal" label={label} onPress={() => setOpen(true)} />
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
-        <Pressable style={styles.menuBackdrop} onPress={() => setOpen(false)}>
-          <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
-            {items.map((it) => (
-              <HoverPressable
-                key={it.label}
-                onPress={() => {
-                  setOpen(false);
-                  it.onPress();
-                }}
-                style={[styles.menuItem, { gap: space.md }]}
-                hoverStyle={{ backgroundColor: t.hover }}
-                accessibilityRole="menuitem"
-                accessibilityLabel={it.label}
-              >
-                <Icon name={it.icon} size={18} color={it.destructive ? t.overdue : t.textSecondary} />
-                <Text style={{ color: it.destructive ? t.overdue : t.text, fontSize: font.body, flex: 1 }}>{it.label}</Text>
-              </HoverPressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-    </>
-  );
-}
-
 /** The (?) explanation for a view. */
 function HelpSheet({ help, open, onClose }: { help: ViewHelpKey; open: boolean; onClose: () => void }) {
   const t = useTheme();

@@ -5,7 +5,8 @@ import { formatRelative } from '../domain/dates';
 import { noteDisplayTitle, searchNotes, updateNote } from '../domain/notes';
 import { useStore } from '../store/useStore';
 import { deleteNoteAsk, newNote } from '../ui/noteActions';
-import { MenuButton, Screen } from '../ui/components/Screen';
+import { MenuButton } from '../ui/components/MenuButton';
+import { Screen } from '../ui/components/Screen';
 import { HoverPressable, Icon, IconButton, noOutline } from '../ui/primitives';
 import { font, radius, space, useTheme } from '../ui/theme';
 

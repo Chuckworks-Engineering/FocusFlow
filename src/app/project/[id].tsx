@@ -8,9 +8,11 @@ import { buildIndex } from '../../domain/status';
 import { useActiveFocus, useFilter, useFullIndex, useSort, useStore } from '../../store/useStore';
 import { Outline } from '../../ui/components/Outline';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from '../../ui/components/Rows';
-import { MenuButton, Screen } from '../../ui/components/Screen';
+import { MenuButton } from '../../ui/components/MenuButton';
+import { Screen } from '../../ui/components/Screen';
 import { Button, Icon, IconButton, noOutline, useIsWide } from '../../ui/primitives';
 import { openProjectInfo } from '../../ui/nav';
+import { deleteProjectAsk } from '../../ui/projectActions';
 import { font, radius, space, useTheme } from '../../ui/theme';
 
 export default function ProjectScreen() {
@@ -89,6 +91,7 @@ export default function ProjectScreen() {
               },
               { label: 'Project info', icon: 'information-circle-outline', onPress: () => openProjectInfo(p.id, wide) },
               { label: 'Mark reviewed', icon: 'checkmark-circle-outline', onPress: () => useStore.getState().commit((db) => ops.markReviewed(db, p.id)) },
+              { label: 'Delete project…', icon: 'trash-outline', destructive: true, onPress: () => void deleteProjectAsk(p.id, { openPath: `/project/${p.id}` }) },
             ]}
           />
         </>

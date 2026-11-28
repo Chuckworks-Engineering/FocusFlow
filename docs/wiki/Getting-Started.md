@@ -13,7 +13,7 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 
 - **Sidebar:**
   - a **Search** field at the top: results appear as you type;
-  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron; **+** next to Library adds a project or folder;
+  - the built-in perspectives, your **Perspectives**, the **Library** of folders and projects, and **Tools** (Notes). Collapse a section with its chevron; **+** next to Library adds a project or folder; each project's **⋯** has Project info, Focus, Mark reviewed, Rename and Delete, and each folder's has New project in folder, Focus, Rename and Delete;
   - at the bottom: new action, Focus, undo/redo and keyboard shortcuts, then **Sync** (with its status) and **Settings**.
 - **The list** in the middle.
 - **The inspector** on the right: details of the selected action or project. Press **I** to show or hide it.
@@ -34,6 +34,10 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - The **count** next to the title says how many actions are listed.
 - **Available / Remaining / All** chooses what to show; **Sort** chooses the order (Manual, Due date, Newest first, Oldest first, Title) in the Inbox, projects, tags and Flagged. Both are remembered per view.
 - **Add action…** at the end of the Inbox, a project, a tag or Flagged adds straight into that list, and understands [Quick Entry shorthand](Quick-Entry-and-Shortcuts).
+
+## Shortcuts on the app icon (Android)
+
+Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.
 
 ## Capture from other apps (Android)
 

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { formatRelative, fromISO } from '../../domain/dates';
@@ -13,6 +13,7 @@ import { font, radius, space, useTheme } from '../theme';
 import { CommitInput, DateField, PickerField, type PickerItem, RepeatField } from './Fields';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from './Rows';
 import { BatchInspector, useSelectionTargets } from './Selection';
+import { deleteProjectAsk } from '../projectActions';
 
 function useCommit() {
   return useStore.getState().commit;
@@ -287,6 +288,7 @@ const TYPE_OPTIONS: { value: ProjectType; label: string }[] = (['parallel', 'seq
 
 export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClose?: () => void }) {
   const t = useTheme();
+  const path = usePathname();
   const index = useFullIndex();
   const commit = useCommit();
   const p = index.db.projects[projectId];
@@ -384,13 +386,7 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
           title="Delete project and its actions"
           kind="danger"
           icon="trash-outline"
-          onPress={() => {
-            commit((db) => ops.deleteProject(db, projectId));
-            useStore.getState().selectProject(null);
-            useStore.getState().notify(`Deleted project “${p.title || 'Untitled'}”`);
-            if (router.canGoBack()) router.back();
-            else router.replace('/projects');
-          }}
+          onPress={() => void deleteProjectAsk(projectId, { openPath: path })}
         />
       </View>
     </ScrollView>

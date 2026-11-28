@@ -7,9 +7,12 @@ import { compareByOrder } from '../../domain/order';
 import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { useSync } from '../../sync/controller';
-import { goToRoot } from '../nav';
+import { confirm } from '../confirm';
+import { deleteProjectAsk } from '../projectActions';
+import { goToRoot, openProjectInfo } from '../nav';
 import { NameModal } from './Fields';
-import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName } from '../primitives';
+import { MenuButton } from './MenuButton';
+import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
@@ -114,13 +117,17 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
                   <Text style={[styles.folderLabel, { color: t.textSecondary }]} numberOfLines={1}>
                     {f.title}
                   </Text>
+                  <LibraryMenu kind="folder" id={f.id} title={f.title || 'Untitled Folder'} onNavigate={onNavigate} />
                 </View>
               );
             }
             if (row.kind !== 'project') return null;
             const p = index.db.projects[row.projectId];
             const info = index.projectInfo(p.id);
-            return item(
+            return (
+              <View key={row.key} style={styles.libraryRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {item(
               row.key,
               `/project/${p.id}`,
               p.title || 'Untitled Project',
@@ -128,6 +135,10 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
               info.overdue ? t.overdue : t.perspective.projects,
               info.availableCount ? { n: info.availableCount } : null,
               row.depth,
+                  )}
+                </View>
+                <LibraryMenu kind="project" id={p.id} title={p.title || 'Untitled Project'} onNavigate={onNavigate} />
+              </View>
             );
           })}
         </>
@@ -135,6 +146,83 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
       <SectionHeader id="section:tools" label="TOOLS" open={toolsOpen} inset={!compact} />
       {toolsOpen && item('tool:notes', '/notes', 'Notes', 'document-text-outline', t.accent, noteCount ? { n: noteCount } : null)}
     </View>
+  );
+}
+
+/** The ⋯ menu on a project or folder in the library. */
+function LibraryMenu({ kind, id, title, onNavigate }: { kind: 'project' | 'folder'; id: string; title: string; onNavigate?: () => void }) {
+  const wide = useIsWide();
+  const path = usePathname();
+  const focus = useStore((s) => s.focus);
+  const [naming, setNaming] = useState<null | 'rename' | 'newProject'>(null);
+  const s = useStore.getState;
+  const focusedOnThis =
+    !!focus &&
+    (kind === 'project'
+      ? focus.folderIds.length === 0 && focus.projectIds.length === 1 && focus.projectIds[0] === id
+      : focus.projectIds.length === 0 && focus.folderIds.length === 1 && focus.folderIds[0] === id);
+  const toggleFocus = () =>
+    s().setFocus(
+      focusedOnThis
+        ? null
+        : { projectIds: kind === 'project' ? [id] : [], folderIds: kind === 'folder' ? [id] : [], includeInbox: focus?.includeInbox ?? true },
+    );
+
+  const items =
+    kind === 'project'
+      ? [
+          {
+            label: 'Project info',
+            icon: 'information-circle-outline' as const,
+            onPress: () => {
+              onNavigate?.();
+              openProjectInfo(id, wide);
+            },
+          },
+          { label: focusedOnThis ? 'Leave focus' : 'Focus on this project', icon: 'scan-outline' as const, onPress: toggleFocus },
+          { label: 'Mark reviewed', icon: 'checkmark-circle-outline' as const, onPress: () => s().commit((db) => ops.markReviewed(db, id)) },
+          { label: 'Rename…', icon: 'create-outline' as const, onPress: () => setNaming('rename') },
+          {
+            label: 'Delete project…',
+            icon: 'trash-outline' as const,
+            destructive: true,
+            onPress: () => void deleteProjectAsk(id, { openPath: path }),
+          },
+        ]
+      : [
+          { label: 'New project in folder…', icon: 'add-circle-outline' as const, onPress: () => setNaming('newProject') },
+          { label: focusedOnThis ? 'Leave focus' : 'Focus on this folder', icon: 'scan-outline' as const, onPress: toggleFocus },
+          { label: 'Rename…', icon: 'create-outline' as const, onPress: () => setNaming('rename') },
+          {
+            label: 'Delete folder…',
+            icon: 'trash-outline' as const,
+            destructive: true,
+            onPress: async () => {
+              if (!(await confirm('Delete folder?', `“${title}” is deleted; its projects and sub-folders move up a level. You can undo it until the app restarts.`, 'Delete', true))) return;
+              s().commit((db) => ops.deleteFolder(db, id));
+            },
+          },
+        ];
+
+  return (
+    <>
+      <MenuButton label={`Actions for ${title}`} items={items} />
+      <NameModal
+        visible={naming !== null}
+        title={naming === 'newProject' ? `New project in ${title}` : kind === 'project' ? 'Rename project' : 'Rename folder'}
+        initial={naming === 'rename' ? title : ''}
+        confirmLabel={naming === 'newProject' ? 'Create' : 'Save'}
+        onClose={() => setNaming(null)}
+        onSubmit={(name) => {
+          if (naming === 'newProject') {
+            const pid = s().addProject({ title: name, folderId: id });
+            onNavigate?.();
+            router.push({ pathname: '/project/[id]', params: { id: pid } });
+          } else if (kind === 'project') s().commit((db) => ops.updateProject(db, id, { title: name }));
+          else s().commit((db) => ops.updateFolder(db, id, { title: name }));
+        }}
+      />
+    </>
   );
 }
 
@@ -361,6 +449,7 @@ const styles = StyleSheet.create({
   menu: { width: '100%', maxWidth: 280, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingVertical: 12 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingBottom: 2 },
-  folderLabel: { fontSize: font.small, fontWeight: '600' },
+  folderLabel: { fontSize: font.small, fontWeight: '600', flex: 1 },
+  libraryRow: { flexDirection: 'row', alignItems: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
 });

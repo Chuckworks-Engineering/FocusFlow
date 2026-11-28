@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore';
 jest.setTimeout(30000);
 
 async function boot(url = '/inbox') {
-  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false });
+  useStore.setState({ hydrated: false, past: [], future: [], collapsed: {}, searchQuery: '', drawerOpen: false, quickEntryOpen: false, focus: null });
   const r = await renderRouter('./src/app', { initialUrl: url });
   await act(async () => {
     await useStore.getState().hydrate();
@@ -135,4 +135,96 @@ test('Today lists overdue, due today and flagged actions; adding there flags; th
   const today = await screen.findAllByText('Today');
   expect(today.length).toBeGreaterThan(0);
   expect(r.getPathname()).toBe('/today');
+});
+
+test.each([
+  ['/inbox', '/inbox'],
+  ['/today', '/today'],
+  ['/forecast', '/forecast'],
+])('launcher shortcut link %s opens %s', async (url, path) => {
+  const r = await boot(url);
+  expect(r.getPathname()).toBe(path);
+});
+
+test('the “New action” launcher shortcut (focusflow://new) opens Quick Entry over the Inbox', async () => {
+  useStore.setState({ quickEntryOpen: false });
+  const r = await boot('/new');
+  expect(await screen.findByPlaceholderText('What do you need to do?')).toBeOnTheScreen();
+  expect(useStore.getState().quickEntryOpen).toBe(true);
+  expect(r.getPathname()).toBe('/inbox');
+});
+
+test('library ⋯ menus: rename a folder, new project in a folder, focus, delete a project (after confirming)', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    const buttons = args[2] as { text: string; onPress?: () => void }[];
+    buttons.find((b) => b.text === 'Delete')?.onPress?.();
+  });
+  const r = await boot('/inbox');
+  const db = () => useStore.getState().db;
+  const work = Object.values(db().folders).find((f) => f.title === 'Work')!;
+
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(screen.getByLabelText('Actions for Work'));
+  await fireEvent.press(await screen.findByLabelText('Rename…'));
+  await fireEvent.changeText(await screen.findByDisplayValue('Work'), 'Job');
+  await fireEvent.press(screen.getByText('Save'));
+  expect(db().folders[work.id].title).toBe('Job');
+
+  await fireEvent.press(screen.getByLabelText('Actions for Job'));
+  await fireEvent.press(await screen.findByLabelText('New project in folder…'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Name'), 'Hiring');
+  await fireEvent.press(screen.getByText('Create'));
+  const hiring = Object.values(db().projects).find((p) => p.title === 'Hiring')!;
+  expect(hiring.folderId).toBe(work.id);
+  expect(r.getPathname()).toBe(`/project/${hiring.id}`);
+  // A project screen shows ← rather than ☰: go back to the Inbox.
+  await act(async () => require('expo-router').router.replace('/inbox'));
+
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(await screen.findByLabelText('Actions for Household'));
+  await fireEvent.press(await screen.findByLabelText('Focus on this project'));
+  const household = Object.values(db().projects).find((p) => p.title === 'Household')!;
+  expect(useStore.getState().focus).toMatchObject({ projectIds: [household.id], folderIds: [] });
+  await act(async () => useStore.getState().setFocus(null));
+
+  await fireEvent.press(screen.getByLabelText('Open menu'));
+  await fireEvent.press(await screen.findByLabelText('Actions for Spring cleaning'));
+  await fireEvent.press(await screen.findByLabelText('Delete project…'));
+  expect(alert).toHaveBeenCalled();
+  expect(Object.values(db().projects).some((p) => p.title === 'Spring cleaning')).toBe(false);
+  alert.mockRestore();
+});
+
+test('a project can be deleted from its own ⋯ menu and from Project info, after confirming', async () => {
+  const { Alert } = require('react-native');
+  let answer = 'Cancel';
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+    const buttons = args[2] as { text: string; onPress?: () => void }[];
+    buttons.find((b) => b.text === answer)?.onPress?.();
+  });
+  const r = await boot('/inbox');
+  const { router } = require('expo-router');
+  const projectId = (title: string) => Object.values(useStore.getState().db.projects).find((p) => p.title === title)?.id;
+
+  const household = projectId('Household')!;
+  await act(async () => router.push(`/project/${household}`));
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Delete project…'));
+  expect(alert.mock.calls[0][1]).toMatch(/and its \d+ actions/);
+  expect(projectId('Household')).toBe(household); // cancelled
+
+  answer = 'Delete';
+  await fireEvent.press(screen.getByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Delete project…'));
+  expect(projectId('Household')).toBeUndefined();
+  expect(r.getPathname()).toBe('/projects');
+  expect(await screen.findByText('Deleted project “Household”')).toBeOnTheScreen();
+
+  const report = projectId('Quarterly report')!;
+  await act(async () => router.push(`/project-info/${report}`));
+  await fireEvent.press(await screen.findByText('Delete project and its actions'));
+  expect(projectId('Quarterly report')).toBeUndefined();
+  expect(r.getPathname()).toBe('/projects');
+  alert.mockRestore();
 });
