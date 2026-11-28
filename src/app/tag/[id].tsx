@@ -55,6 +55,7 @@ export default function TagScreen() {
       <Outline
         index={index}
         sections={sections}
+        add={{ tagIds: tagId ? [tagId] : [] }}
         empty={{ icon: 'pricetag-outline', title: 'No actions', message: 'Nothing here matches the current view.' }}
       />
       {tag && (

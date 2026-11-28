@@ -108,6 +108,7 @@ export default function ProjectScreen() {
       <Outline
         index={index}
         sections={sections}
+        add={{ projectId: p.id }}
         empty={{ icon: 'list-outline', title: 'No actions', message: 'Add the next physical, visible action that moves this project forward.' }}
       />
     </Screen>

@@ -71,3 +71,28 @@ test('view headers: a count, a help sheet, and a sort menu that reorders and is 
   const rendered = screen.getAllByText(/Call the dentist|Look into standing desks/).map((n) => n.props.children);
   expect(rendered.indexOf('Call the dentist')).toBeLessThan(rendered.indexOf('Look into standing desks'));
 });
+
+test('the “Add action…” row adds into the current list, accepts shorthand, and is ready for the next one', async () => {
+  await boot('/inbox');
+  const input = await screen.findByLabelText('Add action');
+  await fireEvent.changeText(input, 'Buy stamps #errands');
+  await fireEvent(input, 'submitEditing');
+  const added = Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Buy stamps')!;
+  expect(added.projectId).toBeNull();
+  expect(added.tagIds.map((id) => useStore.getState().db.tags[id].title)).toEqual(['Errands']);
+  expect(screen.getByLabelText('Add action').props.value).toBe('');
+
+  const { router } = require('expo-router');
+  const project = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Household')!;
+  await act(async () => router.push(`/project/${project.id}`));
+  const inProject = (await screen.findAllByLabelText('Add action')).pop()!;
+  await fireEvent.changeText(inProject, 'Fix the tap');
+  await fireEvent(inProject, 'submitEditing');
+  expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Fix the tap')!.projectId).toBe(project.id);
+
+  await act(async () => router.push('/flagged'));
+  const inFlagged = (await screen.findAllByLabelText('Add action')).pop()!;
+  await fireEvent.changeText(inFlagged, 'Urgent thing');
+  await fireEvent(inFlagged, 'submitEditing');
+  expect(Object.values(useStore.getState().db.tasks).find((x) => x.title === 'Urgent thing')!.flagged).toBe(true);
+});

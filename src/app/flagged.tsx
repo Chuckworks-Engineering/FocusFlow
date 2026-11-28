@@ -27,6 +27,7 @@ export default function Flagged() {
       actions={<IconButton name="add" label="New flagged action" onPress={() => useStore.getState().addTask({ flagged: true })} color={t.accent} />}
     >
       <Outline
+        add={{ flagged: true }}
         index={index}
         sections={sections}
         empty={{ icon: 'flag-outline', title: 'Nothing flagged', message: 'Flag the actions that matter most right now. Flagging a project flags everything inside it.' }}
