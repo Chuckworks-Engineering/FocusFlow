@@ -13,6 +13,6 @@ module.exports = ({ config }) => {
     ...config,
     version,
     android: { ...config.android, versionCode },
-    plugins: [...(config.plugins ?? []), './plugins/withReleaseSigning', './plugins/withAppShortcuts'],
+    plugins: [...(config.plugins ?? []), './plugins/withReleaseSigning', './plugins/withAppShortcuts', './plugins/withDisplayMetricsFix'],
   };
 };
