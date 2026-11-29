@@ -6,6 +6,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ### Added
 - **Anytime** perspective: available actions without a due date, grouped by project, for when you have a moment. Keyboard shortcut **9**.
+- **Drag actions onto a project in the sidebar** (wide screens), or onto Inbox, to move them there. A multi-selection moves together; each drop is one Undo step.
 - **Someday** perspective: projects On Hold and actions tagged *Someday* (any tag starting with "Someday", such as *Someday/Maybe*). Adding there tags the action. Keyboard shortcut **0**.
 
 ## 1.6.0 — 2026-11-28
