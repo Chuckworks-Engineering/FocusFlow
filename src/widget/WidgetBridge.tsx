@@ -7,6 +7,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { FocusFlowWidget } from '../../modules/focusflow-widget';
+import * as ops from '../domain/ops';
 import { buildIndex } from '../domain/status';
 import type { Database } from '../domain/types';
 import { widgetData } from '../domain/widget';
@@ -33,6 +34,28 @@ export async function updateWidget(db: Database, now = new Date()): Promise<bool
   }
 }
 
+/**
+ * Completes the actions ticked in the widget since the last time (the widget can't run the
+ * app's code, so it queues them). One undo step, with a message. Returns how many were completed.
+ */
+export async function applyWidgetCompletions(): Promise<number> {
+  if (!FocusFlowWidget?.takeCompleted) return 0;
+  let ids: string[] = [];
+  try {
+    ids = await FocusFlowWidget.takeCompleted();
+  } catch (e) {
+    console.warn('FocusFlow: could not read completions from the widget', e);
+    return 0;
+  }
+  const s = useStore.getState();
+  const open = ids.filter((id) => s.db.tasks[id] && !s.db.tasks[id].completedAt && !s.db.tasks[id].droppedAt);
+  if (!open.length) return 0;
+  s.commit((db) => ops.completeIds(db, open));
+  const first = s.db.tasks[open[0]]?.title || 'Untitled';
+  s.notify(open.length === 1 ? `Completed “${first}” (from the widget)` : `Completed ${open.length} actions from the widget`);
+  return open.length;
+}
+
 /** For tests. */
 export function resetWidgetBridge() {
   lastSent = null;
@@ -45,14 +68,20 @@ export function WidgetBridge() {
     const run = () => {
       updateWidget(useStore.getState().db).catch(() => {});
     };
-    run();
+    // Actions ticked in the widget first, so the data sent back already has them completed.
+    const refresh = () => {
+      applyWidgetCompletions()
+        .catch(() => 0)
+        .then(run);
+    };
+    refresh();
     const unsub = useStore.subscribe((s, prev) => {
       if (s.db === prev.db) return;
       clearTimeout(timer);
       timer = setTimeout(run, WIDGET_DEBOUNCE_MS);
     });
     const app = AppState.addEventListener('change', (state) => {
-      if (state === 'active') run();
+      if (state === 'active') refresh();
     });
     return () => {
       clearTimeout(timer);

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { formatRelative, fromISO } from '../../domain/dates';
 import * as ops from '../../domain/ops';
-import { folderPath, tagPath } from '../../domain/perspectives';
+import { folderChoices, folderPath, tagPath } from '../../domain/perspectives';
 import { parseEstimate } from '../../domain/quickEntry';
 import type { Index } from '../../domain/status';
 import type { ID, ProjectStatus, ProjectType, Task } from '../../domain/types';
@@ -14,6 +14,7 @@ import { CommitInput, DateField, PickerField, type PickerItem, RepeatField } fro
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from './Rows';
 import { BatchInspector, useSelectionTargets } from './Selection';
 import { deleteProjectAsk } from '../projectActions';
+import { lastChange } from '../../domain/sync/replica';
 
 function useCommit() {
   return useStore.getState().commit;
@@ -112,19 +113,39 @@ function EstimateField({ value, onChange }: { value: number | null; onChange: (v
   );
 }
 
-function Timestamps({ item }: { item: { createdAt: string; modifiedAt: string; completedAt: string | null; droppedAt: string | null } }) {
+function Timestamps({
+  item,
+  record,
+}: {
+  item: { createdAt: string; modifiedAt: string; completedAt: string | null; droppedAt: string | null };
+  /** Which record this is, to say which device changed it last (with more than one device). */
+  record?: { collection: 'tasks' | 'projects'; id: ID };
+}) {
   const t = useTheme();
   const now = new Date();
+  const sync = useStore((s) => s.sync);
+  const devices = useStore((s) => s.db.devices);
   const line = (label: string, v: string | null) =>
     v ? (
       <Text style={{ color: t.textTertiary, fontSize: font.small - 1 }}>
         {label} {formatRelative(new Date(v), now)}
       </Text>
     ) : null;
+  // "Changed on Pixel 8 · Today 9:41 AM": only worth saying once more than one device edits this data.
+  const last = record && sync && Object.keys(devices ?? {}).length > 1 ? lastChange(sync, record.collection, record.id) : null;
+  const deviceName = last ? devices[last.device]?.name || 'another device' : null;
+  const mine = last?.device === sync?.deviceId;
   return (
     <View style={{ gap: 2, marginTop: space.md }}>
       {line('Added', item.createdAt)}
-      {line('Modified', item.modifiedAt)}
+      {last ? (
+        <Text style={{ color: t.textTertiary, fontSize: font.small - 1 }}>
+          Changed on {deviceName}
+          {mine ? ' (this device)' : ''} · {formatRelative(last.at, now)}
+        </Text>
+      ) : (
+        line('Modified', item.modifiedAt)
+      )}
       {line('Completed', item.completedAt)}
       {line('Dropped', item.droppedAt)}
     </View>
@@ -204,9 +225,10 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         valueIcon={project ? 'folder-outline' : 'file-tray-outline'}
         onPick={(pid) => commit((db) => ops.moveTask(db, taskId, { projectId: pid, parentId: null }))}
         createNoun="project"
-        onCreate={(title) =>
+        createIn={folderChoices(index)}
+        onCreate={(title, folderId) =>
           commit((db) => {
-            const [next, pid] = ops.createProject(db, { title });
+            const [next, pid] = ops.createProject(db, { title, folderId });
             return ops.moveTask(next, taskId, { projectId: pid, parentId: null });
           })
         }
@@ -261,7 +283,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
       </View>
 
       <Divider />
-      <Timestamps item={task} />
+      <Timestamps item={task} record={{ collection: 'tasks', id: taskId }} />
       <View style={{ marginTop: space.lg, alignSelf: 'flex-start' }}>
         <Button
           title="Delete action"
@@ -387,7 +409,7 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
         <CommitInput key={`pnote-${projectId}`} multiline value={p.note} placeholder="Add a note" onCommit={(note) => update({ note })} />
       </View>
       <Divider />
-      <Timestamps item={p} />
+      <Timestamps item={p} record={{ collection: 'projects', id: projectId }} />
       <View style={{ marginTop: space.lg, alignSelf: 'flex-start' }}>
         <Button
           title="Delete project and its actions"

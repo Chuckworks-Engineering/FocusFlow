@@ -34,12 +34,67 @@ object TodayWidget {
   private val rowIds = intArrayOf(R.id.focusflow_widget_row0, R.id.focusflow_widget_row1, R.id.focusflow_widget_row2, R.id.focusflow_widget_row3, R.id.focusflow_widget_row4)
   private val titleIds = intArrayOf(R.id.focusflow_widget_row0_title, R.id.focusflow_widget_row1_title, R.id.focusflow_widget_row2_title, R.id.focusflow_widget_row3_title, R.id.focusflow_widget_row4_title)
   private val detailIds = intArrayOf(R.id.focusflow_widget_row0_detail, R.id.focusflow_widget_row1_detail, R.id.focusflow_widget_row2_detail, R.id.focusflow_widget_row3_detail, R.id.focusflow_widget_row4_detail)
+  private val checkIds = intArrayOf(R.id.focusflow_widget_row0_check, R.id.focusflow_widget_row1_check, R.id.focusflow_widget_row2_check, R.id.focusflow_widget_row3_check, R.id.focusflow_widget_row4_check)
+  private const val KEY_COMPLETED = "completed"
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   fun save(context: Context, json: String) {
+    // Actions ticked in the widget but not yet completed in the app stay hidden.
+    val shown = try {
+      withoutItems(JSONObject(json), pending(context)).toString()
+    } catch (e: Exception) {
+      json
+    }
     // "today" held the data before the widget had an Inbox tab.
-    prefs(context).edit().putString(KEY_DATA, json).remove("today").apply()
+    prefs(context).edit().putString(KEY_DATA, shown).remove("today").apply()
+  }
+
+  /** Ids of actions ticked in the widget that the app hasn't completed yet. */
+  private fun pending(context: Context): Set<String> = prefs(context).getStringSet(KEY_COMPLETED, emptySet()) ?: emptySet()
+
+  /**
+   * Ticked in the widget: remember it for the app (which completes it, through its usual rules
+   * and sync, when it next starts or comes to the front) and hide it from every widget now.
+   */
+  fun markCompleted(context: Context, taskId: String) {
+    val ids = pending(context) + taskId
+    val p = prefs(context)
+    val edit = p.edit().putStringSet(KEY_COMPLETED, HashSet(ids))
+    p.getString(KEY_DATA, null)?.let { raw ->
+      try {
+        edit.putString(KEY_DATA, withoutItems(JSONObject(raw), ids).toString())
+      } catch (e: Exception) {
+        // Unreadable data: leave it; the app replaces it on its next update.
+      }
+    }
+    edit.apply()
+    updateAll(context)
+  }
+
+  /** The ticked ids, cleared: the app is about to complete them. */
+  fun takeCompleted(context: Context): List<String> {
+    val ids = pending(context).toList()
+    if (ids.isNotEmpty()) prefs(context).edit().remove(KEY_COMPLETED).apply()
+    return ids
+  }
+
+  /** The data without the given actions in either list (counts adjusted). */
+  private fun withoutItems(data: JSONObject, ids: Set<String>): JSONObject {
+    if (ids.isEmpty()) return data
+    for (name in listOf(TODAY, INBOX)) {
+      val list = data.optJSONObject(name) ?: continue
+      val items = list.optJSONArray("items") ?: continue
+      val kept = org.json.JSONArray()
+      var removed = 0
+      for (i in 0 until items.length()) {
+        val item = items.getJSONObject(i)
+        if (item.optString("id") in ids) removed++ else kept.put(item)
+      }
+      list.put("items", kept)
+      list.put("count", maxOf(0, list.optInt("count") - removed))
+    }
+    return data
   }
 
   /** Which list a widget shows (Today by default). */
@@ -110,6 +165,7 @@ object TodayWidget {
         context.getColor(if (item.optBoolean("overdue")) R.color.focusflow_widget_overdue else R.color.focusflow_widget_text_secondary),
       )
       views.setOnClickPendingIntent(rowIds[i], link(context, "$scheme://task/${Uri.encode(item.optString("id"))}", 10 + i))
+      views.setOnClickPendingIntent(checkIds[i], complete(context, item.optString("id")))
     }
 
     val message = when {
@@ -141,6 +197,17 @@ object TodayWidget {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
+  /** Completes an action from the widget (see markCompleted). */
+  private fun complete(context: Context, taskId: String): PendingIntent {
+    val intent = Intent(context, TodayWidgetProvider::class.java).apply {
+      action = TodayWidgetProvider.ACTION_COMPLETE
+      // The data makes each action's intent distinct (extras alone don't).
+      data = Uri.parse("focusflow-widget://complete/${Uri.encode(taskId)}")
+      putExtra(TodayWidgetProvider.EXTRA_TASK_ID, taskId)
+    }
+    return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
   /** Switches one widget to a list, without opening the app. */

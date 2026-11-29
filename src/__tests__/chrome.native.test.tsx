@@ -260,3 +260,15 @@ test('a project can be deleted from its own ⋯ menu and from Project info, afte
   expect(r.getPathname()).toBe('/projects');
   alert.mockRestore();
 });
+
+test('folders also fold on the Projects screen, sharing the sidebar’s remembered state', async () => {
+  const r = await boot('/projects');
+  expect(r.getPathname()).toBe('/projects');
+  expect(await screen.findByText('Spring cleaning')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Collapse folder Personal'));
+  expect(screen.queryByText('Spring cleaning')).toBeNull();
+  const personal = Object.values(useStore.getState().db.folders).find((f) => f.title === 'Personal')!;
+  expect(useStore.getState().collapsed[`folder:${personal.id}`]).toBe(true);
+  await fireEvent.press(screen.getByLabelText('Expand folder Personal'));
+  expect(await screen.findByText('Spring cleaning')).toBeOnTheScreen();
+});

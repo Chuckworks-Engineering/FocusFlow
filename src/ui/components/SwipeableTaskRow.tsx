@@ -1,17 +1,46 @@
 /**
- * Swipe actions on an action row (Android): swipe right to complete (a full
- * swipe completes; let go early to cancel), swipe left for Flag, Defer
- * (until tomorrow) and Delete. Off while selecting. Everything here is also
- * in the ⋯ menu, so it stays reachable without swiping.
+ * Swipe actions on an action row (Android). A full swipe to the right does one action (Complete
+ * by default; let go early to cancel); a swipe to the left reveals buttons (Flag, Tomorrow and
+ * Delete by default). Both are chosen in Settings → Swipe actions (per device). Off while
+ * selecting. Everything here is also in the ⋯ menu, so it stays reachable without swiping.
  */
 import { type ReactNode, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods, SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { SWIPE_LABELS, type SwipeActionId } from '../../domain/swipe';
 import type { ID } from '../../domain/types';
 import { useStore } from '../../store/useStore';
 import { Icon, type IconName } from '../primitives';
 import { font, useTheme } from '../theme';
-import { completeAction, deferToTomorrowAction, deleteAction, toggleFlagAction } from '../taskQuickActions';
+import { completeAction, deferToTomorrowAction, deleteAction, dueTodayAction, moreAction, toggleFlagAction } from '../taskQuickActions';
+import type { Theme } from '../theme';
+
+const RUN: Record<SwipeActionId, (id: ID) => void> = {
+  complete: completeAction,
+  flag: toggleFlagAction,
+  tomorrow: deferToTomorrowAction,
+  dueToday: dueTodayAction,
+  more: moreAction,
+  delete: deleteAction,
+};
+
+/** Icon, label and colour of a swipe action for this row. */
+function look(id: SwipeActionId, t: Theme, row: { flagged: boolean; completed: boolean }): { icon: IconName; label: string; color: string } {
+  switch (id) {
+    case 'complete':
+      return { icon: row.completed ? 'arrow-undo' : 'checkmark', label: row.completed ? 'Not done' : 'Complete', color: t.accent };
+    case 'flag':
+      return { icon: row.flagged ? 'flag-outline' : 'flag', label: row.flagged ? 'Unflag' : 'Flag', color: t.flag };
+    case 'tomorrow':
+      return { icon: 'time-outline', label: SWIPE_LABELS.tomorrow, color: t.perspective.inbox };
+    case 'dueToday':
+      return { icon: 'calendar-outline', label: SWIPE_LABELS.dueToday, color: t.perspective.today };
+    case 'more':
+      return { icon: 'ellipsis-horizontal', label: 'More', color: t.textSecondary };
+    case 'delete':
+      return { icon: 'trash-outline', label: SWIPE_LABELS.delete, color: t.overdue };
+  }
+}
 
 const ACTION_WIDTH = 74;
 
@@ -39,6 +68,7 @@ export function SwipeableTaskRow({
   const t = useTheme();
   const selecting = useStore((s) => s.selecting);
   const editing = useStore((s) => s.focusTaskId === taskId);
+  const swipe = useStore((s) => s.swipe);
   const ref = useRef<SwipeableMethods>(null);
   // The buttons stay laid out (the swipe measures them) but are only visible while a swipe is under
   // way, so nothing shows around a resting row's rounded corners.
@@ -66,21 +96,29 @@ export function SwipeableTaskRow({
       onSwipeableOpenStartDrag={() => setRevealed(true)}
       onSwipeableClose={() => setRevealed(false)}
       onSwipeableWillOpen={(direction) => {
-        if (direction === SwipeDirection.RIGHT) run(completeAction)();
+        if (direction === SwipeDirection.RIGHT) run(RUN[swipe.right])();
       }}
-      renderLeftActions={() => (
-        <View style={[styles.complete, { backgroundColor: t.accent }, !revealed && styles.hidden]}>
-          <Icon name={completed ? 'arrow-undo' : 'checkmark'} size={22} color="#fff" />
-          <Text style={styles.buttonText}>{completed ? 'Not done' : 'Complete'}</Text>
-        </View>
-      )}
-      renderRightActions={() => (
-        <View style={[styles.actions, !revealed && styles.hidden]}>
-          <SwipeButton icon={flagged ? 'flag-outline' : 'flag'} label={flagged ? 'Unflag' : 'Flag'} color={t.flag} onPress={run(toggleFlagAction)} />
-          <SwipeButton icon="time-outline" label="Tomorrow" color={t.perspective.inbox} onPress={run(deferToTomorrowAction)} />
-          <SwipeButton icon="trash-outline" label="Delete" color={t.overdue} onPress={run(deleteAction)} />
-        </View>
-      )}
+      renderLeftActions={() => {
+        const a = look(swipe.right, t, { flagged, completed });
+        return (
+          <View style={[styles.complete, { backgroundColor: a.color }, !revealed && styles.hidden]}>
+            <Icon name={a.icon} size={22} color="#fff" />
+            <Text style={styles.buttonText}>{a.label}</Text>
+          </View>
+        );
+      }}
+      renderRightActions={
+        swipe.left.length
+          ? () => (
+              <View style={[styles.actions, { width: ACTION_WIDTH * swipe.left.length }, !revealed && styles.hidden]}>
+                {swipe.left.map((id) => {
+                  const a = look(id, t, { flagged, completed });
+                  return <SwipeButton key={id} icon={a.icon} label={a.label} color={a.color} onPress={run(RUN[id])} />;
+                })}
+              </View>
+            )
+          : undefined
+      }
     >
       {children}
     </Swipeable>
@@ -89,7 +127,7 @@ export function SwipeableTaskRow({
 
 const styles = StyleSheet.create({
   complete: { width: 110, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  actions: { flexDirection: 'row', width: ACTION_WIDTH * 3 },
+  actions: { flexDirection: 'row' },
   button: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 2 },
   buttonText: { color: '#fff', fontSize: font.tiny, fontWeight: '600' },
   hidden: { opacity: 0 },

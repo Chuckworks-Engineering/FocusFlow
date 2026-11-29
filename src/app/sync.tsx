@@ -5,7 +5,10 @@ import { cryptoAvailable } from '../domain/sync/crypto';
 import { changeSyncPassphrase, defaultDeviceName, disconnectSync, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
 import { kdfImplementation } from '../sync/platformCrypto';
 import { confirm } from '../ui/confirm';
+import { CommitInput } from '../ui/components/Fields';
 import { Screen } from '../ui/components/Screen';
+import * as ops from '../domain/ops';
+import { useStore } from '../store/useStore';
 import { Button, FieldLabel, noOutline, Segmented } from '../ui/primitives';
 import { font, radius, space, useTheme } from '../ui/theme';
 
@@ -243,6 +246,7 @@ function Connected() {
           {config.kind === 'webdav' ? 'WebDAV folder' : 'FocusFlow server'}: {config.url} (as {config.username})
         </Help>
         <Help>This device syncs automatically when it opens, a few seconds after you make changes, and every minute while it’s open.</Help>
+        <DeviceNameField />
         <View style={styles.buttons}>
           <Button title="Sync now" kind="primary" icon="sync-outline" disabled={phase === 'syncing'} onPress={() => void syncNow()} />
           <Button title="Change passphrase…" icon="key-outline" onPress={() => setChanging((c) => !c)} />
@@ -323,6 +327,25 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
     <View style={[styles.card, { borderColor: t.border, backgroundColor: t.surface }]}>
       <Text style={[styles.cardTitle, { color: t.text }]}>{title}</Text>
       <View style={{ gap: space.md }}>{children}</View>
+    </View>
+  );
+}
+
+/** This device's name, shown on your other devices as where a change was made ("Changed on …"). */
+function DeviceNameField() {
+  const deviceId = useStore((s) => s.sync?.deviceId);
+  const name = useStore((s) => (s.sync ? s.db.devices[s.sync.deviceId]?.name : undefined));
+  if (!deviceId) return null;
+  return (
+    <View style={{ gap: 4 }}>
+      <FieldLabel>This device’s name</FieldLabel>
+      <CommitInput
+        key={`device-${deviceId}`}
+        value={name ?? ''}
+        placeholder={defaultDeviceName()}
+        onCommit={(v) => useStore.getState().commit((db) => ops.setDevice(db, deviceId, { name: v, platform: Platform.OS }))}
+      />
+      <Help>Shown with your changes on your other devices (“Changed on {name || defaultDeviceName()}”).</Help>
     </View>
   );
 }

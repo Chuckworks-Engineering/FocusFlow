@@ -31,6 +31,20 @@ export function deferToTomorrowAction(id: ID, now = new Date()) {
   s.notify(`Deferred ${name(task.title)} until tomorrow`);
 }
 
+export function dueTodayAction(id: ID, now = new Date()) {
+  const s = useStore.getState();
+  const task = s.db.tasks[id];
+  if (!task) return;
+  const dueDate = toISO(withTime(startOfDay(now), s.db.settings.defaultDueTime));
+  s.commit((db) => ops.updateTask(db, id, { dueDate }));
+  s.notify(`${name(task.title)} is due today`);
+}
+
+/** Opens the action's ⋯ menu (everything else: move, tags, dates…). */
+export function moreAction(id: ID) {
+  useStore.getState().setUI({ menuTaskIds: [id] });
+}
+
 export function deleteAction(id: ID) {
   const s = useStore.getState();
   const task = s.db.tasks[id];

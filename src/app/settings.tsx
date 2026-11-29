@@ -13,12 +13,14 @@ import { CommitInput } from '../ui/components/Fields';
 import { RemindersSettings } from '../ui/components/RemindersSettings';
 import { Screen } from '../ui/components/Screen';
 import { SHORTCUTS } from '../ui/components/Shortcuts';
-import { Button, FieldLabel, Segmented } from '../ui/primitives';
+import { Button, Chip, FieldLabel, Segmented } from '../ui/primitives';
+import { DEFAULT_SWIPE, MAX_LEFT_BUTTONS, SWIPE_ACTIONS, SWIPE_LABELS, toggleLeftButton } from '../domain/swipe';
 import { font, radius, space, useTheme } from '../ui/theme';
 
 export default function SettingsScreen() {
   const t = useTheme();
   const settings = useStore((s) => s.db.settings);
+  const swipe = useStore((s) => s.swipe);
   const [message, setMessage] = useState<string | null>(null);
   const s = useStore.getState();
   const syncOn = useSync((x) => !!x.config);
@@ -77,6 +79,29 @@ export default function SettingsScreen() {
             onChange={(v) => update({ defaultReviewIntervalDays: Number(v) })}
           />
         </Section>
+
+        {Platform.OS !== 'web' && (
+          <Section title="Swipe actions">
+            <Text style={[styles.help, { color: t.textSecondary }]}>
+              What swiping an action row does on this device. Everything is also in the row’s ⋯ menu.
+            </Text>
+            <FieldLabel>Swipe right (all the way)</FieldLabel>
+            <View style={styles.chips}>
+              {SWIPE_ACTIONS.map((id) => (
+                <Chip key={id} label={SWIPE_LABELS[id]} active={swipe.right === id} onPress={() => useStore.getState().setSwipe({ ...swipe, right: id })} />
+              ))}
+            </View>
+            <FieldLabel>{`Swipe left: up to ${MAX_LEFT_BUTTONS} buttons`}</FieldLabel>
+            <View style={styles.chips}>
+              {SWIPE_ACTIONS.map((id) => (
+                <Chip key={id} label={SWIPE_LABELS[id]} active={swipe.left.includes(id)} onPress={() => useStore.getState().setSwipe(toggleLeftButton(swipe, id))} />
+              ))}
+            </View>
+            <View style={styles.buttons}>
+              <Button title="Restore defaults" onPress={() => useStore.getState().setSwipe(DEFAULT_SWIPE)} />
+            </View>
+          </Section>
+        )}
 
         <Section title="Sync">
           <Text style={[styles.help, { color: t.textSecondary }]}>
@@ -170,6 +195,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: font.heading, fontWeight: '700', marginBottom: space.md },
   row: { flexDirection: 'row', gap: space.md },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   help: { fontSize: font.small, lineHeight: 19 },
   shortcut: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   key: { minWidth: 150, fontSize: font.small, fontWeight: '600', borderWidth: StyleSheet.hairlineWidth, borderRadius: 5, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },

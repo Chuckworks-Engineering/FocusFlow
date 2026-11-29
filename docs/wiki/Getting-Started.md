@@ -41,7 +41,7 @@ Tap a project's name at the top of its screen to rename it; press Enter (or tap 
 
 ## Moving actions to a new project
 
-**Move to project…** (in an action's ⋯ menu, the selection bar's More, Process, and the Project field in an action's details) lists your projects. If the one you want doesn't exist yet, type its name and choose **New project “…”**: FocusFlow creates it at the top level of Projects and moves the action there in one step you can undo. Drag it into a folder later if you like. **Add tag…** works the same way for new tags.
+**Move to project…** (in an action's ⋯ menu, the selection bar's More, Process, and the Project field in an action's details) lists your projects. If the one you want doesn't exist yet, type its name and choose **New project “…”**: FocusFlow creates it and moves the action there in one step you can undo. Choose the plain **New project “…”** for the top level of Projects, or one of the rows below it to create it **in a folder** (“… in Work”). **Add tag…** works the same way for new tags.
 
 ## Rearranging by dragging
 
@@ -49,7 +49,7 @@ In the Inbox and in a project (with **Sort: Manual** and no filter typed), each 
 
 On a wide screen, you can also drag an action onto a **project in the sidebar**, or onto **Inbox**, to move it there; the target lights up and the floating row says where it's going. If the action is part of a multi-selection, the whole selection moves. Only targets you can see in the sidebar take a drop, so expand a folder or scroll the sidebar first if needed.
 
-On **Projects**, folders and projects have handles too: drag a project into another folder (or out to the top level), or move a folder with everything in it.
+On **Projects**, tap a folder's chevron to fold its projects away (the sidebar and the Projects screen share this, and it's remembered). Folders and projects have handles too: drag a project into another folder (or out to the top level), or move a folder with everything in it.
 
 Each move is one step you can **Undo**. Keyboard and menu alternatives still work: Tab / Shift-Tab and Alt+↑/↓ on the web, the inspector's arrange buttons, and **Move to project…** in the ⋯ menu.
 
@@ -62,6 +62,10 @@ On an action row:
 
 Each shows a message with **Undo**. Swipes are off while you're selecting, and they start a little way in from the screen edge so the edge swipe for the menu still works. Everything a swipe does is also in the row's **⋯** menu.
 
+**Choose what swipes do** in **Settings → Swipe actions** (on each phone): the action for a full swipe right, and up to three buttons for a swipe left, from Complete, Flag, Tomorrow, Due today, More… (opens the ⋯ menu) and Delete. **Restore defaults** brings back the ones above.
+
+**Project rows** swipe too: right marks the project **reviewed**; left shows **On Hold** (or Resume) and **Complete** (or Reopen).
+
 ## Shortcuts on the app icon (Android)
 
 Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**, **Today** and **Forecast**. Drag one onto your home screen to make it an icon of its own.
@@ -72,6 +76,7 @@ Long-press an empty spot on your home screen, choose **Widgets**, and drag **Foc
 
 - The tabs at the top switch between **Today** and **Inbox** right there on the home screen. Each widget remembers its own choice, so you can place one of each.
 - Tap the selected tab to open that list in FocusFlow, an action to open it, or **+** to add one with Quick Entry.
+- Tap the **circle** next to an action to complete it. It disappears from the widget straight away; FocusFlow records the completion (and syncs it) the next time you open the app, with an Undo.
 - The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.
 - It shows everything, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
 

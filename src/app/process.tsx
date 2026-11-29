@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { focusDatabase } from '../domain/focus';
 import * as ops from '../domain/ops';
-import { folderPath } from '../domain/perspectives';
+import { folderChoices, folderPath } from '../domain/perspectives';
 import { buildIndex } from '../domain/status';
 import type { ID, Task } from '../domain/types';
 import { useFullIndex, useStore } from '../store/useStore';
@@ -123,9 +123,10 @@ export default function ProcessInbox() {
           s.notify(`Moved “${title}” to ${index.db.projects[pid]?.title || 'project'}`);
         }}
         createNoun="project"
-        onCreate={(name) => {
+        createIn={folderChoices(index)}
+        onCreate={(name, folderId) => {
           s.commit((db) => {
-            const [next, pid] = ops.createProject(db, { title: name });
+            const [next, pid] = ops.createProject(db, { title: name, folderId });
             return ops.moveTask(next, id, { projectId: pid, parentId: null });
           });
           s.notify(`Moved “${title}” to new project ${name}`);

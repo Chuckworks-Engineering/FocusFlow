@@ -65,126 +65,201 @@
       android:id="@+id/focusflow_widget_row0"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="vertical"
-      android:paddingTop="5dp"
-      android:paddingBottom="5dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
       android:visibility="gone">
-      <TextView
-        android:id="@+id/focusflow_widget_row0_title"
-        android:layout_width="match_parent"
+      <ImageView
+        android:id="@+id/focusflow_widget_row0_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="-6dp"
+        android:contentDescription="@string/focusflow_widget_complete"
+        android:padding="7dp"
+        android:src="@drawable/focusflow_widget_check" />
+      <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text"
-        android:textSize="14sp" />
-      <TextView
-        android:id="@+id/focusflow_widget_row0_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text_secondary"
-        android:textSize="12sp" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/focusflow_widget_row0_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text"
+          android:textSize="14sp" />
+        <TextView
+          android:id="@+id/focusflow_widget_row0_detail"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text_secondary"
+          android:textSize="12sp" />
+      </LinearLayout>
     </LinearLayout>
     <LinearLayout
       android:id="@+id/focusflow_widget_row1"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="vertical"
-      android:paddingTop="5dp"
-      android:paddingBottom="5dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
       android:visibility="gone">
-      <TextView
-        android:id="@+id/focusflow_widget_row1_title"
-        android:layout_width="match_parent"
+      <ImageView
+        android:id="@+id/focusflow_widget_row1_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="-6dp"
+        android:contentDescription="@string/focusflow_widget_complete"
+        android:padding="7dp"
+        android:src="@drawable/focusflow_widget_check" />
+      <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text"
-        android:textSize="14sp" />
-      <TextView
-        android:id="@+id/focusflow_widget_row1_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text_secondary"
-        android:textSize="12sp" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/focusflow_widget_row1_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text"
+          android:textSize="14sp" />
+        <TextView
+          android:id="@+id/focusflow_widget_row1_detail"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text_secondary"
+          android:textSize="12sp" />
+      </LinearLayout>
     </LinearLayout>
     <LinearLayout
       android:id="@+id/focusflow_widget_row2"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="vertical"
-      android:paddingTop="5dp"
-      android:paddingBottom="5dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
       android:visibility="gone">
-      <TextView
-        android:id="@+id/focusflow_widget_row2_title"
-        android:layout_width="match_parent"
+      <ImageView
+        android:id="@+id/focusflow_widget_row2_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="-6dp"
+        android:contentDescription="@string/focusflow_widget_complete"
+        android:padding="7dp"
+        android:src="@drawable/focusflow_widget_check" />
+      <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text"
-        android:textSize="14sp" />
-      <TextView
-        android:id="@+id/focusflow_widget_row2_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text_secondary"
-        android:textSize="12sp" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/focusflow_widget_row2_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text"
+          android:textSize="14sp" />
+        <TextView
+          android:id="@+id/focusflow_widget_row2_detail"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text_secondary"
+          android:textSize="12sp" />
+      </LinearLayout>
     </LinearLayout>
     <LinearLayout
       android:id="@+id/focusflow_widget_row3"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="vertical"
-      android:paddingTop="5dp"
-      android:paddingBottom="5dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
       android:visibility="gone">
-      <TextView
-        android:id="@+id/focusflow_widget_row3_title"
-        android:layout_width="match_parent"
+      <ImageView
+        android:id="@+id/focusflow_widget_row3_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="-6dp"
+        android:contentDescription="@string/focusflow_widget_complete"
+        android:padding="7dp"
+        android:src="@drawable/focusflow_widget_check" />
+      <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text"
-        android:textSize="14sp" />
-      <TextView
-        android:id="@+id/focusflow_widget_row3_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text_secondary"
-        android:textSize="12sp" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/focusflow_widget_row3_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text"
+          android:textSize="14sp" />
+        <TextView
+          android:id="@+id/focusflow_widget_row3_detail"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text_secondary"
+          android:textSize="12sp" />
+      </LinearLayout>
     </LinearLayout>
     <LinearLayout
       android:id="@+id/focusflow_widget_row4"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="vertical"
-      android:paddingTop="5dp"
-      android:paddingBottom="5dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
       android:visibility="gone">
-      <TextView
-        android:id="@+id/focusflow_widget_row4_title"
-        android:layout_width="match_parent"
+      <ImageView
+        android:id="@+id/focusflow_widget_row4_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="-6dp"
+        android:contentDescription="@string/focusflow_widget_complete"
+        android:padding="7dp"
+        android:src="@drawable/focusflow_widget_check" />
+      <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text"
-        android:textSize="14sp" />
-      <TextView
-        android:id="@+id/focusflow_widget_row4_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/focusflow_widget_text_secondary"
-        android:textSize="12sp" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+          android:id="@+id/focusflow_widget_row4_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text"
+          android:textSize="14sp" />
+        <TextView
+          android:id="@+id/focusflow_widget_row4_detail"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textColor="@color/focusflow_widget_text_secondary"
+          android:textSize="12sp" />
+      </LinearLayout>
     </LinearLayout>
   </LinearLayout>
 

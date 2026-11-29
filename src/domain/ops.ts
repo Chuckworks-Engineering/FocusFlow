@@ -9,7 +9,7 @@ import { compareByOrder, positionAfterAll, positionAt } from './order';
 import { emptyGroup, pruneRule } from './customPerspectives';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
-import type { Database, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
+import type { Database, Device, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
 
 const nowISO = (now: Date) => toISO(now);
 
@@ -441,6 +441,20 @@ export function moveFolderTo(db: Database, id: ID, dest: { parentId: ID | null; 
   return { ...db, folders };
 }
 
+// ---------------------------------------------------------------- devices
+
+/** Creates or renames a device's record (a device only ever writes its own). Empty names are ignored. */
+export function setDevice(db: Database, id: ID, input: { name: string; platform: string }, now = new Date()): Database {
+  const name = input.name.trim();
+  const devices = db.devices ?? {};
+  const existing = devices[id];
+  if (!name || (existing && existing.name === name && existing.platform === input.platform)) return db;
+  const device: Device = existing
+    ? { ...existing, name, platform: input.platform, modifiedAt: nowISO(now) }
+    : { id, name, platform: input.platform, createdAt: nowISO(now), modifiedAt: nowISO(now) };
+  return { ...db, devices: { ...devices, [id]: device } };
+}
+
 // ---------------------------------------------------------------- tags
 
 export function createTag(db: Database, title: string, parentId: ID | null = null, now = new Date()): [Database, ID] {
@@ -644,6 +658,17 @@ export function deleteMany(db: Database, ids: ID[]): Database {
 }
 
 /** Moves the tasks (with their sub-tasks) to the end of a project or the Inbox, keeping their order. */
+/**
+ * Completes the given actions that exist and aren't completed or dropped yet (e.g. ticked in the
+ * home screen widget while the app wasn't running; ticking twice must not un-complete).
+ */
+export function completeIds(db: Database, ids: ID[], now = new Date()): Database {
+  return ids.reduce((acc, id) => {
+    const t = acc.tasks[id];
+    return t && !t.completedAt && !t.droppedAt ? completeTask(acc, id, now) : acc;
+  }, db);
+}
+
 export function moveMany(db: Database, ids: ID[], projectId: ID | null, now = new Date()): Database {
   return topLevelIds(db, ids).reduce((acc, id) => moveTask(acc, id, { projectId, parentId: null }, now), db);
 }
