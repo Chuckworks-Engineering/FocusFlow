@@ -2,11 +2,10 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.0.0 — 2026-11-29
 
 ### Added
 - **Attachments:** add files (photos, PDFs, anything up to 10 MB) to actions, projects and notes, or take a photo with the camera (Android). Tap to open, ⋯ to rename or remove. Actions with attachments show a paperclip. With sync on, files are encrypted and uploaded to your sync folder; other devices download a file when you open it. Removed files are kept 30 days before they're deleted.
-
 - **Calendar events in Forecast** (Android): turn on in Settings → Calendar in Forecast and choose calendars. Each day shows its events (time, title, location) above its actions, and the day strip marks days with events. Read-only: nothing is changed, stored or synced.
 
 ### Changed
