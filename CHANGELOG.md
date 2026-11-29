@@ -2,6 +2,12 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Anytime** perspective: available actions without a due date, grouped by project, for when you have a moment. Keyboard shortcut **9**.
+- **Someday** perspective: projects On Hold and actions tagged *Someday* (any tag starting with "Someday", such as *Someday/Maybe*). Adding there tags the action. Keyboard shortcut **0**.
+
 ## 1.6.0 — 2026-11-28
 
 ### Added

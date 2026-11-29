@@ -18,7 +18,7 @@ Every project has a **review interval** (weekly by default; the default for new 
 - [ ] **Review projects:** work through **Review** until it's empty.
 - [ ] **Look at Forecast** for the next two weeks: anything to prepare or defer?
 - [ ] **Check Waiting For:** follow up on anything overdue.
-- [ ] **Look at on-hold projects** (Someday/Maybe): is anything ready to activate?
+- [ ] **Look through Someday** (on-hold projects and actions tagged Someday): is anything ready to activate?
 - [ ] **Flag** the few things that matter most next week.
 - [ ] **Tidy perspectives:** remove any you didn't use.
 
