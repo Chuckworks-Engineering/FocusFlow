@@ -211,6 +211,7 @@ export function PickerModal({
   onClose,
   onCreate,
   createNoun,
+  createIn,
 }: {
   visible: boolean;
   title: string;
@@ -219,8 +220,13 @@ export function PickerModal({
   onPick: (id: string | null) => void;
   onClose: () => void;
   /** Offers "New <noun> “…”" for what's typed in the search field, when nothing has that name. */
-  onCreate?: (name: string) => void;
+  onCreate?: (name: string, inId: string | null) => void;
   createNoun?: string;
+  /**
+   * Where a new item can go (e.g. folders for a new project): one "New … in <label>" row each,
+   * after the plain one (id null). Without it, there's just the plain row.
+   */
+  createIn?: { id: string; label: string }[];
 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
@@ -238,10 +244,11 @@ export function PickerModal({
     onPick(id);
     close();
   };
-  const create = () => {
-    onCreate?.(name);
+  const create = (inId: string | null = null) => {
+    onCreate?.(name, inId);
     close();
   };
+  const createRows = canCreate ? [{ id: null as string | null, label: '' }, ...(createIn ?? [])] : [];
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <Pressable style={styles.backdrop} onPress={close}>
@@ -253,7 +260,7 @@ export function PickerModal({
             onChangeText={setQ}
             placeholder={onCreate ? `Search or create a ${createNoun ?? 'new one'}` : 'Search'}
             placeholderTextColor={t.textTertiary}
-            onSubmitEditing={() => (shown[0] ? pick(shown[0].id) : canCreate && create())}
+            onSubmitEditing={() => (shown[0] ? pick(shown[0].id) : canCreate && create(null))}
             style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }, noOutline]}
           />
           <FlatList
@@ -262,19 +269,27 @@ export function PickerModal({
             style={{ maxHeight: 380, marginTop: space.sm }}
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
-              canCreate ? (
-                <HoverPressable
-                  onPress={create}
-                  style={styles.pickRow}
-                  hoverStyle={{ backgroundColor: t.hover }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`New ${createNoun ?? 'item'} ${name}`}
-                >
-                  <Icon name="add-circle-outline" size={16} color={t.accent} />
-                  <Text style={{ color: t.accent, fontSize: font.body, flex: 1 }} numberOfLines={2}>
-                    New {createNoun ?? 'item'} “{name}”
-                  </Text>
-                </HoverPressable>
+              createRows.length ? (
+                <>
+                  {createRows.map((c) => (
+                    <HoverPressable
+                      key={c.id ?? '__top'}
+                      onPress={() => create(c.id)}
+                      style={styles.pickRow}
+                      hoverStyle={{ backgroundColor: t.hover }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`New ${createNoun ?? 'item'} ${name}${c.id ? ` in ${c.label}` : ''}`}
+                    >
+                      <Icon name="add-circle-outline" size={16} color={t.accent} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: t.accent, fontSize: font.body }} numberOfLines={2}>
+                          New {createNoun ?? 'item'} “{name}”
+                        </Text>
+                        {!!c.id && <Text style={{ color: t.textTertiary, fontSize: font.small - 1 }}>in {c.label}</Text>}
+                      </View>
+                    </HoverPressable>
+                  ))}
+                </>
               ) : undefined
             }
             renderItem={({ item }) => (
@@ -307,8 +322,9 @@ export function PickerField(props: {
   items: PickerItem[];
   selectedId: string | null;
   onPick: (id: string | null) => void;
-  onCreate?: (name: string) => void;
+  onCreate?: (name: string, inId: string | null) => void;
   createNoun?: string;
+  createIn?: { id: string; label: string }[];
 }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
@@ -334,6 +350,7 @@ export function PickerField(props: {
         onPick={props.onPick}
         onCreate={props.onCreate}
         createNoun={props.createNoun}
+        createIn={props.createIn}
         onClose={() => setOpen(false)}
       />
     </View>

@@ -7,7 +7,7 @@ import { BackHandler, Modal, Pressable, ScrollView, StyleSheet, Text, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, startOfDay, toISO, withTime } from '../../domain/dates';
 import * as ops from '../../domain/ops';
-import { folderPath, tagPath } from '../../domain/perspectives';
+import { folderChoices, folderPath, tagPath } from '../../domain/perspectives';
 import type { ID } from '../../domain/types';
 import { useFullIndex, useStore } from '../../store/useStore';
 import { openTask } from '../nav';
@@ -134,9 +134,10 @@ export function BatchActions({ ids, after }: { ids: ID[]; after: (opts: { cleare
           run((db) => ops.moveMany(db, ids, pid), `Moved ${what} to ${name}`);
         }}
         createNoun="project"
-        onCreate={(title) =>
+        createIn={folderChoices(index)}
+        onCreate={(title, folderId) =>
           run((db) => {
-            const [next, pid] = ops.createProject(db, { title });
+            const [next, pid] = ops.createProject(db, { title, folderId });
             return ops.moveMany(next, ids, pid);
           }, `Moved ${what} to new project ${title}`)
         }

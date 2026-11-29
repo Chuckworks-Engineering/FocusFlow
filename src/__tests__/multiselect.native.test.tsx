@@ -75,6 +75,19 @@ test('Move to project can create the project, and one Undo reverses both', async
   expect(task('Call the dentist').projectId).toBeNull();
 });
 
+test('Move to project can create the project inside a folder', async () => {
+  await boot('/inbox');
+  await selectTwoInboxActions();
+  await fireEvent.press(screen.getByLabelText('More actions'));
+  await fireEvent.press(await screen.findByLabelText('Move to project…'));
+  await fireEvent.changeText(await screen.findByPlaceholderText('Search or create a project'), 'Desk setup');
+  await fireEvent.press(await screen.findByLabelText('New project Desk setup in Work'));
+  const work = Object.values(useStore.getState().db.folders).find((f) => f.title === 'Work')!;
+  const created = Object.values(useStore.getState().db.projects).find((p) => p.title === 'Desk setup')!;
+  expect(created.folderId).toBe(work.id);
+  expect(task('Call the dentist').projectId).toBe(created.id);
+});
+
 test('Add tag can create the tag', async () => {
   await boot('/inbox');
   await selectTwoInboxActions();

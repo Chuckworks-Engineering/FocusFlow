@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { formatRelative, fromISO } from '../../domain/dates';
 import * as ops from '../../domain/ops';
-import { folderPath, tagPath } from '../../domain/perspectives';
+import { folderChoices, folderPath, tagPath } from '../../domain/perspectives';
 import { parseEstimate } from '../../domain/quickEntry';
 import type { Index } from '../../domain/status';
 import type { ID, ProjectStatus, ProjectType, Task } from '../../domain/types';
@@ -204,9 +204,10 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         valueIcon={project ? 'folder-outline' : 'file-tray-outline'}
         onPick={(pid) => commit((db) => ops.moveTask(db, taskId, { projectId: pid, parentId: null }))}
         createNoun="project"
-        onCreate={(title) =>
+        createIn={folderChoices(index)}
+        onCreate={(title, folderId) =>
           commit((db) => {
-            const [next, pid] = ops.createProject(db, { title });
+            const [next, pid] = ops.createProject(db, { title, folderId });
             return ops.moveTask(next, taskId, { projectId: pid, parentId: null });
           })
         }

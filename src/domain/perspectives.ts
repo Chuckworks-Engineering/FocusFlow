@@ -231,6 +231,14 @@ export function collapseLibrary(rows: Row[], collapsed: (folderId: ID) => boolea
   return { rows: visible, hiddenProjects: counts };
 }
 
+/** Active folders as places to put a new project, labelled with their path, in path order. */
+export function folderChoices(index: Index): { id: ID; label: string }[] {
+  return Object.values(index.db.folders)
+    .filter((f) => f.status === 'active')
+    .map((f) => ({ id: f.id, label: folderPath(index, f.id) ?? (f.title || 'Untitled Folder') }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function folderPath(index: Index, folderId: ID | null): string | undefined {
   const parts: string[] = [];
   let f = folderId ? index.db.folders[folderId] : undefined;
