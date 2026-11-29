@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { blockSize, type DragRow as DropRow, dropDepth, dropTarget } from '../domain/dragDrop';
 import * as ops from '../domain/ops';
-import { libraryRows, type Row } from '../domain/perspectives';
+import { collapseLibrary, libraryRows, type Row } from '../domain/perspectives';
 import type { FolderStatus, ID } from '../domain/types';
 import { useFilter, useIndex, useStore } from '../store/useStore';
 import { NameModal } from '../ui/components/Fields';
@@ -17,7 +17,12 @@ export default function Projects() {
   const t = useTheme();
   const index = useIndex();
   const filter = useFilter('projects');
-  const rows = useMemo(() => libraryRows(index, filter), [index, filter]);
+  // Folders fold here as in the sidebar (the same remembered state).
+  const collapsed = useStore((s) => s.collapsed);
+  const { rows, hiddenProjects } = useMemo(
+    () => collapseLibrary(libraryRows(index, filter), (id) => !!collapsed[`folder:${id}`]),
+    [index, filter, collapsed],
+  );
   const [naming, setNaming] = useState<null | 'project' | 'folder'>(null);
   // Folder a new project goes into (New project in folder).
   const [namingIn, setNamingIn] = useState<ID | null>(null);
@@ -87,7 +92,15 @@ export default function Projects() {
           renderItem={({ item }) => (
             <DragRow itemKey={item.key}>
               {item.kind === 'folder' ? (
-                <FolderRow index={index} folderId={item.folderId} depth={item.depth} onPress={() => setEditingFolder(item.folderId)} />
+                <FolderRow
+                  index={index}
+                  folderId={item.folderId}
+                  depth={item.depth}
+                  onPress={() => setEditingFolder(item.folderId)}
+                  collapsed={!!collapsed[`folder:${item.folderId}`]}
+                  onToggle={() => useStore.getState().toggleCollapsed(`folder:${item.folderId}`)}
+                  hiddenProjects={hiddenProjects.get(item.folderId)}
+                />
               ) : item.kind === 'project' ? (
                 <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
               ) : null}

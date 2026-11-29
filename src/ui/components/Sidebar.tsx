@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import * as ops from '../../domain/ops';
 import { perspectiveCount } from '../../domain/customPerspectives';
 import { compareByOrder } from '../../domain/order';
-import { badgeCounts, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
+import { badgeCounts, collapseLibrary, libraryRows, PERSPECTIVES, type PerspectiveId } from '../../domain/perspectives';
 import { useActiveFocus, useIndex, useStore } from '../../store/useStore';
 import { useSync } from '../../sync/controller';
 import { confirm } from '../confirm';
@@ -87,24 +87,8 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
   const toolsOpen = !collapsed['section:tools'];
   // Rows inside a collapsed folder are hidden; the folder shows how many projects it holds instead.
   const { visibleLibrary, hiddenCounts } = useMemo(() => {
-    const visible: typeof library = [];
-    const counts = new Map<string, number>();
-    let hideBelow: number | null = null;
-    let hidingFolder: string | null = null;
-    for (const row of library) {
-      if (hideBelow !== null && row.depth > hideBelow) {
-        if (row.kind === 'project' && hidingFolder) counts.set(hidingFolder, (counts.get(hidingFolder) ?? 0) + 1);
-        continue;
-      }
-      hideBelow = null;
-      hidingFolder = null;
-      visible.push(row);
-      if (row.kind === 'folder' && collapsed[`folder:${row.folderId}`]) {
-        hideBelow = row.depth;
-        hidingFolder = row.folderId;
-      }
-    }
-    return { visibleLibrary: visible, hiddenCounts: counts };
+    const { rows, hiddenProjects } = collapseLibrary(library, (id) => !!collapsed[`folder:${id}`]);
+    return { visibleLibrary: rows, hiddenCounts: hiddenProjects };
   }, [library, collapsed]);
   const noteCount = Object.keys(index.db.notes).length;
   // The sidebar's Inbox and projects take actions dragged out of a list; the phone menu doesn't

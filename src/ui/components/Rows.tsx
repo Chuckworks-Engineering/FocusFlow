@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatRelative, fromISO } from '../../domain/dates';
 import * as ops from '../../domain/ops';
 import type { Index } from '../../domain/status';
@@ -91,7 +91,25 @@ export const ProjectRow = memo(function ProjectRow({
   );
 });
 
-export function FolderRow({ index, folderId, depth, onPress }: { index: Index; folderId: ID; depth: number; onPress?: () => void }) {
+export function FolderRow({
+  index,
+  folderId,
+  depth,
+  onPress,
+  collapsed,
+  onToggle,
+  hiddenProjects,
+}: {
+  index: Index;
+  folderId: ID;
+  depth: number;
+  onPress?: () => void;
+  /** With onToggle: a chevron folds the folder's contents away. */
+  collapsed?: boolean;
+  onToggle?: () => void;
+  /** Projects hidden inside the folded folder. */
+  hiddenProjects?: number;
+}) {
   const t = useTheme();
   const f = index.db.folders[folderId];
   if (!f) return null;
@@ -99,15 +117,32 @@ export function FolderRow({ index, folderId, depth, onPress }: { index: Index; f
     <HoverPressable
       disabled={!onPress}
       onPress={onPress}
-      style={[styles.folder, { paddingLeft: space.lg + depth * 20 }]}
+      style={[styles.folder, { paddingLeft: space.lg + depth * 20 - (onToggle ? 18 : 0) }]}
       hoverStyle={{ opacity: 0.7 }}
       accessibilityLabel={`Folder ${f.title}`}
     >
-      <Icon name="folder-open-outline" size={15} color={t.perspective.projects} />
+      {onToggle && (
+        <Pressable
+          onPress={onToggle}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} folder ${f.title || 'Untitled Folder'}`}
+          accessibilityState={{ expanded: !collapsed }}
+          style={styles.folderChevron}
+        >
+          <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} size={13} color={t.textTertiary} />
+        </Pressable>
+      )}
+      <Icon name={collapsed ? 'folder-outline' : 'folder-open-outline'} size={15} color={t.perspective.projects} />
       <Text style={[styles.folderTitle, { color: f.status === 'dropped' ? t.textTertiary : t.textSecondary }]}>
         {f.title}
         {f.status === 'dropped' ? ' (dropped)' : ''}
       </Text>
+      {collapsed && !!hiddenProjects && (
+        <Text style={[styles.folderCount, { color: t.textTertiary }]} accessibilityLabel={`${hiddenProjects} projects inside`}>
+          {hiddenProjects}
+        </Text>
+      )}
       {onPress && <Icon name="ellipsis-horizontal" size={14} color={t.textTertiary} />}
       <DragHandle itemKey={`f:${folderId}`} label={f.title || 'Untitled Folder'} />
     </HoverPressable>
@@ -156,6 +191,8 @@ const styles = StyleSheet.create({
   metaText: { fontSize: font.small - 1 },
   pill: { fontSize: font.tiny, borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space.lg, paddingBottom: 6, paddingRight: space.md },
+  folderChevron: { width: 14, alignItems: 'center' },
+  folderCount: { fontSize: font.small - 1 },
   folderTitle: { flex: 1, fontSize: font.small, fontWeight: '700', letterSpacing: 0.3 },
   count: { fontSize: font.small },
 });

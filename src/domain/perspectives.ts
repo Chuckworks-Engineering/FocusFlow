@@ -205,6 +205,32 @@ export function projectSections(
   ];
 }
 
+/**
+ * The library rows left when some folders are collapsed (`collapsed` holds folder ids): rows
+ * inside a collapsed folder are hidden, and `hiddenProjects` says how many projects each
+ * collapsed folder holds (sub-folders included).
+ */
+export function collapseLibrary(rows: Row[], collapsed: (folderId: ID) => boolean): { rows: Row[]; hiddenProjects: Map<ID, number> } {
+  const visible: Row[] = [];
+  const counts = new Map<ID, number>();
+  let hideBelow: number | null = null;
+  let hidingFolder: ID | null = null;
+  for (const row of rows) {
+    if (hideBelow !== null && row.depth > hideBelow) {
+      if (row.kind === 'project' && hidingFolder) counts.set(hidingFolder, (counts.get(hidingFolder) ?? 0) + 1);
+      continue;
+    }
+    hideBelow = null;
+    hidingFolder = null;
+    visible.push(row);
+    if (row.kind === 'folder' && collapsed(row.folderId)) {
+      hideBelow = row.depth;
+      hidingFolder = row.folderId;
+    }
+  }
+  return { rows: visible, hiddenProjects: counts };
+}
+
 export function folderPath(index: Index, folderId: ID | null): string | undefined {
   const parts: string[] = [];
   let f = folderId ? index.db.folders[folderId] : undefined;
