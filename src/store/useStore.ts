@@ -21,6 +21,7 @@ import { loadRaw, saveRaw } from './storage';
 import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
 import { DEFAULT_SWIPE, normalizeSwipe, type SwipeSettings } from '../domain/swipe';
+import { type CalendarSettings, DEFAULT_CALENDAR, normalizeCalendarSettings } from '../domain/calendarEvents';
 import { Platform } from 'react-native';
 import { defaultDeviceName } from '../ui/deviceName';
 
@@ -39,6 +40,8 @@ export interface UIState {
   sorts: Partial<Record<PerspectiveId, ListSort>>;
   /** What swiping an action row does (Android); per device. */
   swipe: SwipeSettings;
+  /** Calendar events in Forecast (per device). */
+  calendar: CalendarSettings;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -93,6 +96,7 @@ interface Store extends UIState {
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setSort(p: PerspectiveId, sort: ListSort): void;
   setSwipe(swipe: SwipeSettings): void;
+  setCalendar(calendar: CalendarSettings): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -124,6 +128,7 @@ export function migrate(raw: unknown): Database {
     perspectives: r.perspectives ?? {},
     notes: r.notes ?? {},
     devices: r.devices ?? {},
+    attachments: r.attachments ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }
@@ -133,6 +138,7 @@ interface Prefs {
   filters?: UIState['filters'];
   sorts?: UIState['sorts'];
   swipe?: unknown;
+  calendar?: unknown;
   inboxBannerDismissedAt?: number | null;
   /** Collapsed sidebar sections and library folders (ids with a "section:" or "folder:" prefix). */
   navCollapsed?: string[];
@@ -158,6 +164,7 @@ async function loadPrefs(): Promise<Prefs> {
       filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
       sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
       swipe: normalizeSwipe(p.swipe),
+      calendar: normalizeCalendarSettings(p.calendar),
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
       navCollapsed: Array.isArray(p.navCollapsed) ? p.navCollapsed.filter((x): x is string => typeof x === 'string' && isNavCollapseId(x)) : [],
     };
@@ -167,9 +174,9 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, sorts, swipe, inboxBannerDismissedAt, collapsed } = useStore.getState();
+  const { focus, filters, sorts, swipe, calendar, inboxBannerDismissedAt, collapsed } = useStore.getState();
   const navCollapsed = Object.keys(collapsed).filter(isNavCollapseId);
-  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, calendar, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -232,6 +239,7 @@ export const useStore = create<Store>((set, get) => ({
   filters: {},
   sorts: {},
   swipe: DEFAULT_SWIPE,
+  calendar: DEFAULT_CALENDAR,
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -263,7 +271,7 @@ export const useStore = create<Store>((set, get) => ({
     const own = withOwnDevice(db, sync);
     db = own.db;
     sync = own.sync!;
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
   },
 
@@ -390,6 +398,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setSwipe(swipe) {
     set({ swipe: normalizeSwipe(swipe) });
+    savePrefs();
+  },
+
+  setCalendar(calendar) {
+    set({ calendar: normalizeCalendarSettings(calendar) });
     savePrefs();
   },
 

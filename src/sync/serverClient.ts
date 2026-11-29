@@ -2,7 +2,7 @@
  * Transport for the self-hosted FocusFlow sync server (see /server).
  * Signs in with username + password once to get a revocable token.
  */
-import { httpError, isSyncFile, request, SyncError, type SyncTransport } from './transport';
+import { AttachmentsUnsupported, httpError, isAttachmentFile, isSyncFile, request, SyncError, type SyncTransport } from './transport';
 
 export async function serverLogin(serverUrl: string, username: string, password: string, deviceName: string): Promise<string> {
   const res = await request(`${serverUrl.replace(/\/+$/, '')}/v1/login`, {
@@ -59,6 +59,15 @@ export class FocusFlowServerTransport implements SyncTransport {
     if (!res.ok) throw httpError(res.status, 'the batch list');
     const body = (await res.json()) as { names?: string[] };
     return (body.names ?? []).filter(isSyncFile);
+  }
+
+  async listAttachments() {
+    const res = await request(`${this.base}/v1/list/files`, { headers: this.headers() });
+    // Servers from before attachments answer 404 for the unknown endpoint.
+    if (res.status === 404) throw new AttachmentsUnsupported();
+    if (!res.ok) throw httpError(res.status, 'the attachment list');
+    const body = (await res.json()) as { names?: string[] };
+    return (body.names ?? []).filter(isAttachmentFile);
   }
 
   async deleteFile(path: string) {

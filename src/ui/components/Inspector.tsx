@@ -15,6 +15,7 @@ import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from './Rows';
 import { BatchInspector, useSelectionTargets } from './Selection';
 import { deleteProjectAsk } from '../projectActions';
 import { lastChange } from '../../domain/sync/replica';
+import { AttachmentsField } from './Attachments';
 
 function useCommit() {
   return useStore.getState().commit;
@@ -265,6 +266,10 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
       </View>
 
       <View style={styles.field}>
+        <AttachmentsField ownerKind="task" ownerId={taskId} />
+      </View>
+
+      <View style={styles.field}>
         <FieldLabel>Arrange</FieldLabel>
         <View style={styles.chips}>
           <Chip label="Move up" icon="arrow-up" onPress={() => commit((db) => ops.shiftTask(db, taskId, -1))} />
@@ -407,6 +412,9 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
       <View style={styles.field}>
         <FieldLabel>Note</FieldLabel>
         <CommitInput key={`pnote-${projectId}`} multiline value={p.note} placeholder="Add a note" onCommit={(note) => update({ note })} />
+      </View>
+      <View style={styles.field}>
+        <AttachmentsField ownerKind="project" ownerId={projectId} />
       </View>
       <Divider />
       <Timestamps item={p} record={{ collection: 'projects', id: projectId }} />

@@ -211,6 +211,28 @@ export async function encryptText(key: DataKey, name: string, text: string): Pro
   return toBase64(concatBytes(Uint8Array.of(PAYLOAD_VERSION), iv, ct));
 }
 
+/** Encrypts a file's bytes (attachments) to the same text payload format as encryptText. */
+export async function encryptBytes(key: DataKey, name: string, bytes: Uint8Array): Promise<string> {
+  const iv = randomBytes(12);
+  const ct = await cryptoProvider().aesGcmEncrypt(key, iv, bytes, utf8Encode(`file:${name}`));
+  return toBase64(concatBytes(Uint8Array.of(PAYLOAD_VERSION), iv, ct));
+}
+
+export async function decryptBytes(key: DataKey, name: string, payload: string): Promise<Uint8Array> {
+  let data: Uint8Array;
+  try {
+    data = fromBase64(payload.trim());
+  } catch {
+    throw new Error(`Couldn’t decrypt ${name}: it isn’t a FocusFlow sync file.`);
+  }
+  if (data[0] !== PAYLOAD_VERSION) throw new Error(`Unsupported sync file version in ${name}`);
+  try {
+    return await cryptoProvider().aesGcmDecrypt(key, data.subarray(1, 13), data.subarray(13), utf8Encode(`file:${name}`));
+  } catch {
+    throw new Error(`Couldn’t decrypt ${name}: it was changed, or encrypted with a different key.`);
+  }
+}
+
 export async function decryptText(key: DataKey, name: string, payload: string): Promise<string> {
   let data: Uint8Array;
   try {

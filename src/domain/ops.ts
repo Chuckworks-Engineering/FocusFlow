@@ -6,6 +6,7 @@
 import { addDays, startOfDay, toISO } from './dates';
 import { newId, stableId } from './ids';
 import { compareByOrder, positionAfterAll, positionAt } from './order';
+import { dropOrphanAttachments } from './attachments';
 import { emptyGroup, pruneRule } from './customPerspectives';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
@@ -107,7 +108,7 @@ export function deleteTask(db: Database, id: ID): Database {
   const doomed = new Set([id, ...descendantIds(index, id)]);
   const tasks: Record<ID, Task> = {};
   for (const [k, v] of Object.entries(db.tasks)) if (!doomed.has(k)) tasks[k] = v;
-  return { ...db, tasks };
+  return dropOrphanAttachments({ ...db, tasks });
 }
 
 /** Moves a task (and its subtree) to a new container at `index` (default end). */
@@ -363,7 +364,7 @@ export function deleteProject(db: Database, id: ID): Database {
   delete projects[id];
   const tasks: Record<ID, Task> = {};
   for (const [k, v] of Object.entries(db.tasks)) if (v.projectId !== id) tasks[k] = v;
-  return prunePerspectives({ ...db, projects, tasks }, { projects: new Set([id]) });
+  return dropOrphanAttachments(prunePerspectives({ ...db, projects, tasks }, { projects: new Set([id]) }));
 }
 
 /** Marks a project reviewed and schedules the next review. */

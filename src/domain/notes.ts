@@ -1,4 +1,5 @@
 /** Notes: reference material kept beside your actions (Tools → Notes). Bodies are Markdown. */
+import { dropOrphanAttachments } from './attachments';
 import { toISO } from './dates';
 import { newId } from './ids';
 import type { Database, ID, Note } from './types';
@@ -22,7 +23,7 @@ export function deleteNote(db: Database, id: ID): Database {
   if (!db.notes[id]) return db;
   const notes = { ...db.notes };
   delete notes[id];
-  return { ...db, notes };
+  return dropOrphanAttachments({ ...db, notes });
 }
 
 /** The title to show: the note's title, else its first non-empty line (without Markdown markers), else "Untitled". */

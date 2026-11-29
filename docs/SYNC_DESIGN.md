@@ -125,6 +125,13 @@ Because the merge is order-independent, the transport only has to store and deli
    - **Tombstone trimming:** records deleted more than 30 days ago keep only their deletion stamp, so old deletions cost little in storage and snapshots.
    - **Still to do:** try it on real phones (two phones plus the web app, joining with the passphrase and with the recovery key, offline edits, a large database). The native module is compiled by CI, but its runtime behaviour on a device hasn't been checked yet.
 
+5. ✅ **Attachments** (`src/domain/attachments.ts`, `src/attachments/`, `src/sync/attachmentSync.ts`):
+   - Records (`db.attachments`: owner, name, type, size) sync like any collection. Bytes live per device: files under the app's document directory on Android, an IndexedDB database of their own (`focusflow-files`) on the web.
+   - After each data sync, a device uploads the files it has that the folder lacks, as `files/<id>.ffa`: the bytes encrypted with the data key (AES-GCM, the file name as associated data), in the same text format as batches. Other devices download a file only when it's opened.
+   - Cleanup: a file is deleted (in the folder and locally) only once its attachment record, or the item it's on, has been deleted for 30 days (from the deletion's stamp). A file whose record a device hasn't received is never deleted, because that record may still be on its way.
+   - Delete ops drop their items' attachments (`dropOrphanAttachments`); readers also hide attachments whose owner is missing after a merge.
+   - Servers from before attachments answer 404 to `/v1/list/files`; data sync continues and the Sync screen shows a note.
+
 ## Risks and open points
 
 - **WebDAV and the web app:** CORS needs one-time setup on your server, and I can't verify that setup from here (see the links above).

@@ -70,6 +70,24 @@ test('snapshots (.ffs) are stored and listed; sync files can be deleted, the vau
   assert.equal((await authed(a, '/v1/files/vault.json')).status, 200);
 });
 
+test('attachment files (files/<id>.ffa) are stored, listed, private and deletable', async () => {
+  const a = await tokenFor('alice', 'alice-password');
+  const b = await tokenFor('bob', 'bob-password');
+  assert.deepEqual((await (await authed(a, '/v1/list/files')).json()).names, []);
+  assert.equal((await authed(a, '/v1/files/files/abc_123-x.ffa', { method: 'PUT', body: 'cipher' })).status, 201);
+  assert.deepEqual((await (await authed(a, '/v1/list/files')).json()).names, ['abc_123-x.ffa']);
+  assert.equal(await (await authed(a, '/v1/files/files/abc_123-x.ffa')).text(), 'cipher');
+  assert.deepEqual((await (await authed(b, '/v1/list/files')).json()).names, []);
+  assert.equal((await authed(b, '/v1/files/files/abc_123-x.ffa')).status, 404);
+  // Attachments aren't batches, and batches aren't attachments.
+  assert.ok(!(await (await authed(a, '/v1/list/batches')).json()).names.includes('abc_123-x.ffa'));
+  for (const p of ['/v1/files/files/x.ffb', '/v1/files/files/a.b.ffa', '/v1/files/files/..%2Fvault.json', '/v1/files/batches/x.ffa']) {
+    assert.equal((await authed(a, p, { method: 'PUT', body: 'x' })).status, 400, p);
+  }
+  assert.equal((await authed(a, '/v1/files/files/abc_123-x.ffa', { method: 'DELETE' })).status, 200);
+  assert.deepEqual((await (await authed(a, '/v1/list/files')).json()).names, []);
+});
+
 test('rejects path tricks and unexpected names', async () => {
   const a = await tokenFor('alice', 'alice-password');
   for (const p of ['/v1/files/../accounts.json', '/v1/files/batches/..%2F..%2Faccounts.json', '/v1/files/batches/x.txt', '/v1/files/other.json', '/v1/files/batches/a%2Fb.ffb']) {

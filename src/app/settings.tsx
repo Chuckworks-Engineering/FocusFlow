@@ -11,6 +11,7 @@ import { confirm } from '../ui/confirm';
 import { sampleDatabase } from '../store/sample';
 import { CommitInput } from '../ui/components/Fields';
 import { RemindersSettings } from '../ui/components/RemindersSettings';
+import { CalendarSettingsSection } from '../ui/components/CalendarSettings';
 import { Screen } from '../ui/components/Screen';
 import { SHORTCUTS } from '../ui/components/Shortcuts';
 import { Button, Chip, FieldLabel, Segmented } from '../ui/primitives';
@@ -100,6 +101,12 @@ export default function SettingsScreen() {
             <View style={styles.buttons}>
               <Button title="Restore defaults" onPress={() => useStore.getState().setSwipe(DEFAULT_SWIPE)} />
             </View>
+          </Section>
+        )}
+
+        {Platform.OS !== 'web' && (
+          <Section title="Calendar in Forecast">
+            <CalendarSettingsSection />
           </Section>
         )}
 

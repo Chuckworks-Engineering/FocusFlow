@@ -125,6 +125,7 @@ export function Outline({
   onPressSectionTitle,
   add,
   reorder,
+  sectionExtra,
 }: {
   index: Index;
   sections: Section[];
@@ -135,6 +136,8 @@ export function Outline({
   add?: AddContext;
   /** Rows can be dragged to reorder (and indent) them within this project (null: the Inbox). */
   reorder?: { projectId: ID | null };
+  /** Extra content under a section's title (Forecast: calendar events). */
+  sectionExtra?: (s: Section) => ReactElement | null;
 }) {
   const t = useTheme();
   const selecting = useStore((s) => s.selecting);
@@ -194,23 +197,26 @@ export function Outline({
       keyboardShouldPersistTaps="handled"
       renderSectionHeader={({ section }) =>
         section.title ? (
-          <View style={[styles.sectionHeader, { borderBottomColor: t.border }]}>
-            <Pressable style={{ flex: 1 }} disabled={!onPressSectionTitle} onPress={() => onPressSectionTitle?.(section)}>
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: section.tone === 'overdue' ? t.overdue : section.tone === 'today' ? t.accent : t.text },
-                ]}
-              >
-                {section.title}
-              </Text>
-              {!!section.subtitle && <Text style={[styles.sectionSubtitle, { color: t.textTertiary }]}>{section.subtitle}</Text>}
-            </Pressable>
-            {section.addTarget && (
-              <Pressable onPress={() => addToSection(section)} hitSlop={8} accessibilityLabel={`Add action to ${section.title}`}>
-                <Icon name="add" size={18} color={t.textTertiary} />
+          <View>
+            <View style={[styles.sectionHeader, { borderBottomColor: t.border }]}>
+              <Pressable style={{ flex: 1 }} disabled={!onPressSectionTitle} onPress={() => onPressSectionTitle?.(section)}>
+                <Text
+                  style={[
+                    styles.sectionTitle,
+                    { color: section.tone === 'overdue' ? t.overdue : section.tone === 'today' ? t.accent : t.text },
+                  ]}
+                >
+                  {section.title}
+                </Text>
+                {!!section.subtitle && <Text style={[styles.sectionSubtitle, { color: t.textTertiary }]}>{section.subtitle}</Text>}
               </Pressable>
-            )}
+              {section.addTarget && (
+                <Pressable onPress={() => addToSection(section)} hitSlop={8} accessibilityLabel={`Add action to ${section.title}`}>
+                  <Icon name="add" size={18} color={t.textTertiary} />
+                </Pressable>
+              )}
+            </View>
+            {sectionExtra?.(section)}
           </View>
         ) : null
       }

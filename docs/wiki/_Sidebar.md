@@ -11,6 +11,7 @@
 - [Weekly Review](Weekly-Review)
 - [Quick Entry & shortcuts](Quick-Entry-and-Shortcuts)
 - [Notes](Notes)
+- [Attachments](Attachments)
 
 **Your data**
 - [Sync](Sync)

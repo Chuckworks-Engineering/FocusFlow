@@ -3,6 +3,7 @@
  *   vault.json           the vault (wrapped keys; no secrets in the clear)
  *   batches/<name>.ffb   encrypted change batches, one per push
  *   batches/<name>.ffs   encrypted snapshots of the whole state (compaction)
+ *   files/<id>.ffa       encrypted attachment files
  * Every transport implements the same small file interface.
  */
 import { toBase64, utf8Encode } from '../domain/sync/bytes';
@@ -13,9 +14,12 @@ export interface SyncTransport {
   init(): Promise<void>;
   /** File contents, or null if it doesn't exist. `path` is "vault.json" or "batches/<name>". */
   getFile(path: string): Promise<string | null>;
+  /** `path` is also "files/<id>.ffa" for attachments. */
   putFile(path: string, body: string): Promise<void>;
   /** Names of all batch and snapshot files (without the folder). */
   listBatches(): Promise<string[]>;
+  /** Names of the attachment files in files/. Throws AttachmentsUnsupported if the server can't store them. */
+  listAttachments(): Promise<string[]>;
   /** Removes a file; succeeds if it's already gone. Used to clean up after a snapshot. */
   deleteFile(path: string): Promise<void>;
 }
@@ -28,6 +32,14 @@ export class SyncError extends Error {
   ) {
     super(message);
     this.name = 'SyncError';
+  }
+}
+
+/** The sync server is an older version without attachment storage. */
+export class AttachmentsUnsupported extends SyncError {
+  constructor() {
+    super('This sync server can’t store attachments yet. Update the FocusFlow server to sync them.');
+    this.name = 'AttachmentsUnsupported';
   }
 }
 
@@ -59,6 +71,8 @@ export const BATCH_SUFFIX = '.ffb';
 export const SNAPSHOT_SUFFIX = '.ffs';
 /** True for the files sync keeps in batches/. */
 export const isSyncFile = (name: string) => name.endsWith(BATCH_SUFFIX) || name.endsWith(SNAPSHOT_SUFFIX);
+export const ATTACHMENT_FILE_SUFFIX = '.ffa';
+export const isAttachmentFile = (name: string) => name.endsWith(ATTACHMENT_FILE_SUFFIX);
 
 /** In-memory transport (tests, and a shared "server" between simulated devices). */
 export class MemoryTransport implements SyncTransport {
@@ -73,6 +87,9 @@ export class MemoryTransport implements SyncTransport {
   }
   async listBatches() {
     return [...this.files.keys()].filter((k) => k.startsWith('batches/')).map((k) => k.slice('batches/'.length));
+  }
+  async listAttachments() {
+    return [...this.files.keys()].filter((k) => k.startsWith('files/')).map((k) => k.slice('files/'.length));
   }
   async deleteFile(path: string) {
     this.files.delete(path);

@@ -1,3 +1,4 @@
+import { idsWithAttachments } from '../../domain/attachments';
 import { type ComponentRef, memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatRelative, fromISO } from '../../domain/dates';
@@ -37,6 +38,7 @@ export const TaskRow = memo(function TaskRow({
   const editing = useStore((s) => s.focusTaskId === taskId);
   const collapsed = useStore((s) => !!s.collapsed[taskId]);
   const hasChildren = (index.childrenOfTask.get(taskId)?.length ?? 0) > 0;
+  const hasAttachments = useStore((s) => idsWithAttachments(s.db.attachments).has(taskId));
   const [draft, setDraft] = useState(task?.title ?? '');
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -106,6 +108,7 @@ export const TaskRow = memo(function TaskRow({
   if (task.estimatedMinutes) meta.push({ text: `${task.estimatedMinutes}m`, icon: 'hourglass-outline' });
   if (task.repeat) meta.push({ text: '', icon: 'repeat' });
   if (task.note) meta.push({ text: '', icon: 'document-text-outline' });
+  if (hasAttachments) meta.push({ text: '', icon: 'attach' });
 
   const dim = status.blocked || !status.remaining;
   return (

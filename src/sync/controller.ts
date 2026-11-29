@@ -14,6 +14,8 @@ import { persistNow, useStore } from '../store/useStore';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from './engine';
 import { FocusFlowServerTransport, serverLogin } from './serverClient';
 import { SyncError, type SyncTransport } from './transport';
+import { cleanLocalAttachments, fetchAttachment, syncAttachments } from './attachmentSync';
+import { blobStore } from '../attachments/blobStore';
 import { installPlatformCrypto } from './platformCrypto';
 import { loadSecrets, saveSecrets, SECRETS_SEPARATE } from './secretStore';
 import { WebDavTransport } from './webdav';
@@ -42,9 +44,11 @@ interface SyncState {
   config: SyncConfig | null;
   phase: SyncPhase;
   error: string | null;
+  /** A problem syncing attachment files (data sync itself succeeded), e.g. an old server. */
+  attachmentsNote: string | null;
 }
 
-export const useSync = create<SyncState>(() => ({ loaded: false, config: null, phase: 'off', error: null }));
+export const useSync = create<SyncState>(() => ({ loaded: false, config: null, phase: 'off', error: null, attachmentsNote: null }));
 
 const AUTO_INTERVAL_MS = 60_000;
 const AFTER_EDIT_MS = 3_000;
@@ -179,7 +183,7 @@ export async function disconnectSync(): Promise<void> {
     fetch(`${c.url.replace(/\/+$/, '')}/v1/logout`, { method: 'POST', headers: { Authorization: `Bearer ${c.token}` } }).catch(() => {});
   }
   await saveConfig(null);
-  useSync.setState({ phase: 'off', error: null });
+  useSync.setState({ phase: 'off', error: null, attachmentsNote: null });
 }
 
 /** Sets a new sync passphrase (for adding devices later). The recovery key keeps working. */
@@ -241,10 +245,51 @@ async function runOnce() {
     // The user may have disconnected (or set up again) while this ran.
     if (useSync.getState().config !== config) return;
     await saveConfig({ ...config, cursor: result.cursor, lastSyncAt: Date.now() });
-    useSync.setState({ phase: 'idle', error: null });
+    const attachmentsNote = await syncAttachmentFiles(config);
+    if (useSync.getState().config?.dataKey !== config.dataKey) return;
+    useSync.setState({ phase: 'idle', error: null, attachmentsNote });
   } catch (e) {
     if (useSync.getState().config !== config) return;
     useSync.setState({ phase: 'error', error: message(e) });
+  }
+}
+
+/** Uploads new attachment files and cleans up deleted ones. Returns a note for the sync screen, or null if all went well. */
+async function syncAttachmentFiles(config: SyncConfig): Promise<string | null> {
+  const { db, sync } = useStore.getState();
+  if (!sync) return null;
+  try {
+    const r = await syncAttachments({ transport: transportFor(config), key: await importDataKeyBase64(config.dataKey), db, meta: sync, store: blobStore, nowMs: Date.now() });
+    if (r.unsupported) return r.unsupported;
+    if (r.failed.length) {
+      const names = r.failed.map((f) => db.attachments[f.id]?.name ?? 'a file').join(', ');
+      return `Couldn’t upload ${names}: ${r.failed[0].message}`;
+    }
+    return null;
+  } catch (e) {
+    return `Attachments didn’t sync: ${message(e)}`;
+  }
+}
+
+/**
+ * Makes an attachment's file available on this device, downloading it from
+ * the sync folder if needed. Throws an Error with a readable message.
+ */
+export async function ensureAttachmentFile(id: string): Promise<void> {
+  if (await blobStore.has(id)) return;
+  const config = useSync.getState().config;
+  if (!config) throw new Error('This file was added on another device. Turn on sync to download it.');
+  await fetchAttachment({ transport: transportFor(config), key: await importDataKeyBase64(config.dataKey), id, store: blobStore });
+}
+
+/** Removes files of attachments deleted long ago from this device (also without sync). */
+export async function cleanUpAttachmentFiles(): Promise<void> {
+  const { db, sync, hydrated } = useStore.getState();
+  if (!hydrated) return;
+  try {
+    await cleanLocalAttachments(db, sync, blobStore, Date.now());
+  } catch {
+    // Best effort.
   }
 }
 
@@ -266,6 +311,7 @@ export function startAutoSync(): () => void {
   };
 
   void loadSyncConfig().then(kick);
+  void cleanUpAttachmentFiles();
   const interval = setInterval(() => {
     if (AppState.currentState === 'active') kick();
   }, AUTO_INTERVAL_MS);

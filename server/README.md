@@ -73,6 +73,7 @@ sync.example.com {
 - `DATA_DIR/files/<user>/vault.json`: the encrypted key vault. Without the
   sync passphrase or recovery key it is useless.
 - `DATA_DIR/files/<user>/batches/*.ffb` and `*.ffs`: encrypted change batches and snapshots. Devices delete old ones themselves after writing a snapshot.
+- `DATA_DIR/files/<user>/files/*.ffa`: encrypted attachment files (one per attachment). Devices delete them 30 days after the attachment was removed. Each upload is limited by `MAX_BODY_BYTES` (20 MB by default; the app limits files to 10 MB, which is under 14 MB encrypted).
 
 Back up `DATA_DIR` if you like. Your devices also keep full copies of your
 data, so losing the server loses nothing but the sync history.
@@ -88,5 +89,7 @@ data, so losing the server loses nothing but the sync history.
 | `GET /v1/list/batches` | Bearer | `{names: [...]}` |
 | `GET`/`PUT /v1/files/vault.json` | Bearer | The vault |
 | `GET`/`PUT`/`DELETE /v1/files/batches/<name>.ffb` or `.ffs` | Bearer | A batch or snapshot |
+| `GET /v1/list/files` | Bearer | `{names: [...]}`: attachment files (since 2.0; older servers answer 404, which the app reports as "update the server") |
+| `GET`/`PUT`/`DELETE /v1/files/files/<id>.ffa` | Bearer | An encrypted attachment file |
 
 Tests: `npm test` in this folder (or `npm run test:server` from the repository root).

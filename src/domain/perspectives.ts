@@ -403,8 +403,9 @@ function remainingDueTasks(index: Index): Task[] {
  * Forecast sections. With no `dayKey`, shows Past (overdue), Today and the
  * coming days. A `dayKey` from `forecastDays` narrows to that bucket.
  * Today also lists items that become available (defer date) today.
+ * `eventDays` (day key → calendar event count) keeps days that only have events.
  */
-export function forecastSections(index: Index, dayKey?: string, days = 7): Section[] {
+export function forecastSections(index: Index, dayKey?: string, days = 7, eventDays: Record<string, number> = {}): Section[] {
   const today = startOfDay(index.now);
   const due = remainingDueTasks(index).sort(flatSort(index));
   const sections: Section[] = [];
@@ -428,7 +429,8 @@ export function forecastSections(index: Index, dayKey?: string, days = 7): Secti
       });
       rows.push(...starting.map((t) => taskRow(t)));
     }
-    if (rows.length === 0 && !dayKey && i > 0) continue;
+    // Days ahead without actions are left out, unless they have calendar events.
+    if (rows.length === 0 && !dayKey && i > 0 && !eventDays[`d${i}`]) continue;
     sections.push({
       key: `d${i}`,
       title: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatLongDate(d),

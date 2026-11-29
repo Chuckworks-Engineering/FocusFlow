@@ -8,7 +8,7 @@
 - **Import backup…:** replaces all current data with a backup. You can undo it until the app restarts. While sync is on, the import reaches your other devices too.
 - **Load sample data / Erase all data:** for trying things out, or starting fresh.
 
-Backups contain your data only, not view preferences (Focus, filters) or sync settings.
+Backups contain your data only, not view preferences (Focus, filters) or sync settings. They list your [attachments](Attachments) but don't contain the files themselves.
 
 ## Reminders (Android)
 

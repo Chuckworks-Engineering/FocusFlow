@@ -27,6 +27,7 @@ import { promisify } from 'node:util';
 const scrypt = promisify(scryptCb);
 
 const BATCH_NAME = /^[0-9A-Za-z._-]{1,200}\.ff[bs]$/;
+const ATTACHMENT_NAME = /^[0-9A-Za-z_-]{1,100}\.ffa$/;
 const USER_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 
 export function config(env = process.env) {
@@ -265,11 +266,21 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
         }
         return send(res, 200, { names: names.sort() });
       }
+      if (path === '/v1/list/files' && req.method === 'GET') {
+        let names = [];
+        try {
+          names = (await readdir(join(store.userDir(user), 'files'))).filter((n) => ATTACHMENT_NAME.test(n));
+        } catch (e) {
+          if (e.code !== 'ENOENT') throw e;
+        }
+        return send(res, 200, { names: names.sort() });
+      }
       if (path.startsWith('/v1/files/')) {
         const rel = decodeURIComponent(path.slice('/v1/files/'.length));
         let file;
         if (rel === 'vault.json') file = join(store.userDir(user), 'vault.json');
         else if (rel.startsWith('batches/') && BATCH_NAME.test(rel.slice(8))) file = join(store.userDir(user), 'batches', rel.slice(8));
+        else if (rel.startsWith('files/') && ATTACHMENT_NAME.test(rel.slice(6))) file = join(store.userDir(user), 'files', rel.slice(6));
         else return send(res, 400, { error: 'Bad file name' });
         if (req.method === 'GET') {
           try {
@@ -284,7 +295,7 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
           return send(res, 201, { ok: true });
         }
         if (req.method === 'DELETE') {
-          // Only sync files can be deleted; the vault stays.
+          // Only sync and attachment files can be deleted; the vault stays.
           if (file.endsWith('vault.json')) return send(res, 405, { error: 'Method not allowed' });
           await rm(file, { force: true });
           return send(res, 200, { ok: true });

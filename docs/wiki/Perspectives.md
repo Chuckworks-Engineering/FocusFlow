@@ -23,6 +23,16 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 
 ![Forecast](images/desktop-forecast-dark.png)
 
+### Calendar events in Forecast (Android)
+
+Forecast can show the events from your phone's calendars under each day, next to your actions, so you can see how full a day is before you plan it.
+
+- Turn it on in **Settings → Calendar in Forecast**. Android asks for calendar access the first time.
+- Choose which calendars to show (all of them at first). The choice is per device.
+- Events show their time (or **All day**), title and location, in the calendar's colour. Days with events get a dot in the day strip, and a day with events but no actions still appears.
+- FocusFlow only **reads** your calendars: it doesn't change, store or sync events. Changes you make in your calendar app show up when you return to FocusFlow.
+- The web app can't read your phone's calendars, so it shows no events.
+
 ## Custom perspectives
 
 Create one with **New Perspective…** in the sidebar or menu. You choose:
