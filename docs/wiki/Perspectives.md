@@ -18,6 +18,7 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 | **Someday** | Ideas parked for later: **Projects on hold**, and remaining actions with a **Someday** tag (any tag whose name starts with "Someday", such as *Someday/Maybe*, and its sub-tags). Once such a tag exists, actions added here get it. Look through it in your weekly review |
 | **Review** | Projects due for review (see [The Weekly Review](Weekly-Review)) |
 | **Completed** | What you've finished, by date |
+| **All Actions** | Every action in one place: the **Inbox**, then each project in library order (including projects on hold, completed or dropped, labelled), with sub-actions under their parents. Type in **Filter actions…** to narrow it, and switch the view to **All** to include completed and dropped actions. Use it to find an action that ended up in the wrong place |
 | **Search** | Full-text search over titles and notes |
 
 ![Forecast](images/desktop-forecast-dark.png)

@@ -5,7 +5,10 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **All Actions** view: every action in one place (the Inbox, then each project, including on-hold, completed and dropped ones), with a filter box, to find actions filed in the wrong place.
 - **Put a project on hold (or resume it) from its ⋯ menu**, on the project screen and in the library (sidebar and phone menu), instead of opening Project info.
+- **Select several projects** on the Projects screen (long-press, or Select) and put them on hold, resume, complete, mark reviewed or move them to a folder at once.
+- **Hold or resume a whole folder** from its ⋯ menu (sub-folders included).
 
 ## 1.7.0 — 2026-11-29
 

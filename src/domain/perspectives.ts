@@ -8,7 +8,7 @@ import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
 
-export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'search';
+export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'all' | 'search';
 
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
@@ -48,6 +48,7 @@ export const PERSPECTIVES: PerspectiveMeta[] = [
   { id: 'someday', title: 'Someday', icon: 'telescope', defaultFilter: 'remaining', filterable: false },
   { id: 'review', title: 'Review', icon: 'cafe', defaultFilter: 'remaining', filterable: false },
   { id: 'completed', title: 'Completed', icon: 'checkmark-done-circle', defaultFilter: 'all', filterable: false },
+  { id: 'all', title: 'All Actions', icon: 'list', defaultFilter: 'remaining', filterable: true },
 ];
 
 export type Row =
@@ -489,6 +490,38 @@ export function todaySections(index: Index, filter: ViewFilter, sort: ListSort =
   });
   if (starting.length) sections.push({ key: 'starting', title: 'Starting today', rows: starting });
   if (flagged.length) sections.push({ key: 'flagged', title: 'Flagged', rows: flagged });
+  return sections;
+}
+
+// -------------------------------------------------------------- all actions
+
+/**
+ * Every action, wherever it is: the Inbox, then each project in library order (on-hold,
+ * completed and dropped ones too, labelled), as outlines with sub-actions, so an action filed in
+ * the wrong place is easy to spot. `query` narrows it to matching actions (title or note) and
+ * their parents. Empty places are left out.
+ */
+export function allActionsSections(index: Index, filter: ViewFilter, collapsed: Set<ID>, query = ''): Section[] {
+  const q = query.trim();
+  const rowsFor = (roots: Task[]) => outlineRows(index, roots, filter, collapsed, 0, false, q ? matchingWithAncestors(index, roots, q) : undefined);
+  const sections: Section[] = [];
+  const inbox = rowsFor(index.inboxRoots);
+  if (inbox.length) sections.push({ key: 'inbox', title: 'Inbox', addTarget: { projectId: null, parentId: null }, rows: inbox });
+  const STATUS: Partial<Record<Project['status'], string>> = { onHold: 'On Hold', completed: 'Completed', dropped: 'Dropped' };
+  for (const row of libraryRows(index, 'all')) {
+    if (row.kind !== 'project') continue;
+    const p = index.db.projects[row.projectId];
+    const rows = rowsFor(index.rootsOfProject.get(p.id) ?? []);
+    if (!rows.length) continue;
+    const where = [folderPath(index, p.folderId), STATUS[p.status]].filter(Boolean).join(' · ');
+    sections.push({
+      key: `p:${p.id}`,
+      title: p.title || 'Untitled Project',
+      subtitle: where || undefined,
+      addTarget: { projectId: p.id, parentId: null },
+      rows,
+    });
+  }
   return sections;
 }
 
