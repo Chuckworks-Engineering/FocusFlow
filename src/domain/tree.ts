@@ -19,6 +19,8 @@ export function brokenParentLinks<T extends Node>(items: Record<ID, T>): Set<ID>
   const broken = new Set<ID>();
   const state = new Map<ID, 'visiting' | 'done'>();
   for (const start of Object.keys(items)) {
+    // Most items are top-level: nothing to follow.
+    if (!items[start].parentId) continue;
     if (state.get(start) === 'done') continue;
     const path: ID[] = [];
     let cur: ID | null = start;

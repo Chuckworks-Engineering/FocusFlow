@@ -8,10 +8,9 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { FocusFlowWidget } from '../../modules/focusflow-widget';
 import * as ops from '../domain/ops';
-import { buildIndex } from '../domain/status';
 import type { Database } from '../domain/types';
 import { widgetData } from '../domain/widget';
-import { useStore } from '../store/useStore';
+import { sharedIndex, useStore } from '../store/useStore';
 
 export const WIDGET_DEBOUNCE_MS = 1000;
 
@@ -21,7 +20,7 @@ let lastSent: string | null = null;
 export async function updateWidget(db: Database, now = new Date()): Promise<boolean> {
   if (!FocusFlowWidget) return false;
   // Ignores Focus: the widget shows everything for today.
-  const json = JSON.stringify(widgetData(buildIndex(db, now)));
+  const json = JSON.stringify(widgetData(sharedIndex(db, now.getTime())));
   if (json === lastSent) return false;
   lastSent = json;
   try {

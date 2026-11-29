@@ -4,7 +4,7 @@ import { addAttachment, ATTACHMENT_GRACE_MS, deleteAttachment } from '../../doma
 import * as ops from '../../domain/ops';
 import { applyRemoteChanges, initSyncMeta, recordLocalChanges, type SyncMeta } from '../../domain/sync/replica';
 import { type Database, emptyDatabase } from '../../domain/types';
-import { fetchAttachment, filePath, syncAttachments } from '../attachmentSync';
+import { fetchAttachment, filePath, resetRefusedUploads, syncAttachments } from '../attachmentSync';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce } from '../engine';
 import { AttachmentsUnsupported, MemoryTransport, SyncError, type SyncTransport } from '../transport';
 
@@ -182,11 +182,24 @@ describe('attachment files in the sync folder', () => {
         return super.putFile(path, body);
       }
     }
-    const { a } = await pair(new SmallServer());
+    resetRefusedUploads();
+    const server = new SmallServer();
+    const puts: string[] = [];
+    const put = server.putFile.bind(server);
+    server.putFile = async (path: string, body: string) => {
+      puts.push(path);
+      return put(path, body);
+    };
+    const { a } = await pair(server);
     const big = attach(a, new Uint8Array(4000));
     attach(a, new Uint8Array(10), 'small.txt');
     const r = await a.sync();
     expect(r.uploaded).toBe(1);
     expect(r.failed).toEqual([{ id: big.attId, message: 'The file is too large for the sync server.' }]);
+    // The next sync doesn't read and send the refused file again, but still reports it.
+    const tries = puts.filter((p) => p === filePath(big.attId)).length;
+    const r2 = await a.sync();
+    expect(r2.failed).toHaveLength(1);
+    expect(puts.filter((p) => p === filePath(big.attId)).length).toBe(tries);
   });
 });

@@ -472,7 +472,33 @@ export const useStore = create<Store>((set, get) => ({
   },
 }));
 
-/** Memoised availability index for the current database. Recomputed per data change and once a minute. */
+/**
+ * One index per (data, Focus, minute), shared by every component and bridge
+ * that asks for it: the index caches each task's status as it's computed, so
+ * the sidebar, the open view, the inspector and the widget don't each redo
+ * that work after every change. The first caller in a minute sets `now`.
+ */
+const indexCache: { full: { db: Database; minute: number; index: Index } | null; focused: { db: Database; focus: Focus | null; minute: number; index: Index } | null } = {
+  full: null,
+  focused: null,
+};
+
+export function sharedIndex(db: Database, nowMs: number, focus: Focus | null = null): Index {
+  const minute = Math.floor(nowMs / 60000);
+  if (!focus) {
+    const c = indexCache.full;
+    if (c && c.db === db && c.minute === minute) return c.index;
+    const index = buildIndex(db, new Date(nowMs));
+    indexCache.full = { db, minute, index };
+    return index;
+  }
+  const c = indexCache.focused;
+  if (c && c.db === db && c.focus === focus && c.minute === minute) return c.index;
+  const index = buildIndex(focusDatabase(db, focus), new Date(nowMs));
+  indexCache.focused = { db, focus, minute, index };
+  return index;
+}
+
 /**
  * Availability index for display: respects Focus. Rebuilt on every data or
  * focus change and once a minute, so overdue/deferred states refresh.
@@ -481,14 +507,14 @@ export function useIndex(): Index {
   const db = useStore((s) => s.db);
   const focus = useStore((s) => s.focus);
   const now = useMinuteTick();
-  return useMemo(() => buildIndex(focusDatabase(db, focus), new Date(now)), [db, focus, now]);
+  return useMemo(() => sharedIndex(db, now, focus), [db, focus, now]);
 }
 
 /** Index over all data, ignoring Focus (inspectors, pickers). */
 export function useFullIndex(): Index {
   const db = useStore((s) => s.db);
   const now = useMinuteTick();
-  return useMemo(() => buildIndex(db, new Date(now)), [db, now]);
+  return useMemo(() => sharedIndex(db, now), [db, now]);
 }
 
 /** The active focus, ignoring references to deleted items; null when not focused. */

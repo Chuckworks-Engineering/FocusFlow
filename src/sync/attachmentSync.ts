@@ -25,6 +25,13 @@ export interface AttachmentSyncResult {
 
 export const filePath = (id: ID) => `files/${attachmentFileName(id)}`;
 
+/** Uploads the server refused as too large (this session): not read and encrypted again every sync. */
+const refused = new Map<ID, string>();
+/** Forgets refused uploads (tests; a new server). */
+export function resetRefusedUploads() {
+  refused.clear();
+}
+
 export async function syncAttachments(opts: {
   transport: SyncTransport;
   key: DataKey;
@@ -49,6 +56,11 @@ export async function syncAttachments(opts: {
 
   for (const id of Object.keys(db.attachments ?? {})) {
     if (remoteIds.has(id) || attachmentFileFate(db, meta, id, nowMs) !== 'keep') continue;
+    const why = refused.get(id);
+    if (why) {
+      result.failed.push({ id, message: why });
+      continue;
+    }
     const bytes = await store.get(id);
     if (!bytes) continue; // another device added it and will upload it
     try {
@@ -57,7 +69,9 @@ export async function syncAttachments(opts: {
       result.uploaded++;
     } catch (e) {
       if (e instanceof SyncError && e.status === 413) {
-        result.failed.push({ id, message: 'The file is too large for the sync server.' });
+        const message = 'The file is too large for the sync server.';
+        refused.set(id, message);
+        result.failed.push({ id, message });
         continue;
       }
       if (e instanceof SyncError && e.status === 400) return { ...result, unsupported: new AttachmentsUnsupported().message };
