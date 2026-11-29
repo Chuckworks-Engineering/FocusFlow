@@ -47,6 +47,8 @@ Tap a project's name at the top of its screen to rename it; press Enter (or tap 
 
 In the Inbox and in a project (with **Sort: Manual** and no filter typed), each action has a **≡** handle on the right. Drag it up or down to move the action; its sub-actions come along. Drag it **sideways** while moving to change its level: right to make it a sub-action of the action above, left to move it out. A line shows where it will land, indented to the level it will have. Near the top or bottom of the list, the list scrolls.
 
+On a wide screen, you can also drag an action onto a **project in the sidebar**, or onto **Inbox**, to move it there; the target lights up and the floating row says where it's going. If the action is part of a multi-selection, the whole selection moves. Only targets you can see in the sidebar take a drop, so expand a folder or scroll the sidebar first if needed.
+
 On **Projects**, folders and projects have handles too: drag a project into another folder (or out to the top level), or move a folder with everything in it.
 
 Each move is one step you can **Undo**. Keyboard and menu alternatives still work: Tab / Shift-Tab and Alt+↑/↓ on the web, the inspector's arrange buttons, and **Move to project…** in the ⋯ menu.

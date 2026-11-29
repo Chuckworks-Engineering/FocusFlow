@@ -9,6 +9,7 @@ import type { Index } from '../../domain/status';
 import type { ID } from '../../domain/types';
 import { useStore } from '../../store/useStore';
 import { DragArea, DragRow, useDragReorder } from '../dnd/DragReorder';
+import { dropActionsOn } from '../dnd/dropActions';
 import { Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { DictationButton, DictationStatus } from '../voice/DictationButton';
@@ -154,6 +155,15 @@ export function Outline({
       const s = useStore.getState();
       s.commit((db) => ops.moveTaskTo(db, id, { projectId: reorder.projectId, parentId: target.parentId, afterId: target.afterId, beforeId: target.beforeId }));
       s.notify(`Moved “${items[i].label}”`);
+    },
+    dragLabel: (i) => {
+      const s = useStore.getState();
+      const id = dropRows[i]?.id;
+      return id && s.selectedIds.length > 1 && s.selectedIds.includes(id) ? `${s.selectedIds.length} actions` : items[i].label;
+    },
+    onDropOnTarget: (i, target) => {
+      const id = dropRows[i]?.id;
+      if (id && reorder) dropActionsOn(id, target);
     },
   });
   const total = sections.reduce((n, s) => n + s.rows.length, 0);

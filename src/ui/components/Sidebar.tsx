@@ -14,6 +14,7 @@ import { NameModal } from './Fields';
 import { MenuButton } from './MenuButton';
 import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
+import { DropTarget, DropTargetClip } from '../dnd/dropTargets';
 
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
@@ -106,12 +107,22 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     return { visibleLibrary: visible, hiddenCounts: counts };
   }, [library, collapsed]);
   const noteCount = Object.keys(index.db.notes).length;
+  // The sidebar's Inbox and projects take actions dragged out of a list; the phone menu doesn't
+  // (it's closed while you drag).
+  const dropEnabled = !onNavigate;
 
   return (
     <View>
       {compact && <SearchField inDrawer={!!onNavigate} onNavigate={onNavigate} />}
       {PERSPECTIVES.map((p) =>
-        item(p.id, `/${p.id}`, p.title, p.icon as IconName, t.perspective[p.id], badgeFor(p.id)),
+        p.id === 'inbox' ? (
+          // Actions dragged from a list can be dropped here (wide layout only, not the phone menu).
+          <DropTarget key={p.id} id="inbox" projectId={null} label="Inbox" enabled={dropEnabled}>
+            {item(p.id, `/${p.id}`, p.title, p.icon as IconName, t.perspective[p.id], badgeFor(p.id))}
+          </DropTarget>
+        ) : (
+          item(p.id, `/${p.id}`, p.title, p.icon as IconName, t.perspective[p.id], badgeFor(p.id))
+        ),
       )}
       {!compact && item('search', '/search', 'Search', 'search', t.perspective.search, null)}
       <SectionHeader id="section:perspectives" label="PERSPECTIVES" open={perspectivesOpen} inset={!compact} />
@@ -164,15 +175,17 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
             return (
               <View key={row.key} style={styles.libraryRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  {item(
-              row.key,
-              `/project/${p.id}`,
-              p.title || 'Untitled Project',
-              p.status === 'onHold' ? 'pause-circle-outline' : p.type === 'singleActions' ? 'albums-outline' : 'ellipse-outline',
-              info.overdue ? t.overdue : t.perspective.projects,
-              info.availableCount ? { n: info.availableCount } : null,
-              row.depth,
-                  )}
+                  <DropTarget id={`project:${p.id}`} projectId={p.id} label={p.title || 'Untitled Project'} enabled={dropEnabled}>
+                    {item(
+                      row.key,
+                      `/project/${p.id}`,
+                      p.title || 'Untitled Project',
+                      p.status === 'onHold' ? 'pause-circle-outline' : p.type === 'singleActions' ? 'albums-outline' : 'ellipse-outline',
+                      info.overdue ? t.overdue : t.perspective.projects,
+                      info.availableCount ? { n: info.availableCount } : null,
+                      row.depth,
+                    )}
+                  </DropTarget>
                 </View>
                 <LibraryMenu kind="project" id={p.id} title={p.title || 'Untitled Project'} onNavigate={onNavigate} />
               </View>
@@ -406,9 +419,11 @@ export function Sidebar() {
         </View>
         <Text style={[styles.brandText, { color: t.text }]}>FocusFlow</Text>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.sm, paddingBottom: space.lg }}>
-        <PerspectiveList compact />
-      </ScrollView>
+      <DropTargetClip style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.sm, paddingBottom: space.lg }}>
+          <PerspectiveList compact />
+        </ScrollView>
+      </DropTargetClip>
       <View style={[styles.footer, { borderTopColor: t.border }]}>
         <IconButton name="add-circle-outline" label="Quick entry (Q)" onPress={() => store.setUI({ quickEntryOpen: true })} color={t.accent} />
         <IconButton

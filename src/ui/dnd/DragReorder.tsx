@@ -13,6 +13,7 @@ import { createContext, type ReactNode, type RefObject, useContext, useEffect, u
 import { type NativeScrollEvent, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { Icon } from '../primitives';
+import { dropTargets, type DropTargetInfo } from './dropTargets';
 import { font, radius, useTheme } from '../theme';
 
 export interface DragItem {
@@ -27,7 +28,9 @@ export interface Scrollable {
 }
 
 interface Box {
+  x: number;
   y: number;
+  w: number;
   h: number;
 }
 
@@ -60,12 +63,21 @@ function createPreviewStore() {
   };
 }
 
+/** The overlap of two boxes, or null if they don't overlap. */
+function intersect(a: Box, b: Box): Box | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
 type Measurable = { measureInWindow(cb: (x: number, y: number, w: number, h: number) => void): void };
 
 const measure = (node: Measurable | null | undefined) =>
   new Promise<Box | undefined>((resolve) => {
     if (!node?.measureInWindow) return resolve(undefined);
-    node.measureInWindow((_x, y, _w, h) => resolve(h > 0 ? { y, h } : undefined));
+    node.measureInWindow((x, y, w, h) => resolve(h > 0 ? { x, y, w, h } : undefined));
   });
 
 interface DragContextValue {
@@ -74,7 +86,8 @@ interface DragContextValue {
   register(key: string, node: Measurable | null): void;
   setWrapper(node: Measurable | null): void;
   start(key: string): void;
-  move(tx: number, ty: number): void;
+  /** Translation since the drag started, and the pointer's position on screen. */
+  move(tx: number, ty: number, x: number, y: number): void;
   end(commit: boolean): void;
 }
 
@@ -94,6 +107,11 @@ function newEngine() {
     startScroll: 0,
     tx: 0,
     ty: 0,
+    /** Pointer position on screen (for drop targets outside the list). */
+    px: NaN,
+    py: NaN,
+    targets: [] as { id: string; box: Box }[],
+    target: null as string | null,
     gap: -1,
     depth: 0,
     frame: null as ReturnType<typeof requestAnimationFrame> | null,
@@ -115,6 +133,13 @@ export interface DragReorderOptions {
   /** The depth a drop at `gap` (among the rows without the dragged block) would get. */
   depthAt(dragIndex: number, gap: number, wantDepth: number): number;
   onDrop(dragIndex: number, gap: number, depth: number): void;
+  /**
+   * Dropping on a target outside the list (a project in the sidebar, see dropTargets.tsx).
+   * Without it, those targets are ignored.
+   */
+  onDropOnTarget?(dragIndex: number, target: DropTargetInfo): void;
+  /** The floating row's text, if not the item's label (e.g. "3 actions" for a selection). */
+  dragLabel?(dragIndex: number): string;
 }
 
 export function useDragReorder(options: DragReorderOptions) {
@@ -137,6 +162,11 @@ export function useDragReorder(options: DragReorderOptions) {
       rest.forEach((b, j) => {
         if (b && b.y - delta + b.h / 2 < fingerY) gap = j + 1;
       });
+      // Over a drop target outside the list (sidebar project)? Then that's where it goes.
+      const e = engineRef.current;
+      const hit = o.onDropOnTarget ? e.targets.find((tg) => e.px >= tg.box.x && e.px <= tg.box.x + tg.box.w && e.py >= tg.box.y && e.py <= tg.box.y + tg.box.h) : undefined;
+      e.target = hit?.id ?? null;
+      dropTargets.setHovered(e.target);
       const depth = o.depthAt(engineRef.current.dragIndex, gap, engineRef.current.startDepth + engineRef.current.tx / o.indent);
       engineRef.current.gap = gap;
       engineRef.current.depth = depth;
@@ -144,22 +174,27 @@ export function useDragReorder(options: DragReorderOptions) {
       const above = rest[gap - 1];
       const lineWindowY = below ? below.y - delta : above ? above.y + above.h - delta : null;
       const ghostH = engineRef.current.boxes[engineRef.current.dragIndex]?.h ?? 44;
+      const targetInfo = e.target ? dropTargets.info(e.target) : undefined;
       store.set({
-        label: engineRef.current.label,
+        label: targetInfo ? `${engineRef.current.label}  →  ${targetInfo.label}` : engineRef.current.label,
         ghostY: fingerY - engineRef.current.wrapper.y - ghostH / 2,
         ghostH,
-        lineY: lineWindowY === null ? null : lineWindowY - engineRef.current.wrapper.y,
+        lineY: lineWindowY === null || targetInfo ? null : lineWindowY - engineRef.current.wrapper.y,
         lineDepth: depth,
       });
-      // Near the top or bottom edge: keep scrolling while the finger stays there.
-      const zone = fingerY < engineRef.current.wrapper.y + EDGE ? -1 : fingerY > engineRef.current.wrapper.y + engineRef.current.wrapper.h - EDGE ? 1 : 0;
+      // Near the top or bottom edge of the list: keep scrolling while the pointer stays there
+      // (not while it's over the sidebar).
+      const w0 = engineRef.current.wrapper;
+      const insideX = Number.isNaN(e.px) || (e.px >= w0.x && e.px <= w0.x + w0.w);
+      const zone = !insideX || targetInfo ? 0 : fingerY < w0.y + EDGE ? -1 : fingerY > w0.y + w0.h - EDGE ? 1 : 0;
       if (zone && engineRef.current.frame === null) {
         const tick = () => {
           engineRef.current.frame = null;
           if (!engineRef.current.active) return;
           const y = engineRef.current.anchor + engineRef.current.ty;
           const w = engineRef.current.wrapper!;
-          const dir = y < w.y + EDGE ? -1 : y > w.y + w.h - EDGE ? 1 : 0;
+          const inside = Number.isNaN(engineRef.current.px) || (engineRef.current.px >= w.x && engineRef.current.px <= w.x + w.w);
+          const dir = !inside || engineRef.current.target ? 0 : y < w.y + EDGE ? -1 : y > w.y + w.h - EDGE ? 1 : 0;
           if (!dir) return;
           const next = Math.max(0, engineRef.current.scroll + dir * SCROLL_STEP);
           if (next !== engineRef.current.scroll) latest.current.listRef.current?.getScrollResponder()?.scrollTo({ y: next, animated: false });
@@ -174,6 +209,9 @@ export function useDragReorder(options: DragReorderOptions) {
       if (engineRef.current.frame !== null) cancelAnimationFrame(engineRef.current.frame);
       engineRef.current.frame = null;
       engineRef.current.boxes = [];
+      engineRef.current.targets = [];
+      engineRef.current.target = null;
+      dropTargets.setHovered(null);
       store.set(null);
       setDragging(null);
     };
@@ -196,9 +234,13 @@ export function useDragReorder(options: DragReorderOptions) {
         engineRef.current.dragIndex = i;
         engineRef.current.block = o.blockSize(i);
         engineRef.current.startDepth = o.items[i].depth;
-        engineRef.current.label = o.items[i].label;
+        engineRef.current.label = o.dragLabel?.(i) ?? o.items[i].label;
         engineRef.current.tx = 0;
         engineRef.current.ty = 0;
+        engineRef.current.px = NaN;
+        engineRef.current.py = NaN;
+        engineRef.current.targets = [];
+        engineRef.current.target = null;
         engineRef.current.gap = -1;
         engineRef.current.startScroll = engineRef.current.scroll;
         setDragging(new Set(o.items.slice(i, i + engineRef.current.block).map((it) => it.key)));
@@ -211,25 +253,44 @@ export function useDragReorder(options: DragReorderOptions) {
           engineRef.current.anchor = boxes[i]!.y + boxes[i]!.h / 2;
           update();
         });
+        if (o.onDropOnTarget) {
+          const candidates = dropTargets.list();
+          Promise.all([measure(dropTargets.clip()), ...candidates.map((c) => measure(c.node))]).then(([clip, ...tboxes]) => {
+            if (!engineRef.current.active) return;
+            // Only the visible part of a target counts (the sidebar scrolls; rows can be out of sight).
+            engineRef.current.targets = candidates.flatMap((c, k) => {
+              const b = tboxes[k];
+              if (!b) return [];
+              const box = clip ? intersect(b, clip) : b;
+              return box ? [{ id: c.id, box }] : [];
+            });
+            update();
+          });
+        }
       },
-      move(tx, ty) {
+      move(tx, ty, x, y) {
         if (!engineRef.current.active) return;
         engineRef.current.tx = tx;
         engineRef.current.ty = ty;
+        engineRef.current.px = x;
+        engineRef.current.py = y;
         update();
       },
       end(commit) {
         if (!engineRef.current.active) return;
-        const { dragIndex, gap, depth } = engineRef.current;
+        const { dragIndex, gap, depth, target } = engineRef.current;
+        const targetInfo = target ? dropTargets.info(target) : undefined;
         finish();
-        if (commit && gap >= 0) latest.current.onDrop(dragIndex, gap, depth);
+        if (!commit) return;
+        if (targetInfo) latest.current.onDropOnTarget?.(dragIndex, targetInfo);
+        else if (gap >= 0) latest.current.onDrop(dragIndex, gap, depth);
       },
     };
   }, [store, dragging, options.enabled]);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     engineRef.current.scroll = e.nativeEvent.contentOffset.y;
-    if (engineRef.current.active) ctx.move(engineRef.current.tx, engineRef.current.ty);
+    if (engineRef.current.active) ctx.move(engineRef.current.tx, engineRef.current.ty, engineRef.current.px, engineRef.current.py);
   };
 
   return { ctx, store, onScroll, indent: options.indent, inset: options.inset };
@@ -303,7 +364,7 @@ function ActiveDragHandle({ ctx, itemKey, label }: { ctx: DragContextValue; item
     minDistance: 2,
     testID: `drag-${itemKey}`,
     onActivate: () => ctx.start(itemKey),
-    onUpdate: (e) => ctx.move(e.translationX, e.translationY),
+    onUpdate: (e) => ctx.move(e.translationX, e.translationY, e.absoluteX, e.absoluteY),
     onDeactivate: (e) => ctx.end(!e.canceled),
     onFinalize: () => ctx.end(false),
   });
