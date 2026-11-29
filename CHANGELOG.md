@@ -2,10 +2,13 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.1.0 — 2026-11-29
 
 ### Changed
 - **Faster with large lists:** the sidebar, the open view, the details pane, the widget and reminders now share one computation of what's available after each change, instead of each repeating it; per-task status work is also cheaper (tags, projects and parent links are looked up once per change).
+
+### Fixed
+- An attachment the sync server refuses as too large is no longer read and encrypted again on every sync; the Sync screen keeps saying which file couldn't be uploaded.
 
 ## 2.0.0 — 2026-11-29
 
