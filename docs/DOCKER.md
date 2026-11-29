@@ -20,7 +20,11 @@ docker compose exec sync node server.mjs add-user alex   # type a password (8+ c
 
 Open `http://<host>:8080`. To sync, open **Sync**, choose **FocusFlow server**, and enter the **same address** you opened FocusFlow at (for example `https://tasks.example.com`), with the account you created. On Android, enter that address too.
 
-You can also build the images yourself from a copy of the repository: `docker compose up -d --build`.
+`compose.yaml` only pulls the published images; it doesn't need a copy of the repository. To build the images yourself from a copy of the repository, add `compose.build.yaml` on top:
+
+```bash
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
 
 ## HTTPS
 

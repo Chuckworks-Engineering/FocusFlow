@@ -21,6 +21,7 @@ on:
       - docker/**
       - server/**
       - compose.yaml
+      - compose.build.yaml
       - package-lock.json
       - .github/workflows/docker-publish.yml
   workflow_dispatch:

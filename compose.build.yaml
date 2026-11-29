@@ -1,0 +1,17 @@
+# Builds the FocusFlow images from this repository instead of pulling them.
+# Use it on top of compose.yaml, from the repository's root:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# The local images are named focusflow-web:local and focusflow-sync:local, so they
+# never get mixed up with the published ghcr.io images.
+services:
+  web:
+    image: focusflow-web:local
+    build: .
+    pull_policy: build
+
+  sync:
+    image: focusflow-sync:local
+    build: ./server
+    pull_policy: build

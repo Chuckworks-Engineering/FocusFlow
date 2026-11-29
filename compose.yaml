@@ -1,8 +1,12 @@
 # FocusFlow: the web app and the sync server, on one address.
 #
-#   docker compose up -d                      # pulls the published images
-#   docker compose up -d --build              # or builds them from this repository
-#   docker compose exec sync node server.mjs add-user alex     # create a sync account
+# Pull-only: this file is all you need (no copy of the repository).
+#
+#   docker compose up -d                                        # pulls the published images
+#   docker compose exec sync node server.mjs add-user alex      # create a sync account
+#
+# To build the images from a copy of the repository instead, add compose.build.yaml:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 #
 # Then open http://<host>:8080. For anything beyond your own computer, put HTTPS
 # in front (the browser only allows the app's encryption over HTTPS or on
@@ -13,7 +17,6 @@ name: focusflow
 services:
   web:
     image: ghcr.io/smith8ca/focusflow-web:${FOCUSFLOW_VERSION:-latest}
-    build: .
     restart: unless-stopped
     ports:
       - "${FOCUSFLOW_PORT:-8080}:8080"
@@ -25,7 +28,6 @@ services:
 
   sync:
     image: ghcr.io/smith8ca/focusflow-sync:${FOCUSFLOW_VERSION:-latest}
-    build: ./server
     restart: unless-stopped
     environment:
       # Reached only through the web container, which passes on the client's address.
