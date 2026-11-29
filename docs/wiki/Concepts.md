@@ -15,7 +15,7 @@ A **project** is any outcome that takes more than one action. A project has:
   - **Sequential:** one at a time, in order.
   - **Single actions:** a list of unrelated actions, e.g. "Household chores".
 - a **status**:
-  - **Active**, **On Hold** (paused: its actions aren't available), **Completed** or **Dropped**.
+  - **Active**, **On Hold** (paused: its actions aren't available), **Completed** or **Dropped**. Put a project on hold, or resume it, from its **⋯** menu; on Android you can also swipe a project row left.
 - optional **defer** and **due** dates and a **flag**, which its actions inherit;
 - a **review interval**: how often it should come up in [Review](Weekly-Review).
 
@@ -33,7 +33,7 @@ In a project's view:
 
 **Tags** describe *where*, *with whom* or *with what* you can do an action: *Calls*, *Errands*, *Computer*, *Sam*, *Low energy*. An action can have several tags. Tags can be nested (*Errands → Hardware store*), and conditions on a tag include its sub-tags.
 
-- A tag that's **On Hold** or **Dropped** makes its actions unavailable. This is useful for *Waiting For* or *Someday*.
+- A tag that's **On Hold** or **Dropped** makes its actions unavailable. This is useful for *Waiting For*. A **Someday** tag (any tag whose name starts with "Someday", such as *Someday/Maybe*) always counts as On Hold, and an Inbox action tagged Someday leaves the Inbox: it's been decided, "not now".
 - **Tags → Untagged** lists actions without any tag.
 
 ## Dates and flags

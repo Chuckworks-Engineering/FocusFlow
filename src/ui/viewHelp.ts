@@ -53,6 +53,11 @@ export const VIEW_HELP = {
     body: 'Ideas parked for later, so they don’t clutter your active lists: projects that are On Hold, and actions tagged Someday (any tag whose name starts with “Someday”, like “Someday/Maybe”). Look through it in your weekly review and activate what’s ready.',
     link: `${WIKI}/Perspectives#built-in-perspectives`,
   },
+  all: {
+    title: 'All Actions',
+    body: 'Every action in one place: the Inbox first, then each project (including ones on hold, completed or dropped), with sub-actions under their parents. Use it to find an action that ended up in the wrong place: type in the filter box, or switch to All to include completed and dropped actions. Open an action to move it.',
+    link: `${WIKI}/Perspectives#built-in-perspectives`,
+  },
   review: {
     title: 'Review',
     body: 'Projects due for review. For each: is it still relevant, and does it have a clear next action? Then mark it reviewed. A weekly review keeps your system trustworthy.',

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { focusDatabase } from '../domain/focus';
 import * as ops from '../domain/ops';
 import { folderChoices, folderPath } from '../domain/perspectives';
+import { hasSomedayTag } from '../domain/someday';
 import { buildIndex } from '../domain/status';
 import type { ID, Task } from '../domain/types';
 import { useFullIndex, useStore } from '../store/useStore';
@@ -35,7 +36,7 @@ export default function ProcessInbox() {
 
   const stillInInbox = (id: ID) => {
     const task = index.db.tasks[id];
-    return !!task && !task.projectId && !task.parentId && index.status(id).remaining;
+    return !!task && !task.projectId && !task.parentId && !hasSomedayTag(index.db.tags, task) && index.status(id).remaining;
   };
   const pending = queue.filter((id) => stillInInbox(id) && !skipped.includes(id));
   const current: Task | undefined = pending.length ? index.db.tasks[pending[0]] : undefined;

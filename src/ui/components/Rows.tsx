@@ -10,6 +10,7 @@ import { HoverPressable, Icon, type IconName } from '../primitives';
 import { font, space, useTheme } from '../theme';
 import { Checkbox } from './Checkbox';
 import { DragHandle } from '../dnd/DragReorder';
+import { isSomedayTag } from '../../domain/someday';
 
 export const PROJECT_TYPE_ICON: Record<ProjectType, IconName> = {
   parallel: 'git-network-outline',
@@ -28,16 +29,24 @@ export const ProjectRow = memo(function ProjectRow({
   projectId,
   depth,
   onPress,
+  picking,
+  picked,
+  onLongPress,
 }: {
   index: Index;
   projectId: ID;
   depth: number;
   onPress?: () => void;
+  /** Selecting several projects (Projects screen): a circle replaces the checkbox, and taps toggle. */
+  picking?: boolean;
+  picked?: boolean;
+  onLongPress?: () => void;
 }) {
   const t = useTheme();
   const p = index.db.projects[projectId];
   const info = index.projectInfo(projectId);
-  const selected = useStore((s) => s.selectedProjectId === projectId);
+  const current = useStore((s) => s.selectedProjectId === projectId);
+  const selected = picking ? !!picked : current;
   if (!p) return null;
   const due = fromISO(p.dueDate);
   const next = info.nextActionId ? index.db.tasks[info.nextActionId] : undefined;
@@ -46,10 +55,16 @@ export const ProjectRow = memo(function ProjectRow({
   return (
     <HoverPressable
       onPress={onPress ?? (() => openProject(projectId))}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={[styles.row, { paddingLeft: space.lg + depth * 20, borderBottomColor: t.border }, selected && { backgroundColor: t.selection }]}
       hoverStyle={!selected && { backgroundColor: t.hover }}
       accessibilityLabel={`Project ${p.title}`}
+      accessibilityState={picking ? { selected: !!picked } : undefined}
     >
+      {picking ? (
+        <Icon name={picked ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={picked ? t.accent : t.textTertiary} />
+      ) : (
       <Checkbox
         square
         status={{
@@ -65,6 +80,7 @@ export const ProjectRow = memo(function ProjectRow({
           useStore.getState().commit((db) => ops.updateProject(db, projectId, { status: p.status === 'completed' ? 'active' : 'completed' }))
         }
       />
+      )}
       <View style={styles.body}>
         <View style={styles.titleLine}>
           <Text numberOfLines={1} style={[styles.title, { color: info.blocked || !info.remaining ? t.textSecondary : t.text }]}>
@@ -86,7 +102,7 @@ export const ProjectRow = memo(function ProjectRow({
         </View>
       </View>
       {p.flagged && <Icon name="flag" size={14} color={t.flag} />}
-      <DragHandle itemKey={`p:${projectId}`} label={p.title || 'Untitled Project'} />
+      {!picking && <DragHandle itemKey={`p:${projectId}`} label={p.title || 'Untitled Project'} />}
     </HoverPressable>
   );
 });
@@ -152,6 +168,7 @@ export function FolderRow({
 export function TagRow({ index, tagId, depth, count }: { index: Index; tagId: ID | null; depth: number; count?: number }) {
   const t = useTheme();
   const tag = tagId ? index.db.tags[tagId] : null;
+  const someday = !!tag && isSomedayTag(index.db.tags, tag.id);
   return (
     <HoverPressable
       onPress={() => openTag(tagId ?? 'none')}
@@ -159,16 +176,19 @@ export function TagRow({ index, tagId, depth, count }: { index: Index; tagId: ID
       hoverStyle={{ backgroundColor: t.hover }}
     >
       <Icon
-        name={tag?.status === 'onHold' ? 'pause-circle-outline' : 'pricetag-outline'}
+        name={tag?.status === 'onHold' || someday ? 'pause-circle-outline' : 'pricetag-outline'}
         size={17}
         color={tag ? t.perspective.tags : t.textTertiary}
       />
       <Text style={[styles.title, { color: tag?.status === 'active' || !tag ? t.text : t.textSecondary, flex: 1 }]}>
         {tag ? tag.title : 'Untagged'}
       </Text>
-      {tag && tag.status !== 'active' && (
-        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{tag.status === 'onHold' ? 'On Hold' : 'Dropped'}</Text>
-      )}
+      {tag && tag.status === 'dropped' ? (
+        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>Dropped</Text>
+      ) : tag && (tag.status === 'onHold' || someday) ? (
+        // Someday tags always count as On Hold (see src/domain/someday.ts).
+        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{someday && tag.status === 'active' ? 'On Hold (Someday)' : 'On Hold'}</Text>
+      ) : null}
       {count !== undefined && <Text style={[styles.count, { color: t.textTertiary }]}>{count}</Text>}
       <Icon name="chevron-forward" size={14} color={t.textTertiary} />
     </HoverPressable>

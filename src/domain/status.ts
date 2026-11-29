@@ -19,6 +19,7 @@ import { addDays, endOfDay, fromISO } from './dates';
 import { compareByOrder } from './order';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { Database, ID, Project, Tag, Task } from './types';
+import { hasSomedayTag, isSomedayTagTitle } from './someday';
 
 export type BlockReason = 'deferred' | 'sequential' | 'onHold' | 'parent' | null;
 
@@ -58,8 +59,10 @@ export interface Index {
   childrenOfTask: Map<ID, Task[]>;
   /** Root tasks of a project, sorted by order. */
   rootsOfProject: Map<ID, Task[]>;
-  /** Root inbox tasks (projectId === null, parentId === null), sorted. */
+  /** Root inbox tasks (no project, no parent), sorted; not those parked with a Someday tag. */
   inboxRoots: Task[];
+  /** Root tasks with no project that have a Someday tag: decided "not now", so out of the Inbox. */
+  somedayRoots: Task[];
   /** Projects grouped by folder id ('' for top level), sorted. */
   projectsInFolder: Map<string, Project[]>;
   status(taskId: ID): TaskStatus;
@@ -84,7 +87,8 @@ function tagChainBlocked(tags: Record<ID, Tag>, tagId: ID): boolean {
   let t: Tag | undefined = tags[tagId];
   let guard = 0;
   while (t && guard++ < 64) {
-    if (t.status !== 'active') return true;
+    // Someday tags always count as On Hold (see someday.ts).
+    if (t.status !== 'active' || isSomedayTagTitle(t.title)) return true;
     t = t.parentId ? tags[t.parentId] : undefined;
   }
   return false;
@@ -108,6 +112,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
   const childrenOfTask = new Map<ID, Task[]>();
   const rootsOfProject = new Map<ID, Task[]>();
   const inboxRoots: Task[] = [];
+  const somedayRoots: Task[] = [];
   const projectsInFolder = new Map<string, Project[]>();
 
   for (const t of Object.values(db.tasks)) {
@@ -120,6 +125,8 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       const arr = rootsOfProject.get(t.projectId) ?? [];
       arr.push(t);
       rootsOfProject.set(t.projectId, arr);
+    } else if (hasSomedayTag(db.tags, t)) {
+      somedayRoots.push(t);
     } else {
       inboxRoots.push(t);
     }
@@ -127,6 +134,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
   childrenOfTask.forEach((a) => a.sort(byOrder));
   rootsOfProject.forEach((a) => a.sort(byOrder));
   inboxRoots.sort(byOrder);
+  somedayRoots.sort(byOrder);
 
   for (const p of Object.values(db.projects)) {
     const key = p.folderId && db.folders[p.folderId] ? p.folderId : '';
@@ -147,7 +155,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
     const pid = parentOf(t);
     if (pid) return childrenOfTask.get(pid) ?? [];
     if (t.projectId && db.projects[t.projectId]) return rootsOfProject.get(t.projectId) ?? [];
-    return inboxRoots;
+    return somedayRoots.includes(t) ? somedayRoots : inboxRoots;
   };
 
   const containerIsSequential = (t: Task): boolean => {
@@ -270,7 +278,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
     return info;
   }
 
-  return { db, now, childrenOfTask, rootsOfProject, inboxRoots, projectsInFolder, status, projectInfo };
+  return { db, now, childrenOfTask, rootsOfProject, inboxRoots, somedayRoots, projectsInFolder, status, projectInfo };
 }
 
 /** Depth-first walk over a task forest. */

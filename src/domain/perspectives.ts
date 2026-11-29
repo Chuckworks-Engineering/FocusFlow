@@ -7,8 +7,9 @@ import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
+import { hasSomedayTag, isSomedayTagTitle } from './someday';
 
-export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'search';
+export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'all' | 'search';
 
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
@@ -48,6 +49,7 @@ export const PERSPECTIVES: PerspectiveMeta[] = [
   { id: 'someday', title: 'Someday', icon: 'telescope', defaultFilter: 'remaining', filterable: false },
   { id: 'review', title: 'Review', icon: 'cafe', defaultFilter: 'remaining', filterable: false },
   { id: 'completed', title: 'Completed', icon: 'checkmark-done-circle', defaultFilter: 'all', filterable: false },
+  { id: 'all', title: 'All Actions', icon: 'list', defaultFilter: 'remaining', filterable: true },
 ];
 
 export type Row =
@@ -492,6 +494,40 @@ export function todaySections(index: Index, filter: ViewFilter, sort: ListSort =
   return sections;
 }
 
+// -------------------------------------------------------------- all actions
+
+/**
+ * Every action, wherever it is: the Inbox, then each project in library order (on-hold,
+ * completed and dropped ones too, labelled), as outlines with sub-actions, so an action filed in
+ * the wrong place is easy to spot. `query` narrows it to matching actions (title or note) and
+ * their parents. Empty places are left out.
+ */
+export function allActionsSections(index: Index, filter: ViewFilter, collapsed: Set<ID>, query = ''): Section[] {
+  const q = query.trim();
+  const rowsFor = (roots: Task[]) => outlineRows(index, roots, filter, collapsed, 0, false, q ? matchingWithAncestors(index, roots, q) : undefined);
+  const sections: Section[] = [];
+  const inbox = rowsFor(index.inboxRoots);
+  if (inbox.length) sections.push({ key: 'inbox', title: 'Inbox', addTarget: { projectId: null, parentId: null }, rows: inbox });
+  const parked = rowsFor(index.somedayRoots);
+  if (parked.length) sections.push({ key: 'someday', title: 'Someday (no project)', rows: parked });
+  const STATUS: Partial<Record<Project['status'], string>> = { onHold: 'On Hold', completed: 'Completed', dropped: 'Dropped' };
+  for (const row of libraryRows(index, 'all')) {
+    if (row.kind !== 'project') continue;
+    const p = index.db.projects[row.projectId];
+    const rows = rowsFor(index.rootsOfProject.get(p.id) ?? []);
+    if (!rows.length) continue;
+    const where = [folderPath(index, p.folderId), STATUS[p.status]].filter(Boolean).join(' · ');
+    sections.push({
+      key: `p:${p.id}`,
+      title: p.title || 'Untitled Project',
+      subtitle: where || undefined,
+      addTarget: { projectId: p.id, parentId: null },
+      rows,
+    });
+  }
+  return sections;
+}
+
 // -------------------------------------------------------------- anytime
 
 /**
@@ -518,10 +554,7 @@ export function anytimeSections(index: Index): Section[] {
 
 // -------------------------------------------------------------- someday
 
-/** A Someday tag: "Someday", "Someday/Maybe", "someday maybe"… */
-export function isSomedayTagTitle(title: string): boolean {
-  return /^\s*some\s*-?\s*day\b/i.test(title);
-}
+export { isSomedayTagTitle };
 
 /** Ids of Someday tags and their sub-tags. */
 export function somedayTagIds(index: Index): Set<ID> {
@@ -649,7 +682,7 @@ export function badgeCounts(index: Index): Badges {
   for (const t of Object.values(index.db.tasks)) {
     const s = index.status(t.id);
     if (!s.remaining) continue;
-    if (!t.projectId && !t.parentId) inbox++;
+    if (!t.projectId && !t.parentId && !hasSomedayTag(index.db.tags, t)) inbox++;
     if (s.isGroup) continue;
     if (s.available && s.effectiveFlagged) flagged++;
     if (s.effectiveDue && s.effectiveDue <= endToday) {

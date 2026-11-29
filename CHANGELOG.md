@@ -2,6 +2,17 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 1.8.0 — 2026-11-29
+
+### Added
+- **All Actions** view: every action in one place (the Inbox, then each project, including on-hold, completed and dropped ones), with a filter box, to find actions filed in the wrong place.
+- **Put a project on hold (or resume it) from its ⋯ menu**, on the project screen and in the library (sidebar and phone menu), instead of opening Project info.
+- **Select several projects** on the Projects screen (long-press, or Select) and put them on hold, resume, complete, mark reviewed or move them to a folder at once.
+- **Hold or resume a whole folder** from its ⋯ menu (sub-folders included).
+
+### Changed
+- **Someday tags park actions:** any tag whose name starts with "Someday" now always counts as On Hold, so its actions stay out of Anytime, Flagged and other lists of what you can do now (the tag shows "On Hold (Someday)"). Tagging an Inbox action Someday moves it out of the Inbox and its count, into Someday; All Actions lists such actions under "Someday (no project)".
+
 ## 1.7.0 — 2026-11-29
 
 ### Added

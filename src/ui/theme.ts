@@ -40,6 +40,7 @@ const perspectiveLight: Record<PerspectiveId, string> = {
   someday: '#8A63C9',
   review: '#219B80',
   completed: '#7C828C',
+  all: '#4F6B8A',
   search: '#5B6470',
 };
 
@@ -54,6 +55,7 @@ const perspectiveDark: Record<PerspectiveId, string> = {
   someday: '#B191EC',
   review: '#3FC3A2',
   completed: '#9AA0AA',
+  all: '#8AA6C4',
   search: '#9AA3AE',
 };
 

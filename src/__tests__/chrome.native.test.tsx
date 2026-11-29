@@ -272,3 +272,25 @@ test('folders also fold on the Projects screen, sharing the sidebar’s remember
   await fireEvent.press(screen.getByLabelText('Expand folder Personal'));
   expect(await screen.findByText('Spring cleaning')).toBeOnTheScreen();
 });
+
+test('a project goes on hold and resumes from its ⋯ menu and from the library ⋯ menu', async () => {
+  await boot('/inbox');
+  const { router } = require('expo-router');
+  const p = Object.values(useStore.getState().db.projects).find((x) => x.title === 'Household')!;
+  await act(async () => router.push(`/project/${p.id}`));
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Put on hold'));
+  expect(useStore.getState().db.projects[p.id].status).toBe('onHold');
+  expect(await screen.findByText('Put “Household” on hold')).toBeOnTheScreen();
+  await fireEvent.press(await screen.findByLabelText('Project actions'));
+  await fireEvent.press(await screen.findByLabelText('Resume project'));
+  expect(useStore.getState().db.projects[p.id].status).toBe('active');
+
+  // The library's ⋯ menu (phone menu) has it too.
+  await act(async () => {
+    useStore.setState({ drawerOpen: true });
+  });
+  await fireEvent.press(await screen.findByLabelText('Actions for Household'));
+  await fireEvent.press(await screen.findByLabelText('Put on hold'));
+  expect(useStore.getState().db.projects[p.id].status).toBe('onHold');
+});

@@ -441,6 +441,40 @@ export function moveFolderTo(db: Database, id: ID, dest: { parentId: ID | null; 
   return { ...db, folders };
 }
 
+// ---------------------------------------------------------------- projects, in batches
+
+/** Projects in a folder and all its sub-folders (cycles after a sync merge are tolerated). */
+export function projectsUnderFolder(db: Database, folderId: ID): ID[] {
+  const folders = new Set<ID>([folderId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const f of Object.values(db.folders)) {
+      if (f.parentId && folders.has(f.parentId) && !folders.has(f.id)) {
+        folders.add(f.id);
+        grew = true;
+      }
+    }
+  }
+  return Object.values(db.projects)
+    .filter((p) => p.folderId && folders.has(p.folderId))
+    .map((p) => p.id);
+}
+
+/** Sets the status of several projects (one undo step). Projects already in that status are untouched. */
+export function setProjectsStatus(db: Database, ids: ID[], status: Project['status'], now = new Date()): Database {
+  return ids.reduce((acc, id) => (acc.projects[id] && acc.projects[id].status !== status ? updateProject(acc, id, { status }, now) : acc), db);
+}
+
+export function markReviewedMany(db: Database, ids: ID[], now = new Date()): Database {
+  return ids.reduce((acc, id) => (acc.projects[id] ? markReviewed(acc, id, now) : acc), db);
+}
+
+/** Moves several projects into a folder (or the top level), at the end, in the order given. */
+export function moveProjectsToFolder(db: Database, ids: ID[], folderId: ID | null, now = new Date()): Database {
+  return ids.reduce((acc, id) => (acc.projects[id] && (acc.projects[id].folderId ?? null) !== folderId ? moveProjectTo(acc, id, { folderId }, now) : acc), db);
+}
+
 // ---------------------------------------------------------------- devices
 
 /** Creates or renames a device's record (a device only ever writes its own). Empty names are ignored. */

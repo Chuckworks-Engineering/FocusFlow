@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import * as ops from '../../domain/ops';
 import { actionCount, FLAT_SORTS, tagPath, tagSections } from '../../domain/perspectives';
 import type { ID, TagStatus } from '../../domain/types';
@@ -9,7 +9,8 @@ import { NameModal, PickerField } from '../../ui/components/Fields';
 import { Outline } from '../../ui/components/Outline';
 import { Screen } from '../../ui/components/Screen';
 import { Button, IconButton, Segmented } from '../../ui/primitives';
-import { space, useTheme } from '../../ui/theme';
+import { font, space, useTheme } from '../../ui/theme';
+import { isSomedayTag } from '../../domain/someday';
 
 export default function TagScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,6 +77,11 @@ export default function TagScreen() {
                 value={tag.status}
                 onChange={(status) => commit((db) => ops.updateTag(db, tag.id, { status }))}
               />
+              {isSomedayTag(index.db.tags, tag.id) && (
+                <Text style={{ color: t.textSecondary, fontSize: font.small }}>
+                  This is a Someday tag, so its actions are always on hold: they show in Someday, not in Anytime or other lists of what you can do now.
+                </Text>
+              )}
               <PickerField
                 label="Parent tag"
                 title="Nest under"

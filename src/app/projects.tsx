@@ -8,7 +8,9 @@ import { useFilter, useIndex, useStore } from '../store/useStore';
 import { NameModal } from '../ui/components/Fields';
 import { DragArea, DragRow, useDragReorder } from '../ui/dnd/DragReorder';
 import { FolderRow, ProjectRow } from '../ui/components/Rows';
+import { ProjectSelectionBar } from '../ui/components/ProjectSelectionBar';
 import { SwipeableProjectRow } from '../ui/components/SwipeableProjectRow';
+import { setFolderProjectsHold } from '../ui/projectQuickActions';
 import { Screen } from '../ui/components/Screen';
 import { Button, IconButton, Segmented } from '../ui/primitives';
 import { openProject } from '../ui/nav';
@@ -28,6 +30,10 @@ export default function Projects() {
   // Folder a new project goes into (New project in folder).
   const [namingIn, setNamingIn] = useState<ID | null>(null);
   const [editingFolder, setEditingFolder] = useState<ID | null>(null);
+  // Selecting several projects (long-press a project, or Select): null when not selecting.
+  const [picked, setPicked] = useState<ID[] | null>(null);
+  const picking = picked !== null;
+  const togglePick = (id: ID) => setPicked((xs) => (xs ? (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]) : [id]));
   const folder = editingFolder ? index.db.folders[editingFolder] : undefined;
   const commit = useStore.getState().commit;
   const listRef = useRef<FlatList<Row>>(null);
@@ -51,7 +57,7 @@ export default function Projects() {
     items,
     indent: 20,
     inset: space.lg,
-    enabled: dropRows.length === rows.length,
+    enabled: dropRows.length === rows.length && !picking,
     listRef,
     blockSize: (i) => blockSize(dropRows, i),
     depthAt: (i, gap, want) => dropDepth(dropRows, i, gap, want),
@@ -76,8 +82,15 @@ export default function Projects() {
       filter={filter}
       onFilter={(f) => useStore.getState().setFilter('projects', f)}
       help="projects"
+      fab={!picking}
       actions={
         <>
+          <IconButton
+            name={picking ? 'checkmark-done' : 'checkmark-circle-outline'}
+            label={picking ? 'Done selecting' : 'Select projects'}
+            color={picking ? t.accent : undefined}
+            onPress={() => setPicked(picking ? null : [])}
+          />
           <IconButton name="folder-open-outline" label="New folder" onPress={() => setNaming('folder')} />
           <IconButton name="add" label="New project" onPress={() => setNaming('project')} color={t.accent} />
         </>
@@ -108,8 +121,17 @@ export default function Projects() {
                   onHold={index.db.projects[item.projectId].status === 'onHold'}
                   completed={index.db.projects[item.projectId].status === 'completed'}
                   background={t.bg}
+                  disabled={picking}
                 >
-                  <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
+                  <ProjectRow
+                    index={index}
+                    projectId={item.projectId}
+                    depth={item.depth}
+                    picking={picking}
+                    picked={!!picked?.includes(item.projectId)}
+                    onPress={picking ? () => togglePick(item.projectId) : undefined}
+                    onLongPress={() => togglePick(item.projectId)}
+                  />
                 </SwipeableProjectRow>
               ) : null}
             </DragRow>
@@ -117,6 +139,13 @@ export default function Projects() {
           ListFooterComponent={<View style={{ height: 120 }} />}
         />
       </DragArea>
+      {picking && (
+        <ProjectSelectionBar
+          ids={picked}
+          onDone={() => setPicked(null)}
+          onSelectAll={() => setPicked(rows.flatMap((r) => (r.kind === 'project' ? [r.projectId] : [])))}
+        />
+      )}
       <NameModal
         visible={naming !== null}
         title={naming === 'folder' ? 'New Folder' : 'New Project'}
@@ -155,6 +184,26 @@ export default function Projects() {
                   setEditingFolder(null);
                 }}
               />
+              {ops.projectsUnderFolder(index.db, folder.id).some((id) => index.db.projects[id].status === 'active') && (
+                <Button
+                  title="Put all projects on hold"
+                  icon="pause-circle-outline"
+                  onPress={() => {
+                    setFolderProjectsHold(folder.id, true);
+                    setEditingFolder(null);
+                  }}
+                />
+              )}
+              {ops.projectsUnderFolder(index.db, folder.id).some((id) => index.db.projects[id].status === 'onHold') && (
+                <Button
+                  title="Resume all projects"
+                  icon="play-circle-outline"
+                  onPress={() => {
+                    setFolderProjectsHold(folder.id, false);
+                    setEditingFolder(null);
+                  }}
+                />
+              )}
               <Button
                 title="New project in folder"
                 icon="add"
