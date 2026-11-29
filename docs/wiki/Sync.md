@@ -50,6 +50,7 @@ Your data stays encrypted with your passphrase either way.
 
 - **Erase all data**, **Import backup** and **Load sample data** affect **all** your devices while sync is on. FocusFlow warns you first.
 - **Web + WebDAV:** a browser can only reach a WebDAV server that allows it (**CORS**). Nextcloud doesn't allow it by default. See the [FAQ](FAQ#the-web-app-cant-reach-my-nextcloud). The Android app and the FocusFlow server don't need this.
+- **Attachments** sync too, encrypted: other devices download a file when you open it. See [Attachments](Attachments).
 - On Android, the sign-in details are kept in Android's secure storage. After restoring the app onto a new phone, join the sync again.
 
 Technical details: [docs/SYNC_DESIGN.md](https://github.com/smith8ca/FocusFlow/blob/main/docs/SYNC_DESIGN.md).

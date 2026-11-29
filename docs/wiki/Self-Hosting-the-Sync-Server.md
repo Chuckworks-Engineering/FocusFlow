@@ -16,3 +16,4 @@ docker run -d --name focusflow-sync -p 8787:8787 -v focusflow-data:/data \
 - **Accounts:** `add-user`, `set-password`, `list-users`, `revoke-devices`, `remove-user`.
 - **`ALLOWED_ORIGINS`** must include the address of the web app if you use FocusFlow in a browser.
 - **Backups:** back up the data folder if you like. Each device also has a full copy of your data.
+- **Updating:** rebuild the image from the new `server/` folder and restart the container (`docker build …`, then `docker rm -f focusflow-sync` and `docker run …` as above). Your data is in the volume and stays. [Attachments](Attachments) need the server from FocusFlow 2.0 or later.

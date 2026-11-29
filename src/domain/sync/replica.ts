@@ -23,7 +23,7 @@
 import type { Database, ID } from '../types';
 import { compareHLC, formatHLC, type HLC, hlcDevice, parseHLC, receive, tick } from './hlc';
 
-export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives', 'notes', 'devices'] as const;
+export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives', 'notes', 'devices', 'attachments'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
 /** `${collection}/${id}`, or SETTINGS_KEY for the settings object. */
@@ -222,6 +222,7 @@ const DEFAULTS: Record<Collection, Record<string, unknown>> = {
   },
   notes: { title: '', body: '', pinned: false, createdAt: '', modifiedAt: '' },
   devices: { name: '', platform: '', createdAt: '', modifiedAt: '' },
+  attachments: { ownerKind: 'task', ownerId: '', name: '', mime: 'application/octet-stream', size: 0, createdAt: '', modifiedAt: '' },
 };
 
 /**

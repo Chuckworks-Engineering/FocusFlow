@@ -6,6 +6,7 @@ import { type Edit, insertLink, type LineStyle, toggleChecklistLine, toggleLineS
 import { deleteNote, noteDisplayTitle, updateNote } from '../../domain/notes';
 import { useStore } from '../../store/useStore';
 import { MarkdownView } from '../../ui/components/MarkdownView';
+import { AttachmentsField } from '../../ui/components/Attachments';
 import { Screen } from '../../ui/components/Screen';
 import { HoverPressable, Icon, IconButton, type IconName, noOutline, Segmented } from '../../ui/primitives';
 import { useResettable } from '../../ui/useResettable';
@@ -213,6 +214,9 @@ export default function NoteScreen() {
             )}
           </ScrollView>
         )}
+        <View style={[styles.attachments, { borderTopColor: t.border }]}>
+          <AttachmentsField ownerKind="note" ownerId={id} />
+        </View>
         <View style={[styles.footer, { borderTopColor: t.border }]}>
           <Text style={{ color: t.textTertiary, fontSize: font.small }}>Updated {updated}</Text>
           <Text style={{ color: t.textTertiary, fontSize: font.small }}>
@@ -225,6 +229,7 @@ export default function NoteScreen() {
 }
 
 const styles = StyleSheet.create({
+  attachments: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   card: { flex: 1, marginHorizontal: space.md, marginBottom: space.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, overflow: 'hidden' },
   title: { fontSize: font.heading + 2, fontWeight: '700', paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, flexWrap: 'wrap' },

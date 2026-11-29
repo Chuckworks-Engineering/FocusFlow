@@ -179,6 +179,25 @@ export interface Device extends Base {
   platform: string;
 }
 
+/** What an attachment belongs to. */
+export type AttachmentOwner = 'task' | 'project' | 'note';
+
+/**
+ * A file attached to an action, project or note. The record syncs like any
+ * other; the file's bytes live in a separate store on each device and, with
+ * sync on, as an encrypted file in the sync folder (see src/attachments).
+ */
+export interface Attachment extends Base {
+  ownerKind: AttachmentOwner;
+  ownerId: ID;
+  /** File name shown to the user (and used when opening it). */
+  name: string;
+  /** MIME type, e.g. "image/jpeg" ("application/octet-stream" if unknown). */
+  mime: string;
+  /** Size in bytes. */
+  size: number;
+}
+
 export interface Database {
   schemaVersion: number;
   tasks: Record<ID, Task>;
@@ -188,6 +207,7 @@ export interface Database {
   perspectives: Record<ID, Perspective>;
   notes: Record<ID, Note>;
   devices: Record<ID, Device>;
+  attachments: Record<ID, Attachment>;
   settings: Settings;
 }
 
@@ -215,6 +235,7 @@ export function emptyDatabase(): Database {
     perspectives: {},
     notes: {},
     devices: {},
+    attachments: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }

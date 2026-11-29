@@ -153,6 +153,10 @@ class SlowFolder implements SyncTransport {
     await this.wait();
     return this.inner.listBatches();
   }
+  async listAttachments() {
+    await this.wait();
+    return this.inner.listAttachments();
+  }
   async deleteFile(p: string) {
     await this.wait();
     await this.inner.deleteFile(p);
@@ -333,6 +337,18 @@ describe('WebDAV transport against a real WebDAV server', () => {
     expect(titles(a.db)).toEqual(['From B', 'Über-task ✓']);
     expect(titles(b.db)).toEqual(['From B', 'Über-task ✓']);
     expect((await t1.listBatches()).length).toBe(2);
+  });
+
+  it('stores, lists and deletes attachment files in files/ (created on first upload)', async () => {
+    const t = new WebDavTransport(ROOT, 'alice', 'app-password-1');
+    await t.init();
+    expect(await t.listAttachments()).toEqual([]);
+    await t.putFile('files/att1.ffa', 'cipher');
+    expect(await t.listAttachments()).toEqual(['att1.ffa']);
+    expect(await t.getFile('files/att1.ffa')).toBe('cipher');
+    expect(await t.listBatches()).not.toContain('att1.ffa');
+    await t.deleteFile('files/att1.ffa');
+    expect(await t.listAttachments()).toEqual([]);
   });
 
   it('reports wrong credentials clearly', async () => {

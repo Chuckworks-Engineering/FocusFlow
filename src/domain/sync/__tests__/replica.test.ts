@@ -310,18 +310,18 @@ describe('forward compatibility', () => {
   it('keeps records of collections from newer versions and passes them on unchanged (incl. in snapshots)', () => {
     const old = new Device('OLD');
     const later = [
-      { key: 'attachments/a1', field: EXISTS, value: true, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
-      { key: 'attachments/a1', field: 'title', value: 'receipt.pdf', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
-      { key: 'attachments/a1', field: 'size', value: 1234, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'locations/l1', field: EXISTS, value: true, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'locations/l1', field: 'title', value: 'receipt.pdf', hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
+      { key: 'locations/l1', field: 'size', value: 1234, hlc: `${String(T0 + 5000).padStart(15, '0')}-00000-NEW` },
     ];
     old.receive(later);
     // This version doesn't show it, but holds on to it…
-    expect((old.db as unknown as Record<string, unknown>).attachments).toBeUndefined();
+    expect((old.db as unknown as Record<string, unknown>).locations).toBeUndefined();
     // …and re-emits exactly what it received when writing its whole state.
-    const state = fullState(old.db, old.meta).filter((c) => c.key === 'attachments/a1');
+    const state = fullState(old.db, old.meta).filter((c) => c.key === 'locations/l1');
     expect(state.sort((a, b) => a.field.localeCompare(b.field))).toEqual([...later].sort((a, b) => a.field.localeCompare(b.field)));
     // Trimming tombstones leaves it alone.
-    expect(trimTombstones(old.meta, T0 + 400 * 86400_000, 0).graveyard['attachments/a1']).toEqual(old.meta.graveyard['attachments/a1']);
+    expect(trimTombstones(old.meta, T0 + 400 * 86400_000, 0).graveyard['locations/l1']).toEqual(old.meta.graveyard['locations/l1']);
   });
 });
 

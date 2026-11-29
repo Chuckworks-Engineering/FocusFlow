@@ -6,7 +6,7 @@
  * Use an app password (Nextcloud: Settings → Security → Devices & sessions).
  * From a web browser the server must allow this site via CORS.
  */
-import { basicAuth, httpError, isSyncFile, request, SyncError, type SyncTransport } from './transport';
+import { basicAuth, httpError, isAttachmentFile, isSyncFile, request, SyncError, type SyncTransport } from './transport';
 
 /** Extracts <href> values from a PROPFIND multistatus response (any namespace prefix). */
 export function parsePropfindHrefs(xml: string): string[] {
@@ -56,7 +56,13 @@ export class WebDavTransport implements SyncTransport {
     return res.text();
   }
 
+  private filesDirReady = false;
+
   async putFile(path: string, body: string) {
+    if (path.startsWith('files/') && !this.filesDirReady) {
+      await this.mkcol(this.url('files') + '/');
+      this.filesDirReady = true;
+    }
     const res = await request(this.url(path), {
       method: 'PUT',
       headers: { Authorization: this.auth, 'Content-Type': 'text/plain; charset=utf-8' },
@@ -76,6 +82,20 @@ export class WebDavTransport implements SyncTransport {
     return parsePropfindHrefs(await res.text())
       .map((href) => decodeURIComponent(href.replace(/\/+$/, '').split('/').pop() ?? ''))
       .filter(isSyncFile);
+  }
+
+  async listAttachments() {
+    const res = await request(this.url('files') + '/', {
+      method: 'PROPFIND',
+      headers: { Authorization: this.auth, Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' },
+      body: '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>',
+    });
+    if (res.status === 404) return [];
+    if (!res.ok && res.status !== 207) throw httpError(res.status, 'the attachment list');
+    this.filesDirReady = true;
+    return parsePropfindHrefs(await res.text())
+      .map((href) => decodeURIComponent(href.replace(/\/+$/, '').split('/').pop() ?? ''))
+      .filter(isAttachmentFile);
   }
 
   async deleteFile(path: string) {

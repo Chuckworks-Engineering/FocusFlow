@@ -124,6 +124,7 @@ export function migrate(raw: unknown): Database {
     perspectives: r.perspectives ?? {},
     notes: r.notes ?? {},
     devices: r.devices ?? {},
+    attachments: r.attachments ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }

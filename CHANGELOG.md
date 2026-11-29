@@ -2,6 +2,14 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Attachments:** add files (photos, PDFs, anything up to 10 MB) to actions, projects and notes, or take a photo with the camera (Android). Tap to open, ⋯ to rename or remove. Actions with attachments show a paperclip. With sync on, files are encrypted and uploaded to your sync folder; other devices download a file when you open it. Removed files are kept 30 days before they're deleted.
+
+### Changed
+- **FocusFlow sync server:** stores attachment files (`/v1/list/files`, `/v1/files/files/<id>.ffa`). Update your server to sync attachments; older servers keep syncing everything else.
+
 ## 1.8.0 — 2026-11-29
 
 ### Added

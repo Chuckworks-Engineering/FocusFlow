@@ -22,7 +22,8 @@
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_CALENDAR"
       ],
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM"
@@ -79,6 +80,19 @@
             "com.google.android.as",
             "com.google.android.tts"
           ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FocusFlow attaches photos you choose to actions, projects and notes.",
+          "cameraPermission": "FocusFlow uses the camera when you take a photo to attach."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "FocusFlow shows events from calendars you choose in Forecast."
         }
       ]
     ],

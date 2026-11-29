@@ -223,6 +223,7 @@ function Connected() {
   const config = useSync((s) => s.config)!;
   const phase = useSync((s) => s.phase);
   const error = useSync((s) => s.error);
+  const attachmentsNote = useSync((s) => s.attachmentsNote);
   const [changing, setChanging] = useState(false);
 
   const status =
@@ -242,6 +243,7 @@ function Connected() {
           <Text style={{ color: phase === 'error' ? t.overdue : t.text, fontSize: font.body, fontWeight: '600' }}>{status}</Text>
         </View>
         {error && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
+        {!error && attachmentsNote && <Text style={[styles.error, { color: t.dueSoon }]}>{attachmentsNote}</Text>}
         <Help>
           {config.kind === 'webdav' ? 'WebDAV folder' : 'FocusFlow server'}: {config.url} (as {config.username})
         </Help>
