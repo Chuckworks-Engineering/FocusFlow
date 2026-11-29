@@ -30,3 +30,14 @@ export function completeProjectAction(id: ID) {
   s.commit((db) => ops.updateProject(db, id, { status: done ? 'active' : 'completed' }));
   s.notify(done ? `Reopened ${name(p.title)}` : `Completed ${name(p.title)}`);
 }
+
+/** Puts every active project in a folder (and its sub-folders) on hold, or resumes every on-hold one. One undo step. */
+export function setFolderProjectsHold(folderId: ID, hold: boolean) {
+  const s = useStore.getState();
+  const ids = ops.projectsUnderFolder(s.db, folderId).filter((id) => s.db.projects[id].status === (hold ? 'active' : 'onHold'));
+  if (!ids.length) return;
+  s.commit((db) => ops.setProjectsStatus(db, ids, hold ? 'onHold' : 'active'));
+  const folder = s.db.folders[folderId]?.title || 'the folder';
+  const what = ids.length === 1 ? '1 project' : `${ids.length} projects`;
+  s.notify(hold ? `Put ${what} in ${folder} on hold` : `Resumed ${what} in ${folder}`);
+}

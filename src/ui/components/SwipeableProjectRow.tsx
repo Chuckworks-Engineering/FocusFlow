@@ -28,6 +28,7 @@ export function SwipeableProjectRow({
   onHold,
   completed,
   background,
+  disabled,
   children,
 }: {
   projectId: ID;
@@ -35,6 +36,8 @@ export function SwipeableProjectRow({
   completed: boolean;
   /** The row's background (it covers the buttons underneath); the card colour by default. */
   background?: string;
+  /** Off while selecting projects. */
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const t = useTheme();
@@ -49,7 +52,7 @@ export function SwipeableProjectRow({
     <Swipeable
       ref={ref}
       testID={`swipe-project-${projectId}`}
-      enabled={!selecting}
+      enabled={!selecting && !disabled}
       childrenContainerStyle={{ backgroundColor: background ?? t.surface }}
       friction={1.4}
       leftThreshold={90}

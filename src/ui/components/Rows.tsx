@@ -28,16 +28,24 @@ export const ProjectRow = memo(function ProjectRow({
   projectId,
   depth,
   onPress,
+  picking,
+  picked,
+  onLongPress,
 }: {
   index: Index;
   projectId: ID;
   depth: number;
   onPress?: () => void;
+  /** Selecting several projects (Projects screen): a circle replaces the checkbox, and taps toggle. */
+  picking?: boolean;
+  picked?: boolean;
+  onLongPress?: () => void;
 }) {
   const t = useTheme();
   const p = index.db.projects[projectId];
   const info = index.projectInfo(projectId);
-  const selected = useStore((s) => s.selectedProjectId === projectId);
+  const current = useStore((s) => s.selectedProjectId === projectId);
+  const selected = picking ? !!picked : current;
   if (!p) return null;
   const due = fromISO(p.dueDate);
   const next = info.nextActionId ? index.db.tasks[info.nextActionId] : undefined;
@@ -46,10 +54,16 @@ export const ProjectRow = memo(function ProjectRow({
   return (
     <HoverPressable
       onPress={onPress ?? (() => openProject(projectId))}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={[styles.row, { paddingLeft: space.lg + depth * 20, borderBottomColor: t.border }, selected && { backgroundColor: t.selection }]}
       hoverStyle={!selected && { backgroundColor: t.hover }}
       accessibilityLabel={`Project ${p.title}`}
+      accessibilityState={picking ? { selected: !!picked } : undefined}
     >
+      {picking ? (
+        <Icon name={picked ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={picked ? t.accent : t.textTertiary} />
+      ) : (
       <Checkbox
         square
         status={{
@@ -65,6 +79,7 @@ export const ProjectRow = memo(function ProjectRow({
           useStore.getState().commit((db) => ops.updateProject(db, projectId, { status: p.status === 'completed' ? 'active' : 'completed' }))
         }
       />
+      )}
       <View style={styles.body}>
         <View style={styles.titleLine}>
           <Text numberOfLines={1} style={[styles.title, { color: info.blocked || !info.remaining ? t.textSecondary : t.text }]}>
@@ -86,7 +101,7 @@ export const ProjectRow = memo(function ProjectRow({
         </View>
       </View>
       {p.flagged && <Icon name="flag" size={14} color={t.flag} />}
-      <DragHandle itemKey={`p:${projectId}`} label={p.title || 'Untitled Project'} />
+      {!picking && <DragHandle itemKey={`p:${projectId}`} label={p.title || 'Untitled Project'} />}
     </HoverPressable>
   );
 });
