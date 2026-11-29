@@ -7,6 +7,7 @@ import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
+import { hasSomedayTag, isSomedayTagTitle } from './someday';
 
 export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'all' | 'search';
 
@@ -507,6 +508,8 @@ export function allActionsSections(index: Index, filter: ViewFilter, collapsed: 
   const sections: Section[] = [];
   const inbox = rowsFor(index.inboxRoots);
   if (inbox.length) sections.push({ key: 'inbox', title: 'Inbox', addTarget: { projectId: null, parentId: null }, rows: inbox });
+  const parked = rowsFor(index.somedayRoots);
+  if (parked.length) sections.push({ key: 'someday', title: 'Someday (no project)', rows: parked });
   const STATUS: Partial<Record<Project['status'], string>> = { onHold: 'On Hold', completed: 'Completed', dropped: 'Dropped' };
   for (const row of libraryRows(index, 'all')) {
     if (row.kind !== 'project') continue;
@@ -551,10 +554,7 @@ export function anytimeSections(index: Index): Section[] {
 
 // -------------------------------------------------------------- someday
 
-/** A Someday tag: "Someday", "Someday/Maybe", "someday maybe"… */
-export function isSomedayTagTitle(title: string): boolean {
-  return /^\s*some\s*-?\s*day\b/i.test(title);
-}
+export { isSomedayTagTitle };
 
 /** Ids of Someday tags and their sub-tags. */
 export function somedayTagIds(index: Index): Set<ID> {
@@ -682,7 +682,7 @@ export function badgeCounts(index: Index): Badges {
   for (const t of Object.values(index.db.tasks)) {
     const s = index.status(t.id);
     if (!s.remaining) continue;
-    if (!t.projectId && !t.parentId) inbox++;
+    if (!t.projectId && !t.parentId && !hasSomedayTag(index.db.tags, t)) inbox++;
     if (s.isGroup) continue;
     if (s.available && s.effectiveFlagged) flagged++;
     if (s.effectiveDue && s.effectiveDue <= endToday) {

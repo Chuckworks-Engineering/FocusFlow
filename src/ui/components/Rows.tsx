@@ -10,6 +10,7 @@ import { HoverPressable, Icon, type IconName } from '../primitives';
 import { font, space, useTheme } from '../theme';
 import { Checkbox } from './Checkbox';
 import { DragHandle } from '../dnd/DragReorder';
+import { isSomedayTag } from '../../domain/someday';
 
 export const PROJECT_TYPE_ICON: Record<ProjectType, IconName> = {
   parallel: 'git-network-outline',
@@ -167,6 +168,7 @@ export function FolderRow({
 export function TagRow({ index, tagId, depth, count }: { index: Index; tagId: ID | null; depth: number; count?: number }) {
   const t = useTheme();
   const tag = tagId ? index.db.tags[tagId] : null;
+  const someday = !!tag && isSomedayTag(index.db.tags, tag.id);
   return (
     <HoverPressable
       onPress={() => openTag(tagId ?? 'none')}
@@ -174,16 +176,19 @@ export function TagRow({ index, tagId, depth, count }: { index: Index; tagId: ID
       hoverStyle={{ backgroundColor: t.hover }}
     >
       <Icon
-        name={tag?.status === 'onHold' ? 'pause-circle-outline' : 'pricetag-outline'}
+        name={tag?.status === 'onHold' || someday ? 'pause-circle-outline' : 'pricetag-outline'}
         size={17}
         color={tag ? t.perspective.tags : t.textTertiary}
       />
       <Text style={[styles.title, { color: tag?.status === 'active' || !tag ? t.text : t.textSecondary, flex: 1 }]}>
         {tag ? tag.title : 'Untagged'}
       </Text>
-      {tag && tag.status !== 'active' && (
-        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{tag.status === 'onHold' ? 'On Hold' : 'Dropped'}</Text>
-      )}
+      {tag && tag.status === 'dropped' ? (
+        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>Dropped</Text>
+      ) : tag && (tag.status === 'onHold' || someday) ? (
+        // Someday tags always count as On Hold (see src/domain/someday.ts).
+        <Text style={[styles.pill, { color: t.textSecondary, borderColor: t.border }]}>{someday && tag.status === 'active' ? 'On Hold (Someday)' : 'On Hold'}</Text>
+      ) : null}
       {count !== undefined && <Text style={[styles.count, { color: t.textTertiary }]}>{count}</Text>}
       <Icon name="chevron-forward" size={14} color={t.textTertiary} />
     </HoverPressable>

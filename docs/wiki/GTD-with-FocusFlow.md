@@ -19,4 +19,4 @@ FocusFlow maps the five GTD steps like this:
 - **Defer dates hide what you can't act on yet:** a task deferred to next Monday stays out of "available" lists until then.
 - **Due dates are for real deadlines.** If everything has a due date, nothing stands out. Use **flags** for "I want to do this soon".
 - **Waiting For:** tag actions you've delegated with *Waiting For* and put the tag **On Hold**. They stay out of your available actions, and the *Waiting For* perspective lists them for follow-up.
-- **Someday/Maybe:** put projects you're not committed to **On Hold**, and tag single ideas **Someday** (make the tag On Hold so they stay out of your available lists). Both appear in the **Someday** perspective.
+- **Someday/Maybe:** put projects you're not committed to **On Hold**, and tag single ideas **Someday**. Someday tags are always on hold, so those ideas stay out of your available lists (and out of the Inbox, if that's where they were). Both appear in the **Someday** perspective; when one becomes real, remove the tag or give it a project.

@@ -63,3 +63,18 @@ test('Someday shows on-hold projects and Someday-tagged actions, and adds with t
   const added = Object.values(useStore.getState().db.tasks).find((t) => t.title === 'Write a book')!;
   expect(added.tagIds).toEqual([tagId]);
 });
+
+test('tagging an Inbox action Someday moves it out of the Inbox and the Inbox count', async () => {
+  await boot('/inbox');
+  expect(await screen.findByText('Call the dentist')).toBeOnTheScreen();
+  const before = Object.values(useStore.getState().db.tasks).filter((t) => !t.projectId && !t.parentId && !t.completedAt).length;
+  await act(async () => {
+    useStore.getState().commit((db) => {
+      const [next, tag] = ops.createTag(db, 'Someday', null);
+      const task = Object.values(next.tasks).find((t) => t.title === 'Call the dentist')!;
+      return ops.updateTask(next, task.id, { tagIds: [...task.tagIds, tag] });
+    });
+  });
+  expect(screen.queryByText('Call the dentist')).toBeNull();
+  expect(screen.getByText(`${before - 1} ${before - 1 === 1 ? 'action' : 'actions'}`)).toBeOnTheScreen();
+});

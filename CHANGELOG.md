@@ -10,6 +10,9 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 - **Select several projects** on the Projects screen (long-press, or Select) and put them on hold, resume, complete, mark reviewed or move them to a folder at once.
 - **Hold or resume a whole folder** from its ⋯ menu (sub-folders included).
 
+### Changed
+- **Someday tags park actions:** any tag whose name starts with "Someday" now always counts as On Hold, so its actions stay out of Anytime, Flagged and other lists of what you can do now (the tag shows "On Hold (Someday)"). Tagging an Inbox action Someday moves it out of the Inbox and its count, into Someday; All Actions lists such actions under "Someday (no project)".
+
 ## 1.7.0 — 2026-11-29
 
 ### Added

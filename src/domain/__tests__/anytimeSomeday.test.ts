@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as ops from '../ops';
-import { anytimeSections, isSomedayTagTitle, type Row, somedaySections } from '../perspectives';
+import { allActionsSections, anytimeSections, badgeCounts, isSomedayTagTitle, type Row, somedaySections } from '../perspectives';
 import { buildIndex } from '../status';
 import { type Database, emptyDatabase, type ID } from '../types';
 
@@ -80,5 +80,37 @@ describe('Someday', () => {
     [db, p] = ops.createProject(db, { title: 'Garden' }, NOW);
     db = ops.updateProject(db, p, { status: 'onHold' }, NOW);
     expect(somedaySections(buildIndex(db, NOW)).map((s) => s.key)).toEqual(['projects']);
+  });
+});
+
+describe('Someday tags park actions', () => {
+  it('a Someday tag counts as On Hold: its actions leave Anytime and other available lists', () => {
+    let db = emptyDatabase();
+    let someday: ID, idea: ID;
+    [db, someday] = ops.createTag(db, 'Someday', null, NOW); // left Active by the user
+    [db, idea] = ops.createTask(db, { title: 'Learn to sail', tagIds: [someday] }, NOW);
+    [db] = ops.createTask(db, { title: 'Call mum' }, NOW);
+    const index = buildIndex(db, NOW);
+    expect(index.status(idea).available).toBe(false);
+    expect(index.status(idea).remaining).toBe(true);
+    expect(anytimeSections(index).flatMap((s) => titles(db, s.rows))).toEqual(['Call mum']);
+    expect(somedaySections(index).flatMap((s) => titles(db, s.rows))).toEqual(['Learn to sail']);
+  });
+
+  it('an Inbox action tagged Someday leaves the Inbox (and its count) and shows under Someday in All Actions', () => {
+    let db = emptyDatabase();
+    let someday: ID, calls: ID;
+    [db, someday] = ops.createTag(db, 'Someday/Maybe', null, NOW);
+    [db, calls] = ops.createTag(db, 'Calls', null, NOW);
+    [db] = ops.createTask(db, { title: 'Learn to sail', tagIds: [someday] }, NOW);
+    [db] = ops.createTask(db, { title: 'Ring the bank', tagIds: [calls] }, NOW);
+    const index = buildIndex(db, NOW);
+    expect(index.inboxRoots.map((t) => t.title)).toEqual(['Ring the bank']);
+    expect(index.somedayRoots.map((t) => t.title)).toEqual(['Learn to sail']);
+    expect(badgeCounts(index).inbox).toBe(1);
+    expect(allActionsSections(index, 'remaining', new Set()).map((s) => [s.title, titles(db, s.rows)])).toEqual([
+      ['Inbox', ['Ring the bank']],
+      ['Someday (no project)', ['Learn to sail']],
+    ]);
   });
 });
