@@ -8,8 +8,8 @@ import { getVisibleOrder } from '../../store/visibleOrder';
 import { TASK_ROW_ID_PREFIX } from './TaskRow';
 import { font, radius, space, useTheme } from '../theme';
 
-/** Number keys 1–8. Fixed (not the sidebar order), so adding views doesn't renumber existing keys. */
-const DIGIT_VIEWS: PerspectiveId[] = ['inbox', 'projects', 'tags', 'forecast', 'flagged', 'review', 'completed', 'today'];
+/** Number keys 1–9 and 0. Fixed (not the sidebar order), so adding views doesn't renumber existing keys. */
+const DIGIT_VIEWS: PerspectiveId[] = ['inbox', 'projects', 'tags', 'forecast', 'flagged', 'review', 'completed', 'today', 'anytime', 'someday'];
 
 export const SHORTCUTS: [string, string][] = [
   ['Q', 'Quick Entry'],
@@ -27,7 +27,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Alt + ↑ / ↓', 'Move selected action up / down'],
   ['Delete / Backspace', 'Delete selected action(s)'],
   ['I', 'Toggle inspector'],
-  ['1 – 8', 'Inbox, Projects, Tags, Forecast, Flagged, Review, Completed, Today'],
+  ['1 – 9, 0', 'Inbox, Projects, Tags, Forecast, Flagged, Review, Completed, Today, Anytime, Someday'],
   ['/', 'Search'],
   ['Ctrl/⌘ + Z', 'Undo'],
   ['Ctrl/⌘ + Shift + Z', 'Redo'],
@@ -89,7 +89,7 @@ export function useKeyboardShortcuts() {
       if (key === 'F') return handled(), s.setUI({ focusPickerOpen: true });
       if (key === '/') return handled(), router.push('/search');
       if (key === 'i' || key === 'I') return handled(), s.setUI({ inspectorOpen: !s.inspectorOpen });
-      if (/^[1-8]$/.test(key)) return handled(), router.replace(`/${DIGIT_VIEWS[Number(key) - 1]}` as never);
+      if (/^[0-9]$/.test(key)) return handled(), router.replace(`/${DIGIT_VIEWS[key === '0' ? 9 : Number(key) - 1]}` as never);
       if (key === 'Escape') {
         if (s.selectedIds.length || s.selecting) return s.clearSelection();
         return s.setUI({ selectedTaskId: null, selectedProjectId: null, focusTaskId: null });

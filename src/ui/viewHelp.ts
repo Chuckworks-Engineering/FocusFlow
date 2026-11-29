@@ -43,6 +43,16 @@ export const VIEW_HELP = {
     body: 'Actions you’ve marked as important right now, including everything inside a flagged project. Keep the list short: flag what you want to do soon, not everything that matters.',
     link: `${WIKI}/Perspectives#built-in-perspectives`,
   },
+  anytime: {
+    title: 'Anytime',
+    body: 'Things you could do whenever you have a moment: available actions without a due date, grouped by project. Good for filling gaps between commitments. Actions you add here go to the Inbox.',
+    link: `${WIKI}/Perspectives#built-in-perspectives`,
+  },
+  someday: {
+    title: 'Someday',
+    body: 'Ideas parked for later, so they don’t clutter your active lists: projects that are On Hold, and actions tagged Someday (any tag whose name starts with “Someday”, like “Someday/Maybe”). Look through it in your weekly review and activate what’s ready.',
+    link: `${WIKI}/Perspectives#built-in-perspectives`,
+  },
   review: {
     title: 'Review',
     body: 'Projects due for review. For each: is it still relevant, and does it have a clear next action? Then mark it reviewed. A weekly review keeps your system trustworthy.',

@@ -8,7 +8,7 @@ import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { ID, Project, Tag, Task } from './types';
 
-export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'review' | 'completed' | 'search';
+export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'search';
 
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
@@ -44,6 +44,8 @@ export const PERSPECTIVES: PerspectiveMeta[] = [
   { id: 'tags', title: 'Tags', icon: 'pricetags', defaultFilter: 'available', filterable: true },
   { id: 'forecast', title: 'Forecast', icon: 'calendar', defaultFilter: 'remaining', filterable: false },
   { id: 'flagged', title: 'Flagged', icon: 'flag', defaultFilter: 'available', filterable: true },
+  { id: 'anytime', title: 'Anytime', icon: 'infinite', defaultFilter: 'available', filterable: false },
+  { id: 'someday', title: 'Someday', icon: 'telescope', defaultFilter: 'remaining', filterable: false },
   { id: 'review', title: 'Review', icon: 'cafe', defaultFilter: 'remaining', filterable: false },
   { id: 'completed', title: 'Completed', icon: 'checkmark-done-circle', defaultFilter: 'all', filterable: false },
 ];
@@ -453,6 +455,88 @@ export function todaySections(index: Index, filter: ViewFilter, sort: ListSort =
   });
   if (starting.length) sections.push({ key: 'starting', title: 'Starting today', rows: starting });
   if (flagged.length) sections.push({ key: 'flagged', title: 'Flagged', rows: flagged });
+  return sections;
+}
+
+// -------------------------------------------------------------- anytime
+
+/**
+ * Anytime: what you could do whenever you have a moment. Available actions (not deferred,
+ * blocked or on hold) without a due date, their own or inherited, grouped by project (Inbox first).
+ */
+export function anytimeSections(index: Index): Section[] {
+  const tasks = flatTasks(index, (t) => actionFilter(index, t, 'available') && !index.status(t.id).effectiveDue);
+  const byProject = new Map<string, Task[]>();
+  for (const t of tasks) {
+    const key = t.projectId && index.db.projects[t.projectId] ? t.projectId : '';
+    byProject.set(key, [...(byProject.get(key) ?? []), t]);
+  }
+  const keys = [...byProject.keys()].sort((a, b) => {
+    if (!a || !b) return a ? 1 : b ? -1 : 0;
+    return (index.db.projects[a].title || '').localeCompare(index.db.projects[b].title || '') || (a < b ? -1 : 1);
+  });
+  return keys.map((key) => ({
+    key: key ? `p:${key}` : 'inbox',
+    title: key ? index.db.projects[key].title || 'Untitled Project' : 'Inbox',
+    rows: byProject.get(key)!.sort(compareByOrder).map((t) => taskRow(t, false)),
+  }));
+}
+
+// -------------------------------------------------------------- someday
+
+/** A Someday tag: "Someday", "Someday/Maybe", "someday maybe"… */
+export function isSomedayTagTitle(title: string): boolean {
+  return /^\s*some\s*-?\s*day\b/i.test(title);
+}
+
+/** Ids of Someday tags and their sub-tags. */
+export function somedayTagIds(index: Index): Set<ID> {
+  const { tags } = index.db;
+  const ids = new Set<ID>();
+  for (const tag of Object.values(tags)) {
+    let cur: Tag | undefined = tag;
+    let guard = 0;
+    while (cur && guard++ < 64) {
+      if (isSomedayTagTitle(cur.title)) {
+        ids.add(tag.id);
+        break;
+      }
+      cur = cur.parentId ? tags[cur.parentId] : undefined;
+    }
+  }
+  return ids;
+}
+
+/**
+ * Someday: ideas parked for later. Projects that are On Hold, and remaining actions with a
+ * Someday tag (see isSomedayTagTitle). Revisit it in the weekly review.
+ */
+export function somedaySections(index: Index): Section[] {
+  const { db } = index;
+  const projects = Object.values(db.projects)
+    .filter((p) => p.status === 'onHold')
+    .sort((a, b) => (a.title || '').localeCompare(b.title || '') || compareByOrder(a, b));
+  const tagIds = somedayTagIds(index);
+  const tasks = tagIds.size
+    ? sortFlat(
+        index,
+        flatTasks(index, (t) => t.tagIds.some((id) => tagIds.has(id)) && actionFilter(index, t, 'remaining')),
+        'due',
+      )
+    : [];
+  const firstTag = [...tagIds].map((id) => db.tags[id]).find((tag) => tag && isSomedayTagTitle(tag.title));
+  const sections: Section[] = [];
+  if (projects.length) {
+    sections.push({ key: 'projects', title: 'Projects on hold', rows: projects.map((p) => ({ kind: 'project', key: `p:${p.id}`, projectId: p.id, depth: 0 })) });
+  }
+  if (tasks.length || firstTag) {
+    sections.push({
+      key: 'actions',
+      title: firstTag ? `Tagged ${firstTag.title}` : 'Actions',
+      addTarget: firstTag ? { projectId: null, parentId: null, tagIds: [firstTag.id] } : undefined,
+      rows: tasks.map((t) => taskRow(t)),
+    });
+  }
   return sections;
 }
 
