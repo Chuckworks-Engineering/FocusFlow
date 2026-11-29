@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import plugin from './withDisplayMetricsFix';
 
 const { patchMainActivity, MARKER } = plugin;
 // MainActivity.kt from the Expo SDK 58 project template (node_modules/expo/template.tgz).
-const TEMPLATE = readFileSync(join(__dirname, '__fixtures__', 'MainActivity.kt.txt'), 'utf8');
+const TEMPLATE = readFileSync(fileURLToPath(new URL('./__fixtures__/MainActivity.kt.txt', import.meta.url)), 'utf8');
 
 describe('withDisplayMetricsFix', () => {
   it('re-reads display metrics with the Activity after onCreate, on configuration changes and on focus', () => {
