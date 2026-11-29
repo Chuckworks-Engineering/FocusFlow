@@ -114,7 +114,16 @@ Updates install over the previous version; your data stays. See [docs/RELEASING.
 
 ### Web
 
-FocusFlow's web app is a static site: build it once and host the `dist/` folder anywhere (a static host, a web server, or locally).
+**With Docker Compose** (the web app and the sync server on one address; amd64 and arm64):
+
+```bash
+curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+docker compose up -d     # then open http://<host>:8080
+```
+
+See [docs/DOCKER.md](docs/DOCKER.md) for HTTPS (needed for sync in the browser), accounts and updates.
+
+**Or as static files:** the web app is a static site, so you can build it once and host the `dist/` folder anywhere (a static host, a web server, or locally).
 
 ```bash
 npm install

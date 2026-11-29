@@ -15,6 +15,6 @@
 
 **Your data**
 - [Sync](Sync)
-- [Self-hosting the server](Self-Hosting-the-Sync-Server)
+- [Self-hosting (Docker)](Self-Hosting-the-Sync-Server)
 - [Backups & reminders](Backups-and-Reminders)
 - [FAQ](FAQ)

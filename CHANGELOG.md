@@ -2,6 +2,15 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Docker Compose:** the web app is published as a container image (`ghcr.io/smith8ca/focusflow-web`, nginx), next to the sync server (`ghcr.io/smith8ca/focusflow-sync`), for amd64 and arm64. `compose.yaml` runs both on one address: the web container forwards `/v1/` to the sync server, so no CORS setup is needed. Optional automatic HTTPS with Caddy (`--profile https`). See docs/DOCKER.md.
+- **Sync server:** `TRUST_PROXY=1` takes the client's address from the proxy, so failed sign-ins are limited per client behind a reverse proxy.
+
+### Fixed
+- **Android on other screens** (Windows Phone Link, Samsung DeX, external monitors): text and icons were clipped because React Native measured them for the phone's own screen density. FocusFlow now uses the density of the screen it's shown on.
+
 ## 2.1.0 — 2026-11-29
 
 ### Changed

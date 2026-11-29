@@ -78,6 +78,10 @@ sync.example.com {
 Back up `DATA_DIR` if you like. Your devices also keep full copies of your
 data, so losing the server loses nothing but the sync history.
 
+## Behind a reverse proxy
+
+Set `TRUST_PROXY=1` when the server is reached only through a reverse proxy (such as the FocusFlow web container in [`compose.yaml`](../compose.yaml)). The server then takes the client's address from the last `X-Forwarded-For` entry, so repeated failed sign-ins are limited per client and not for everyone behind the proxy. Leave it unset when clients connect directly, or they could choose their own address.
+
 ## API (v1)
 
 | Method and path | Auth | Purpose |

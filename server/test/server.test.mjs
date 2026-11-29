@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { createApp } from '../server.mjs';
+import { clientAddress, createApp } from '../server.mjs';
 
 let dir, app, base;
 
@@ -145,4 +145,13 @@ test('usernames and passwords are validated; removing a user deletes their data'
   await app.store.addUser('carol', 'carol-password');
   await app.store.removeUser('carol');
   assert.ok(!(await readdir(join(dir, 'files'))).includes('carol'));
+});
+
+test('client address: the socket, or behind a trusted proxy the last X-Forwarded-For entry', () => {
+  const req = (xff) => ({ headers: xff === undefined ? {} : { 'x-forwarded-for': xff }, socket: { remoteAddress: '172.18.0.3' } });
+  assert.equal(clientAddress(req('203.0.113.9')), '172.18.0.3');
+  assert.equal(clientAddress(req('203.0.113.9'), true), '203.0.113.9');
+  // A client can prepend anything; only the entry the proxy appended counts.
+  assert.equal(clientAddress(req('1.2.3.4, 203.0.113.9'), true), '203.0.113.9');
+  assert.equal(clientAddress(req(undefined), true), '172.18.0.3');
 });
