@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- **Docker:** `compose.yaml` is now pull-only: download that one file and run `docker compose up -d`, with no copy of the repository needed. To build the images from the repository, add `compose.build.yaml` (`docker compose -f compose.yaml -f compose.build.yaml up -d --build`).
+
 ## 2.2.0 — 2026-11-29
 
 ### Added
