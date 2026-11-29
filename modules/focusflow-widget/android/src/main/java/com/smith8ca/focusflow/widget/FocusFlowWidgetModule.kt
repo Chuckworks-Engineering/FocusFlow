@@ -14,5 +14,11 @@ class FocusFlowWidgetModule : Module() {
       TodayWidget.save(context, json)
       TodayWidget.updateAll(context)
     }
+
+    // Actions ticked in the widget since the last call; the app completes them.
+    AsyncFunction("takeCompleted") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      TodayWidget.takeCompleted(context)
+    }
   }
 }

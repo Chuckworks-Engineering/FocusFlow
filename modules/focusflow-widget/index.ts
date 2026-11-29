@@ -7,6 +7,8 @@ import { requireOptionalNativeModule } from 'expo';
 
 interface FocusFlowWidgetModule {
   setToday(json: string): Promise<void>;
+  /** Ids of actions ticked in the widget since the last call (cleared by the call). */
+  takeCompleted(): Promise<string[]>;
 }
 
 export const FocusFlowWidget = requireOptionalNativeModule<FocusFlowWidgetModule>('FocusFlowWidget');

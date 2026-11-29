@@ -28,6 +28,10 @@ After that, FocusFlow syncs when it opens, a few seconds after you make changes,
 - The **recovery key** is the backup way in. Use it if you forget the passphrase, then set a new one with **Change passphrase**.
 - If you lose **both**, the synced copy can't be read. Your devices still have their data, and you can set up a new sync from one of them.
 
+## Device names
+
+Each device has a name (its phone model or browser to start with). Rename it on the **Sync** screen under **This device's name**. Once you use more than one device, an action's or project's details say where it was last changed: *Changed on Pixel 8 · Today 9:41 AM*.
+
 ## Lost a device?
 
 - **FocusFlow server:** ask the administrator to run `revoke-devices <your name>`. That signs out every device, so sign the others back in.

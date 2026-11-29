@@ -4,6 +4,7 @@
   <string name="focusflow_widget_description">Today or your Inbox at a glance, with a button to add an action.</string>
   <string name="focusflow_widget_title">Today</string>
   <string name="focusflow_widget_add">Add action</string>
+  <string name="focusflow_widget_complete">Complete</string>
   <string name="focusflow_widget_empty">Nothing for today.</string>
   <string name="focusflow_widget_inbox">Inbox</string>
   <string name="focusflow_widget_inbox_empty">Your Inbox is empty.</string>

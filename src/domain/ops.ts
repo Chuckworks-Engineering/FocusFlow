@@ -658,6 +658,17 @@ export function deleteMany(db: Database, ids: ID[]): Database {
 }
 
 /** Moves the tasks (with their sub-tasks) to the end of a project or the Inbox, keeping their order. */
+/**
+ * Completes the given actions that exist and aren't completed or dropped yet (e.g. ticked in the
+ * home screen widget while the app wasn't running; ticking twice must not un-complete).
+ */
+export function completeIds(db: Database, ids: ID[], now = new Date()): Database {
+  return ids.reduce((acc, id) => {
+    const t = acc.tasks[id];
+    return t && !t.completedAt && !t.droppedAt ? completeTask(acc, id, now) : acc;
+  }, db);
+}
+
 export function moveMany(db: Database, ids: ID[], projectId: ID | null, now = new Date()): Database {
   return topLevelIds(db, ids).reduce((acc, id) => moveTask(acc, id, { projectId, parentId: null }, now), db);
 }

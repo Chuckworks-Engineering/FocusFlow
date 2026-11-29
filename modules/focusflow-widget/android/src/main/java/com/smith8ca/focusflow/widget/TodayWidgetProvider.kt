@@ -12,6 +12,10 @@ class TodayWidgetProvider : AppWidgetProvider() {
   }
 
   override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == ACTION_COMPLETE) {
+      intent.getStringExtra(EXTRA_TASK_ID)?.takeIf { it.isNotEmpty() }?.let { TodayWidget.markCompleted(context, it) }
+      return
+    }
     if (intent.action == ACTION_SELECT) {
       val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
       val mode = intent.getStringExtra(EXTRA_MODE) ?: return
@@ -30,5 +34,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
   companion object {
     const val ACTION_SELECT = "com.smith8ca.focusflow.widget.SELECT"
     const val EXTRA_MODE = "mode"
+    const val ACTION_COMPLETE = "com.smith8ca.focusflow.widget.COMPLETE"
+    const val EXTRA_TASK_ID = "taskId"
   }
 }

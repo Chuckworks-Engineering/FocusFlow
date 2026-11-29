@@ -61,3 +61,20 @@ describe('moving by drag and drop', () => {
     expect(same).toBe(db);
   });
 });
+
+describe('completing from the widget', () => {
+  it('completes only actions that exist and are still open (ticking twice changes nothing)', () => {
+    let db = emptyDatabase();
+    let a: ID, b: ID, c: ID;
+    [db, a] = ops.createTask(db, { title: 'a' }, NOW);
+    [db, b] = ops.createTask(db, { title: 'b' }, NOW);
+    [db, c] = ops.createTask(db, { title: 'c' }, NOW);
+    db = ops.completeTask(db, b, NOW);
+    db = ops.setTaskDropped(db, c, true, NOW);
+    const once = ops.completeIds(db, [a, b, c, 'gone'], NOW);
+    expect(once.tasks[a].completedAt).toBeTruthy();
+    expect(once.tasks[b]).toBe(db.tasks[b]);
+    expect(once.tasks[c]).toBe(db.tasks[c]);
+    expect(ops.completeIds(once, [a], NOW)).toBe(once);
+  });
+});
