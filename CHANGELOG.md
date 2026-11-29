@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.8.0 — 2026-11-29
 
 ### Added
 - **All Actions** view: every action in one place (the Inbox, then each project, including on-hold, completed and dropped ones), with a filter box, to find actions filed in the wrong place.
