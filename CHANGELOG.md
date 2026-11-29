@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- **Faster with large lists:** the sidebar, the open view, the details pane, the widget and reminders now share one computation of what's available after each change, instead of each repeating it; per-task status work is also cheaper (tags, projects and parent links are looked up once per change).
+
 ## 2.0.0 — 2026-11-29
 
 ### Added

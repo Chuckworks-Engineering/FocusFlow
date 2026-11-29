@@ -3,9 +3,8 @@ import { useEffect } from 'react';
 import { AppState, Dimensions } from 'react-native';
 import * as ops from '../domain/ops';
 import { planReminders } from '../domain/reminders';
-import { buildIndex } from '../domain/status';
 import type { Database } from '../domain/types';
-import { useStore } from '../store/useStore';
+import { sharedIndex, useStore } from '../store/useStore';
 import { WIDE_BREAKPOINT } from '../ui/theme';
 import { applyReminderPlan, dismissPresented, remindersSupported, type ReminderResponse, snoozeReminder, subscribeToResponses } from './platform';
 
@@ -19,7 +18,7 @@ export async function syncReminders(db: Database, now = new Date()) {
   // While reminders are off, clean up once and then skip OS calls on every edit.
   if (!db.settings.remindersEnabled && idleWhileDisabled) return { scheduled: 0, cancelled: 0 };
   idleWhileDisabled = !db.settings.remindersEnabled;
-  const index = buildIndex(db, now);
+  const index = sharedIndex(db, now.getTime());
   const plan = planReminders(index, db.settings, now);
   const live = new Set<string>();
   if (db.settings.remindersEnabled) {

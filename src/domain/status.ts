@@ -19,7 +19,7 @@ import { addDays, endOfDay, fromISO } from './dates';
 import { compareByOrder } from './order';
 import { brokenParentLinks, effectiveParentId } from './tree';
 import type { Database, ID, Project, Tag, Task } from './types';
-import { hasSomedayTag, isSomedayTagTitle } from './someday';
+import { isSomedayTag, isSomedayTagTitle } from './someday';
 
 export type BlockReason = 'deferred' | 'sequential' | 'onHold' | 'parent' | null;
 
@@ -108,7 +108,35 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
   // Parent links that are safe to follow: a missing parent or a cycle (possible after
   // merging edits from two devices) makes the task top-level in its project.
   const brokenParents = brokenParentLinks(db.tasks);
-  const parentOf = (t: Task): ID | null => effectiveParentId(db.tasks, brokenParents, t.id);
+  const parentCache = new Map<ID, ID | null>();
+  const parentOf = (t: Task): ID | null => {
+    let p = parentCache.get(t.id);
+    if (p === undefined) {
+      p = effectiveParentId(db.tasks, brokenParents, t.id);
+      parentCache.set(t.id, p);
+    }
+    return p;
+  };
+  // Per-tag and per-project facts, computed once per index (many tasks share them).
+  const tagBlockedCache = new Map<ID, boolean>();
+  const tagBlocked = (tid: ID) => {
+    let b = tagBlockedCache.get(tid);
+    if (b === undefined) {
+      b = !!db.tags[tid] && tagChainBlocked(db.tags, tid);
+      tagBlockedCache.set(tid, b);
+    }
+    return b;
+  };
+  const somedayTagCache = new Map<ID, boolean>();
+  const taskHasSomedayTag = (t: Task) =>
+    t.tagIds.some((tid) => {
+      let b = somedayTagCache.get(tid);
+      if (b === undefined) {
+        b = isSomedayTag(db.tags, tid);
+        somedayTagCache.set(tid, b);
+      }
+      return b;
+    });
   const childrenOfTask = new Map<ID, Task[]>();
   const rootsOfProject = new Map<ID, Task[]>();
   const inboxRoots: Task[] = [];
@@ -125,7 +153,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       const arr = rootsOfProject.get(t.projectId) ?? [];
       arr.push(t);
       rootsOfProject.set(t.projectId, arr);
-    } else if (hasSomedayTag(db.tags, t)) {
+    } else if (taskHasSomedayTag(t)) {
       somedayRoots.push(t);
     } else {
       inboxRoots.push(t);
@@ -148,14 +176,27 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
   const statusCache = new Map<ID, TaskStatus>();
   const projectCache = new Map<ID, ProjectStatusInfo>();
 
-  const projectRemaining = (p: Project) =>
-    p.status !== 'completed' && p.status !== 'dropped' && !folderChainDropped(db, p.folderId);
+  const projectFacts = new Map<ID, { remaining: boolean; due: Date | null; defer: Date | null }>();
+  const factsOf = (p: Project) => {
+    let f = projectFacts.get(p.id);
+    if (!f) {
+      f = {
+        remaining: p.status !== 'completed' && p.status !== 'dropped' && !folderChainDropped(db, p.folderId),
+        due: fromISO(p.dueDate),
+        defer: fromISO(p.deferDate),
+      };
+      projectFacts.set(p.id, f);
+    }
+    return f;
+  };
+  const projectRemaining = (p: Project) => factsOf(p).remaining;
+  const somedayRootIds = new Set(somedayRoots.map((t) => t.id));
 
   const siblingsOf = (t: Task): Task[] => {
     const pid = parentOf(t);
     if (pid) return childrenOfTask.get(pid) ?? [];
     if (t.projectId && db.projects[t.projectId]) return rootsOfProject.get(t.projectId) ?? [];
-    return somedayRoots.includes(t) ? somedayRoots : inboxRoots;
+    return somedayRootIds.has(t.id) ? somedayRoots : inboxRoots;
   };
 
   const containerIsSequential = (t: Task): boolean => {
@@ -191,8 +232,8 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       effectiveDefer = latest(effectiveDefer, parentStatus.effectiveDefer);
       effectiveFlagged = effectiveFlagged || parentStatus.effectiveFlagged;
     } else if (project) {
-      effectiveDue = earliest(effectiveDue, fromISO(project.dueDate));
-      effectiveDefer = latest(effectiveDefer, fromISO(project.deferDate));
+      effectiveDue = earliest(effectiveDue, factsOf(project).due);
+      effectiveDefer = latest(effectiveDefer, factsOf(project).defer);
       effectiveFlagged = effectiveFlagged || project.flagged;
     }
 
@@ -201,7 +242,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       if (parentStatus?.blocked) blockReason = 'parent';
       else if (project && project.status === 'onHold') blockReason = 'onHold';
       else if (effectiveDefer && effectiveDefer > now) blockReason = 'deferred';
-      else if (t.tagIds.some((tid) => db.tags[tid] && tagChainBlocked(db.tags, tid))) blockReason = 'onHold';
+      else if (t.tagIds.some(tagBlocked)) blockReason = 'onHold';
       else if (containerIsSequential(t)) {
         const sibs = siblingsOf(t);
         for (const s of sibs) {
