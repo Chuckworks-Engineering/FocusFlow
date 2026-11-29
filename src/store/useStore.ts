@@ -20,6 +20,7 @@ import { sampleDatabase } from './sample';
 import { loadRaw, saveRaw } from './storage';
 import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
+import { DEFAULT_SWIPE, normalizeSwipe, type SwipeSettings } from '../domain/swipe';
 
 const UNDO_LIMIT = 100;
 
@@ -34,6 +35,8 @@ export interface UIState {
   filters: Partial<Record<PerspectiveId, ViewFilter>>;
   /** Sort order per list (Inbox, projects, tags, Flagged). Persisted as a preference. */
   sorts: Partial<Record<PerspectiveId, ListSort>>;
+  /** What swiping an action row does (Android); per device. */
+  swipe: SwipeSettings;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -87,6 +90,7 @@ interface Store extends UIState {
   toggleCollapsed(id: ID): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setSort(p: PerspectiveId, sort: ListSort): void;
+  setSwipe(swipe: SwipeSettings): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -125,6 +129,7 @@ interface Prefs {
   focus?: Focus | null;
   filters?: UIState['filters'];
   sorts?: UIState['sorts'];
+  swipe?: unknown;
   inboxBannerDismissedAt?: number | null;
   /** Collapsed sidebar sections and library folders (ids with a "section:" or "folder:" prefix). */
   navCollapsed?: string[];
@@ -149,6 +154,7 @@ async function loadPrefs(): Promise<Prefs> {
       focus: validFocus,
       filters: p.filters && typeof p.filters === 'object' ? p.filters : {},
       sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
+      swipe: normalizeSwipe(p.swipe),
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
       navCollapsed: Array.isArray(p.navCollapsed) ? p.navCollapsed.filter((x): x is string => typeof x === 'string' && isNavCollapseId(x)) : [],
     };
@@ -158,9 +164,9 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, sorts, inboxBannerDismissedAt, collapsed } = useStore.getState();
+  const { focus, filters, sorts, swipe, inboxBannerDismissedAt, collapsed } = useStore.getState();
   const navCollapsed = Object.keys(collapsed).filter(isNavCollapseId);
-  saveRaw(JSON.stringify({ focus, filters, sorts, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -212,6 +218,7 @@ export const useStore = create<Store>((set, get) => ({
   collapsed: {},
   filters: {},
   sorts: {},
+  swipe: DEFAULT_SWIPE,
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -240,7 +247,7 @@ export const useStore = create<Store>((set, get) => ({
     let sync = await loadSyncMeta(db);
     // Records of collections this version added (kept aside by an older version) become visible.
     ({ db, meta: sync } = adoptKnownRecords(db, sync));
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
   },
 
@@ -357,6 +364,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setSort(p, sort) {
     set((s) => ({ sorts: { ...s.sorts, [p]: sort } }));
+    savePrefs();
+  },
+
+  setSwipe(swipe) {
+    set({ swipe: normalizeSwipe(swipe) });
     savePrefs();
   },
 

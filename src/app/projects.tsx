@@ -8,6 +8,7 @@ import { useFilter, useIndex, useStore } from '../store/useStore';
 import { NameModal } from '../ui/components/Fields';
 import { DragArea, DragRow, useDragReorder } from '../ui/dnd/DragReorder';
 import { FolderRow, ProjectRow } from '../ui/components/Rows';
+import { SwipeableProjectRow } from '../ui/components/SwipeableProjectRow';
 import { Screen } from '../ui/components/Screen';
 import { Button, IconButton, Segmented } from '../ui/primitives';
 import { openProject } from '../ui/nav';
@@ -101,8 +102,15 @@ export default function Projects() {
                   onToggle={() => useStore.getState().toggleCollapsed(`folder:${item.folderId}`)}
                   hiddenProjects={hiddenProjects.get(item.folderId)}
                 />
-              ) : item.kind === 'project' ? (
-                <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
+              ) : item.kind === 'project' && index.db.projects[item.projectId] ? (
+                <SwipeableProjectRow
+                  projectId={item.projectId}
+                  onHold={index.db.projects[item.projectId].status === 'onHold'}
+                  completed={index.db.projects[item.projectId].status === 'completed'}
+                  background={t.bg}
+                >
+                  <ProjectRow index={index} projectId={item.projectId} depth={item.depth} />
+                </SwipeableProjectRow>
               ) : null}
             </DragRow>
           )}

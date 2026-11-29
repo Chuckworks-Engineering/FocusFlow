@@ -16,6 +16,7 @@ import { DictationButton, DictationStatus } from '../voice/DictationButton';
 import { useDictation } from '../voice/useDictation';
 import { FolderRow, ProjectRow, TagRow } from './Rows';
 import { setVisibleOrder } from '../../store/visibleOrder';
+import { SwipeableProjectRow } from './SwipeableProjectRow';
 import { SwipeableTaskRow } from './SwipeableTaskRow';
 import { TaskRow } from './TaskRow';
 
@@ -30,8 +31,15 @@ export function RowView({ index, row }: { index: Index; row: Row }) {
         </SwipeableTaskRow>
       );
     }
-    case 'project':
-      return <ProjectRow index={index} projectId={row.projectId} depth={row.depth} />;
+    case 'project': {
+      const p = index.db.projects[row.projectId];
+      if (!p) return null;
+      return (
+        <SwipeableProjectRow projectId={p.id} onHold={p.status === 'onHold'} completed={p.status === 'completed'}>
+          <ProjectRow index={index} projectId={row.projectId} depth={row.depth} />
+        </SwipeableProjectRow>
+      );
+    }
     case 'folder':
       return <FolderRow index={index} folderId={row.folderId} depth={row.depth} />;
     case 'tag':
