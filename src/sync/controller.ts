@@ -17,6 +17,8 @@ import { SyncError, type SyncTransport } from './transport';
 import { installPlatformCrypto } from './platformCrypto';
 import { loadSecrets, saveSecrets, SECRETS_SEPARATE } from './secretStore';
 import { WebDavTransport } from './webdav';
+import * as ops from '../domain/ops';
+import { defaultDeviceName } from '../ui/deviceName';
 
 installPlatformCrypto();
 
@@ -152,6 +154,9 @@ export async function setupSync(input: SetupInput, iterations?: number): Promise
   const secret = input.mode === 'create' ? { create: input.secret } : input.useRecoveryKey ? { recoveryKey: input.secret } : { passphrase: input.secret };
   const result = await connect(transport, secret, iterations);
   if (input.mode === 'join' && input.startFresh) useStore.getState().resetForJoin();
+  // The name given at setup also names this device's changes for your other devices.
+  const st = useStore.getState();
+  if (input.deviceName?.trim() && st.sync) st.commit((db) => ops.setDevice(db, st.sync!.deviceId, { name: input.deviceName!, platform: Platform.OS }));
   const config: SyncConfig = {
     version: 1,
     url,
@@ -188,15 +193,8 @@ export async function changeSyncPassphrase(newPassphrase: string): Promise<void>
   await transport.putFile(VAULT_PATH, JSON.stringify(next, null, 2));
 }
 
-export function defaultDeviceName(): string {
-  if (Platform.OS === 'android') return 'Android';
-  if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
-    const ua = navigator.userAgent;
-    const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-    return `${browser} (web)`;
-  }
-  return Platform.OS;
-}
+/** This device's default name (the phone model, or the browser). */
+export { defaultDeviceName };
 
 // ------------------------------------------------------------------ running
 

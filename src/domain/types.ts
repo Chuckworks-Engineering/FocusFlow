@@ -172,6 +172,13 @@ export interface Note extends Base {
   pinned: boolean;
 }
 
+/** A device that edits this data (phone, browser): named so changes can say where they were made. Each device writes only its own record. */
+export interface Device extends Base {
+  name: string;
+  /** 'android', 'web', … */
+  platform: string;
+}
+
 export interface Database {
   schemaVersion: number;
   tasks: Record<ID, Task>;
@@ -180,6 +187,7 @@ export interface Database {
   tags: Record<ID, Tag>;
   perspectives: Record<ID, Perspective>;
   notes: Record<ID, Note>;
+  devices: Record<ID, Device>;
   settings: Settings;
 }
 
@@ -206,6 +214,7 @@ export function emptyDatabase(): Database {
     tags: {},
     perspectives: {},
     notes: {},
+    devices: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }

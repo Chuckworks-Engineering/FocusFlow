@@ -9,7 +9,7 @@ import { compareByOrder, positionAfterAll, positionAt } from './order';
 import { emptyGroup, pruneRule } from './customPerspectives';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
-import type { Database, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
+import type { Database, Device, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
 
 const nowISO = (now: Date) => toISO(now);
 
@@ -439,6 +439,20 @@ export function moveFolderTo(db: Database, id: ID, dest: { parentId: ID | null; 
     .sort(compareByOrder);
   place(folders, sibs, id, indexNear(sibs, dest.afterId, dest.beforeId), now);
   return { ...db, folders };
+}
+
+// ---------------------------------------------------------------- devices
+
+/** Creates or renames a device's record (a device only ever writes its own). Empty names are ignored. */
+export function setDevice(db: Database, id: ID, input: { name: string; platform: string }, now = new Date()): Database {
+  const name = input.name.trim();
+  const devices = db.devices ?? {};
+  const existing = devices[id];
+  if (!name || (existing && existing.name === name && existing.platform === input.platform)) return db;
+  const device: Device = existing
+    ? { ...existing, name, platform: input.platform, modifiedAt: nowISO(now) }
+    : { id, name, platform: input.platform, createdAt: nowISO(now), modifiedAt: nowISO(now) };
+  return { ...db, devices: { ...devices, [id]: device } };
 }
 
 // ---------------------------------------------------------------- tags

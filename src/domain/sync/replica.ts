@@ -23,7 +23,7 @@
 import type { Database, ID } from '../types';
 import { compareHLC, formatHLC, type HLC, hlcDevice, parseHLC, receive, tick } from './hlc';
 
-export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives', 'notes'] as const;
+export const COLLECTIONS = ['tasks', 'projects', 'folders', 'tags', 'perspectives', 'notes', 'devices'] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
 /** `${collection}/${id}`, or SETTINGS_KEY for the settings object. */
@@ -221,6 +221,7 @@ const DEFAULTS: Record<Collection, Record<string, unknown>> = {
     filter: { kind: 'group', match: 'all', rules: [] }, groupBy: 'none', sortBy: 'due', createdAt: '', modifiedAt: '',
   },
   notes: { title: '', body: '', pinned: false, createdAt: '', modifiedAt: '' },
+  devices: { name: '', platform: '', createdAt: '', modifiedAt: '' },
 };
 
 /**
@@ -339,6 +340,17 @@ export function trimTombstones(meta: SyncMeta, nowMs: number, maxAgeMs: number =
 }
 
 /** A device id for a fresh install. */
+/** When and on which device a record was last changed (its newest field stamp), or null if unstamped. */
+export function lastChange(meta: SyncMeta, collection: Collection, id: ID): { device: string; at: Date } | null {
+  const stamps = meta.clocks[keyOf(collection, id)];
+  if (!stamps) return null;
+  let newest: HLC | null = null;
+  for (const h of Object.values(stamps)) if (!newest || compareHLC(h, newest) > 0) newest = h;
+  if (!newest) return null;
+  const { wall, device } = parseHLC(newest);
+  return wall > 0 ? { device, at: new Date(wall) } : null;
+}
+
 export function newDeviceId(random: () => number = Math.random): string {
   return Array.from({ length: 12 }, () => Math.floor(random() * 36).toString(36)).join('');
 }

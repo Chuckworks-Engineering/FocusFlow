@@ -21,6 +21,8 @@ import { loadRaw, saveRaw } from './storage';
 import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
 import { DEFAULT_SWIPE, normalizeSwipe, type SwipeSettings } from '../domain/swipe';
+import { Platform } from 'react-native';
+import { defaultDeviceName } from '../ui/deviceName';
 
 const UNDO_LIMIT = 100;
 
@@ -121,6 +123,7 @@ export function migrate(raw: unknown): Database {
     tags: r.tags ?? {},
     perspectives: r.perspectives ?? {},
     notes: r.notes ?? {},
+    devices: r.devices ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
   };
 }
@@ -205,6 +208,16 @@ async function loadSyncMeta(db: Database): Promise<SyncMeta> {
   return initSyncMeta(db, newDeviceId());
 }
 
+/**
+ * Gives this device a record in `devices` (synced, so other devices can say where a change was
+ * made) if it has none. Not an undo step.
+ */
+function withOwnDevice(db: Database, sync: SyncMeta | null): { db: Database; sync: SyncMeta | null } {
+  if (!sync || db.devices?.[sync.deviceId]) return { db, sync };
+  const next = ops.setDevice(db, sync.deviceId, { name: defaultDeviceName(), platform: Platform.OS });
+  return { db: next, sync: stamp(sync, db, next) };
+}
+
 export const useStore = create<Store>((set, get) => ({
   db: emptyDatabase(),
   sync: null,
@@ -247,6 +260,9 @@ export const useStore = create<Store>((set, get) => ({
     let sync = await loadSyncMeta(db);
     // Records of collections this version added (kept aside by an older version) become visible.
     ({ db, meta: sync } = adoptKnownRecords(db, sync));
+    const own = withOwnDevice(db, sync);
+    db = own.db;
+    sync = own.sync!;
     set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
   },
@@ -275,9 +291,13 @@ export const useStore = create<Store>((set, get) => ({
     scheduleSave(next);
   },
 
-  replaceDatabase(db) {
-    set((s) => ({ db, sync: stamp(s.sync, s.db, db), past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
-    scheduleSave(db);
+  replaceDatabase(replacement) {
+    // Imports and "erase" replace everything; this device keeps its own record.
+    const prevSync = get().sync;
+    const stamped = stamp(prevSync, get().db, replacement);
+    const own = withOwnDevice(replacement, stamped);
+    set((s) => ({ db: own.db, sync: own.sync, past: [...s.past, s.db], future: [], selectedTaskId: null, selectedProjectId: null }));
+    scheduleSave(own.db);
   },
 
   applyRemote(changes) {
@@ -291,8 +311,9 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   resetForJoin() {
-    const db = emptyDatabase();
-    set({ db, sync: initSyncMeta(db, newDeviceId()), past: [], future: [], selectedTaskId: null, selectedProjectId: null, selectedIds: [], selecting: false });
+    const empty = emptyDatabase();
+    const { db, sync } = withOwnDevice(empty, initSyncMeta(empty, newDeviceId()));
+    set({ db, sync, past: [], future: [], selectedTaskId: null, selectedProjectId: null, selectedIds: [], selecting: false });
     scheduleSave(db);
   },
 
