@@ -15,7 +15,7 @@ A **project** is any outcome that takes more than one action. A project has:
   - **Sequential:** one at a time, in order.
   - **Single actions:** a list of unrelated actions, e.g. "Household chores".
 - a **status**:
-  - **Active**, **On Hold** (paused: its actions aren't available), **Completed** or **Dropped**.
+  - **Active**, **On Hold** (paused: its actions aren't available), **Completed** or **Dropped**. Put a project on hold, or resume it, from its **⋯** menu; on Android you can also swipe a project row left.
 - optional **defer** and **due** dates and a **flag**, which its actions inherit;
 - a **review interval**: how often it should come up in [Review](Weekly-Review).
 

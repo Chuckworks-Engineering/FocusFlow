@@ -15,6 +15,7 @@ import { MenuButton } from './MenuButton';
 import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { DropTarget, DropTargetClip } from '../dnd/dropTargets';
+import { toggleOnHoldAction } from '../projectQuickActions';
 
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
@@ -189,6 +190,7 @@ function LibraryMenu({ kind, id, title, onNavigate }: { kind: 'project' | 'folde
   const path = usePathname();
   const focus = useStore((s) => s.focus);
   const [naming, setNaming] = useState<null | 'rename' | 'newProject'>(null);
+  const projectStatus = useStore((st) => (kind === 'project' ? st.db.projects[id]?.status : undefined));
   const s = useStore.getState;
   const focusedOnThis =
     !!focus &&
@@ -215,6 +217,15 @@ function LibraryMenu({ kind, id, title, onNavigate }: { kind: 'project' | 'folde
           },
           { label: focusedOnThis ? 'Leave focus' : 'Focus on this project', icon: 'scan-outline' as const, onPress: toggleFocus },
           { label: 'Mark reviewed', icon: 'checkmark-circle-outline' as const, onPress: () => s().commit((db) => ops.markReviewed(db, id)) },
+          ...(projectStatus === 'active' || projectStatus === 'onHold'
+            ? [
+                {
+                  label: projectStatus === 'onHold' ? 'Resume project' : 'Put on hold',
+                  icon: projectStatus === 'onHold' ? ('play-circle-outline' as const) : ('pause-circle-outline' as const),
+                  onPress: () => toggleOnHoldAction(id),
+                },
+              ]
+            : []),
           { label: 'Rename…', icon: 'create-outline' as const, onPress: () => setNaming('rename') },
           {
             label: 'Delete project…',

@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Put a project on hold (or resume it) from its ⋯ menu**, on the project screen and in the library (sidebar and phone menu), instead of opening Project info.
+
 ## 1.7.0 — 2026-11-29
 
 ### Added

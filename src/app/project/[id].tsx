@@ -13,6 +13,7 @@ import { Screen } from '../../ui/components/Screen';
 import { Button, Icon, IconButton, noOutline, useIsWide } from '../../ui/primitives';
 import { openProjectInfo } from '../../ui/nav';
 import { deleteProjectAsk } from '../../ui/projectActions';
+import { toggleOnHoldAction } from '../../ui/projectQuickActions';
 import { font, radius, space, useTheme } from '../../ui/theme';
 
 export default function ProjectScreen() {
@@ -93,6 +94,15 @@ export default function ProjectScreen() {
               },
               { label: 'Project info', icon: 'information-circle-outline', onPress: () => openProjectInfo(p.id, wide) },
               { label: 'Mark reviewed', icon: 'checkmark-circle-outline', onPress: () => useStore.getState().commit((db) => ops.markReviewed(db, p.id)) },
+              ...(p.status === 'active' || p.status === 'onHold'
+                ? [
+                    {
+                      label: p.status === 'onHold' ? 'Resume project' : 'Put on hold',
+                      icon: p.status === 'onHold' ? ('play-circle-outline' as const) : ('pause-circle-outline' as const),
+                      onPress: () => toggleOnHoldAction(p.id),
+                    },
+                  ]
+                : []),
               { label: 'Delete project…', icon: 'trash-outline', destructive: true, onPress: () => void deleteProjectAsk(p.id, { openPath: `/project/${p.id}` }) },
             ]}
           />
