@@ -2,17 +2,17 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.7.0 — 2026-11-29
 
 ### Added
+- **Anytime** perspective: available actions without a due date, grouped by project, for when you have a moment. Keyboard shortcut **9**.
+- **Someday** perspective: projects On Hold and actions tagged *Someday* (any tag starting with "Someday", such as *Someday/Maybe*). Adding there tags the action. Keyboard shortcut **0**.
+- **Drag actions onto a project in the sidebar** (wide screens), or onto Inbox, to move them there. A multi-selection moves together; each drop is one Undo step.
 - **Complete from the widget:** tap the circle next to an action. It leaves the widget at once; FocusFlow completes it (and syncs) when you next open the app.
 - **Swipe settings** (Settings → Swipe actions, Android): choose the right-swipe action and up to three left-swipe buttons. **Project rows** swipe too: right marks reviewed; left puts On Hold or completes.
 - **"Changed on …"**: with more than one device, the details of an action or project say which device changed it last, and when. Name each device on the Sync screen.
 - **Fold folders on the Projects screen** too (shared with the sidebar).
 - **Move to project… can create the project in a folder** ("New project “…” in Work").
-- **Anytime** perspective: available actions without a due date, grouped by project, for when you have a moment. Keyboard shortcut **9**.
-- **Drag actions onto a project in the sidebar** (wide screens), or onto Inbox, to move them there. A multi-selection moves together; each drop is one Undo step.
-- **Someday** perspective: projects On Hold and actions tagged *Someday* (any tag starting with "Someday", such as *Someday/Maybe*). Adding there tags the action. Keyboard shortcut **0**.
 
 ## 1.6.0 — 2026-11-28
 
