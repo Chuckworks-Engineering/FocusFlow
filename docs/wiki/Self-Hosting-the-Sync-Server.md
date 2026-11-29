@@ -2,6 +2,25 @@
 
 The FocusFlow sync server is a small, dependency-free Node.js program (or one Docker container). It stores only encrypted files and has no public sign-up: you create accounts.
 
+## Easiest: the web app and sync server with Docker Compose
+
+One `compose.yaml` runs the FocusFlow **web app** and the **sync server** together, on one address. The web app forwards sync requests to the server, so there's no CORS to set up. The images are published for amd64 and arm64.
+
+```bash
+curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+docker compose up -d
+docker compose exec sync node server.mjs add-user alex
+```
+
+Open `http://<host>:8080`. In **Sync → FocusFlow server**, enter the same address you open FocusFlow at, on the web and on Android.
+
+- **HTTPS is needed in the browser** (except on `localhost`) for sync's encryption. Add it with the bundled Caddy service (`FOCUSFLOW_DOMAIN=tasks.example.com docker compose --profile https up -d`) or your own reverse proxy in front of port 8080.
+- **Updating:** `docker compose pull && docker compose up -d`.
+
+All settings, backups and account commands: [docs/DOCKER.md](https://github.com/smith8ca/FocusFlow/blob/main/docs/DOCKER.md).
+
+## Just the sync server
+
 The full instructions are in [server/README.md](https://github.com/smith8ca/FocusFlow/blob/main/server/README.md). In short:
 
 ```bash

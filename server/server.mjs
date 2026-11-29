@@ -16,6 +16,9 @@
  *   ALLOWED_ORIGINS=*   comma-separated origins allowed to call the API from a
  *                       browser (e.g. https://focusflow.example.com), or *
  *   MAX_BODY_BYTES=20971520
+ *   TRUST_PROXY=1       behind a reverse proxy (e.g. the web container's nginx):
+ *                       take the client address from the last X-Forwarded-For
+ *                       entry, so failed sign-ins are limited per real client
  * Put it behind an HTTPS reverse proxy (e.g. Caddy) for use over the internet.
  */
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
@@ -37,6 +40,7 @@ export function config(env = process.env) {
     dataDir: resolve(env.DATA_DIR ?? './data'),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
     maxBody: Number(env.MAX_BODY_BYTES ?? 20 * 1024 * 1024),
+    trustProxy: ['1', 'true', 'yes'].includes(String(env.TRUST_PROXY ?? '').toLowerCase()),
   };
 }
 
@@ -199,7 +203,17 @@ function readBody(req, max) {
   });
 }
 
-export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024 * 1024 }) {
+/** The client's address: the socket's, or with a trusted proxy in front, the last X-Forwarded-For entry (the one that proxy added). */
+export function clientAddress(req, trustProxy = false) {
+  if (trustProxy) {
+    const xff = req.headers['x-forwarded-for'];
+    const last = (Array.isArray(xff) ? xff.join(',') : xff ?? '').split(',').map((s) => s.trim()).filter(Boolean).pop();
+    if (last) return last;
+  }
+  return req.socket.remoteAddress ?? 'unknown';
+}
+
+export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024 * 1024, trustProxy = false }) {
   const store = new Store(dataDir);
   const limiter = new LoginLimiter();
 
@@ -230,7 +244,7 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
       if (path === '/v1/health') return send(res, 200, { ok: true });
 
       if (path === '/v1/login' && req.method === 'POST') {
-        const who = req.socket.remoteAddress ?? 'unknown';
+        const who = clientAddress(req, trustProxy);
         if (limiter.blocked(who)) return send(res, 429, { error: 'Too many failed sign-ins. Try again later.' });
         let body;
         try {

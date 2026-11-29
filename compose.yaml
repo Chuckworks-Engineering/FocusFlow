@@ -1,0 +1,57 @@
+# FocusFlow: the web app and the sync server, on one address.
+#
+#   docker compose up -d                      # pulls the published images
+#   docker compose up -d --build              # or builds them from this repository
+#   docker compose exec sync node server.mjs add-user alex     # create a sync account
+#
+# Then open http://<host>:8080. For anything beyond your own computer, put HTTPS
+# in front (the browser only allows the app's encryption over HTTPS or on
+# localhost): use the optional Caddy service below, or your own reverse proxy.
+# Full guide: docs/DOCKER.md
+name: focusflow
+
+services:
+  web:
+    image: ghcr.io/smith8ca/focusflow-web:${FOCUSFLOW_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${FOCUSFLOW_PORT:-8080}:8080"
+    environment:
+      # Where the app's /v1/ requests go (the sync service below).
+      FOCUSFLOW_SYNC_UPSTREAM: http://sync:8787
+    depends_on:
+      - sync
+
+  sync:
+    image: ghcr.io/smith8ca/focusflow-sync:${FOCUSFLOW_VERSION:-latest}
+    build: ./server
+    restart: unless-stopped
+    environment:
+      # Reached only through the web container, which passes on the client's address.
+      TRUST_PROXY: "1"
+      # Browsers load the app from the same address, so no other origins are needed.
+      ALLOWED_ORIGINS: ${FOCUSFLOW_ALLOWED_ORIGINS:-}
+    volumes:
+      - focusflow-data:/data
+
+  # Optional automatic HTTPS (Let's Encrypt). Needs a domain pointing at this host
+  # and ports 80/443 free:  FOCUSFLOW_DOMAIN=tasks.example.com docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    # (Compose reads this line even when the profile is off, hence the harmless default.)
+    command: caddy reverse-proxy --from ${FOCUSFLOW_DOMAIN:-localhost} --to web:8080
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - web
+
+volumes:
+  focusflow-data:
+  caddy-data:

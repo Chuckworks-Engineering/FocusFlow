@@ -1,0 +1,86 @@
+# Running FocusFlow with Docker
+
+`compose.yaml` at the root of the repository runs two containers:
+
+| Service | Image | What it does |
+| --- | --- | --- |
+| `web` | `ghcr.io/smith8ca/focusflow-web` | The FocusFlow web app (nginx, port 8080). It also forwards `/v1/` to the sync server, so the app and sync share one address. |
+| `sync` | `ghcr.io/smith8ca/focusflow-sync` | The FocusFlow sync server. It stores only encrypted files, in the `focusflow-data` volume. It has no port of its own: it's reached through `web`. |
+| `caddy` (optional) | `caddy:2-alpine` | Automatic HTTPS with Let's Encrypt, under the `https` profile. |
+
+Images are published for `linux/amd64` and `linux/arm64` (for example a Raspberry Pi 4/5) on every release tag.
+
+## Quick start
+
+```bash
+curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+docker compose up -d
+docker compose exec sync node server.mjs add-user alex   # type a password (8+ characters)
+```
+
+Open `http://<host>:8080`. To sync, open **Sync**, choose **FocusFlow server**, and enter the **same address** you opened FocusFlow at (for example `https://tasks.example.com`), with the account you created. On Android, enter that address too.
+
+You can also build the images yourself from a copy of the repository: `docker compose up -d --build`.
+
+## HTTPS
+
+Browsers only allow the encryption FocusFlow's sync uses (WebCrypto) on **HTTPS** or on `localhost`. Plain `http://192.168.1.20:8080` opens the app, but sync won't work there in a browser. The Android app doesn't have this restriction, but you should still use HTTPS for anything that crosses the internet.
+
+There are two ways to get HTTPS:
+
+- **The bundled Caddy service** (a domain whose DNS points at this host, and ports 80 and 443 free):
+
+  ```bash
+  FOCUSFLOW_DOMAIN=tasks.example.com docker compose --profile https up -d
+  ```
+
+  Caddy gets and renews the certificate itself.
+
+- **Your own reverse proxy** (Caddy, Traefik, nginx Proxy Manager, a Cloudflare tunnel…): point it at port 8080 of the `web` container. Allow uploads of at least 25 MB, because attachments can be about 14 MB encrypted.
+
+## Settings
+
+Put these in a `.env` file next to `compose.yaml`, or in the environment:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FOCUSFLOW_VERSION` | `latest` | Image tag to run, e.g. `2.1.0` to pin a release |
+| `FOCUSFLOW_PORT` | `8080` | Port on the host for the web app |
+| `FOCUSFLOW_DOMAIN` | — | Domain for the `https` profile |
+| `FOCUSFLOW_ALLOWED_ORIGINS` | empty | Other web origins allowed to call the sync server, if you also use a FocusFlow web app hosted elsewhere. The bundled app doesn't need it. |
+
+Inside the `web` container, `FOCUSFLOW_SYNC_UPSTREAM` (default `http://sync:8787`) sets where `/v1/` goes, and `FOCUSFLOW_RESOLVER` (default `127.0.0.11`, Docker's DNS) sets how that name is looked up.
+
+The sync server runs with `TRUST_PROXY=1` in compose, so failed sign-ins are rate-limited per real client and not per proxy. nginx works out the client's address from `X-Forwarded-For` only when the request comes from a private network (another proxy in front of it).
+
+## Accounts
+
+```bash
+docker compose exec sync node server.mjs add-user alex
+docker compose exec sync node server.mjs set-password alex
+docker compose exec sync node server.mjs list-users
+docker compose exec sync node server.mjs revoke-devices alex
+docker compose exec sync node server.mjs remove-user alex
+```
+
+## Updating
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Your data is in the `focusflow-data` volume and isn't touched. Browsers pick up the new web app the next time it's opened, because `index.html` is never cached.
+
+## Backups
+
+Back up the `focusflow-data` volume, for example:
+
+```bash
+docker run --rm -v focusflow_focusflow-data:/data -v "$PWD":/backup alpine tar czf /backup/focusflow-data.tgz -C /data .
+```
+
+The volume holds only encrypted files and hashed passwords. Each device also keeps a full copy of your data, and the app can export JSON backups.
+
+## Only the web app
+
+If you sync through WebDAV (e.g. Nextcloud) instead, delete the `sync` service (and `depends_on`) from `compose.yaml`. The web app runs on its own, and `/v1/` answers 502.
