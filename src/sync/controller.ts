@@ -13,7 +13,7 @@ import { SYNC_CONFIG_KEY } from '../store/storageKeys';
 import { persistNow, useStore } from '../store/useStore';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from './engine';
 import { FocusFlowServerTransport, ServerAccount, serverLogin } from './serverClient';
-import { SyncError, type SyncTransport } from './transport';
+import { ServerUnreachable, SyncError, type SyncTransport } from './transport';
 import { cleanLocalAttachments, fetchAttachment, syncAttachments } from './attachmentSync';
 import { blobStore } from '../attachments/blobStore';
 import { installPlatformCrypto } from './platformCrypto';
@@ -37,7 +37,8 @@ export type SyncConfig = {
   lastSyncAt: number | null;
 } & ({ kind: 'webdav'; password: string } | { kind: 'server'; token: string });
 
-export type SyncPhase = 'off' | 'idle' | 'syncing' | 'error';
+/** 'offline': the last sync couldn't reach the server (not an error: e.g. away from a home server); it retries on its own. */
+export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error';
 
 interface SyncState {
   loaded: boolean;
@@ -256,7 +257,7 @@ async function runOnce() {
     useSync.setState({ phase: 'idle', error: null, attachmentsNote });
   } catch (e) {
     if (useSync.getState().config !== config) return;
-    useSync.setState({ phase: 'error', error: message(e) });
+    useSync.setState(e instanceof ServerUnreachable ? { phase: 'offline', error: message(e) } : { phase: 'error', error: message(e) });
   }
 }
 

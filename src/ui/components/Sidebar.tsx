@@ -480,9 +480,12 @@ function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label
 function SyncRow() {
   const t = useTheme();
   const phase = useSync((s) => s.phase);
-  const detail = phase === 'off' ? 'Off' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? 'Failed' : 'On';
-  const name = phase === 'off' ? 'cloud-offline-outline' : phase === 'error' ? 'alert-circle-outline' : phase === 'syncing' ? 'sync' : 'cloud-done-outline';
-  return <FooterRow icon={name} label="Sync" detail={detail} href="/sync" color={phase === 'error' ? t.overdue : phase === 'off' ? undefined : t.accent} />;
+  const detail = phase === 'off' ? 'Off' : phase === 'syncing' ? 'Syncing…' : phase === 'error' ? 'Failed' : phase === 'offline' ? 'Offline' : 'On';
+  const name =
+    phase === 'off' ? 'cloud-offline-outline' : phase === 'error' ? 'alert-circle-outline' : phase === 'syncing' ? 'sync' : phase === 'offline' ? 'cloud-outline' : 'cloud-done-outline';
+  // Offline (server not reachable, e.g. away from home) is neutral; only real problems are red.
+  const color = phase === 'error' ? t.overdue : phase === 'off' || phase === 'offline' ? undefined : t.accent;
+  return <FooterRow icon={name} label="Sync" detail={detail} href="/sync" color={color} />;
 }
 
 const styles = StyleSheet.create({

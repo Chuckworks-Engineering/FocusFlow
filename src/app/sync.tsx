@@ -249,11 +249,13 @@ function Connected() {
   const status =
     phase === 'syncing'
       ? 'Syncing…'
-      : phase === 'error'
-        ? 'Last sync failed'
-        : config.lastSyncAt
-          ? `Last synced ${new Date(config.lastSyncAt).toLocaleString()}`
-          : 'Not synced yet';
+      : phase === 'offline'
+        ? 'Offline – will sync when the server is reachable'
+        : phase === 'error'
+          ? 'Last sync failed'
+          : config.lastSyncAt
+            ? `Last synced ${new Date(config.lastSyncAt).toLocaleString()}`
+            : 'Not synced yet';
 
   return (
     <>
@@ -262,7 +264,13 @@ function Connected() {
           {phase === 'syncing' ? <ActivityIndicator color={t.accent} /> : null}
           <Text style={{ color: phase === 'error' ? t.overdue : t.text, fontSize: font.body, fontWeight: '600' }}>{status}</Text>
         </View>
-        {error && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
+        {phase === 'offline' && (
+          <Help>
+            {config.lastSyncAt ? `Last synced ${new Date(config.lastSyncAt).toLocaleString()}. ` : ''}Your changes are kept on this device and sent at the next sync.
+            {error ? ` (${error})` : ''}
+          </Help>
+        )}
+        {error && phase !== 'offline' && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
         {!error && attachmentsNote && <Text style={[styles.error, { color: t.dueSoon }]}>{attachmentsNote}</Text>}
         <Help>
           {config.kind === 'webdav' ? 'WebDAV folder' : 'FocusFlow server'}: {config.url} (as {config.username})
