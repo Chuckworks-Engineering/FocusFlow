@@ -40,6 +40,7 @@ in (`printf '%s' "$PW" | node server.mjs add-user alex`) or set
 | `HOST` | `0.0.0.0` | Address to listen on |
 | `DATA_DIR` | `./data` (`/data` in Docker) | Where accounts and encrypted files are kept |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated web origins allowed to call the API from a browser. The web app needs its origin here. `*` allows any origin. This is acceptable because sign-in uses tokens, not cookies, but listing your origin is tidier. |
+| `INITIAL_USER`, `INITIAL_PASSWORD` (or `INITIAL_PASSWORD_FILE`) | — | Creates this account when the server starts, if it doesn't exist yet. An existing account is never changed. In `compose.yaml` they come from `FOCUSFLOW_USER` / `FOCUSFLOW_PASSWORD`. |
 | `MAX_BODY_BYTES` | `20971520` | Largest upload accepted (20 MB). Snapshots hold the whole (encrypted) state, so very large databases need more; your reverse proxy may have its own limit |
 
 ## Admin commands
@@ -90,6 +91,9 @@ Set `TRUST_PROXY=1` when the server is reached only through a reverse proxy (suc
 | `POST /v1/login` `{username, password, device}` | — | `{token}`. Repeated failures from one address are refused with 429 for 15 minutes. |
 | `GET /v1/me` | Bearer | `{username}` |
 | `POST /v1/logout` | Bearer | Revokes this token |
+| `GET /v1/account` | Bearer | `{username, devices: [{id, name, createdAt, lastSeenAt, current}]}`. `id` is a 16-character prefix of the token's hash, never the token. `lastSeenAt` is updated at most hourly. |
+| `POST /v1/account/password` `{current, password, signOutOthers}` | Bearer | Changes the password: 403 if `current` is wrong (rate-limited like sign-in), 400 if `password` is under 8 characters. `{signedOut}` counts the other devices signed out. |
+| `DELETE /v1/account/devices/<id>` | Bearer | Signs out one of this account's devices |
 | `GET /v1/list/batches` | Bearer | `{names: [...]}` |
 | `GET`/`PUT /v1/files/vault.json` | Bearer | The vault |
 | `GET`/`PUT`/`DELETE /v1/files/batches/<name>.ffb` or `.ffs` | Bearer | A batch or snapshot |

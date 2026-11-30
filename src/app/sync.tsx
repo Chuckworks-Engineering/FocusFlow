@@ -2,7 +2,9 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { cryptoAvailable } from '../domain/sync/crypto';
-import { changeSyncPassphrase, defaultDeviceName, disconnectSync, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
+import { changeSyncPassphrase, defaultDeviceName, disconnectSync, serverAccount, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
+import type { ServerDevice } from '../sync/serverClient';
+import { formatRelative } from '../domain/dates';
 import { kdfImplementation } from '../sync/platformCrypto';
 import { confirm } from '../ui/confirm';
 import { CommitInput } from '../ui/components/Fields';
@@ -264,6 +266,7 @@ function Connected() {
         </View>
       </Card>
       {changing && <ChangePassphrase onDone={() => setChanging(false)} />}
+      {config.kind === 'server' && <AccountCard />}
     </>
   );
 }
@@ -303,6 +306,142 @@ function ChangePassphrase({ onDone }: { onDone: () => void }) {
           }}
         />
         <Button title="Cancel" onPress={onDone} />
+      </View>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ FocusFlow server account
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The FocusFlow server account this device is signed in to: its devices, and changing the password. */
+function AccountCard() {
+  const t = useTheme();
+  const url = useSync((s) => s.config?.url);
+  const [state, setState] = useState<{ username: string; devices: ServerDevice[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [changing, setChanging] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const account = serverAccount();
+    if (!account) return;
+    let live = true;
+    account
+      .info()
+      .then((info) => {
+        if (!live) return;
+        setState(info);
+        setError(null);
+      })
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [url, reload]);
+
+  const signOut = async (d: ServerDevice) => {
+    if (!(await confirm('Sign out this device?', `“${d.name}” stops syncing until it signs in again with the account’s password.`, 'Sign out', true))) return;
+    try {
+      await serverAccount()?.signOutDevice(d.id);
+      setNotice(`Signed out “${d.name}”.`);
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setReload((n) => n + 1);
+  };
+
+  const now = new Date();
+  return (
+    <>
+      <Card title="Account">
+        {state && <Help>Signed in to the FocusFlow server as {state.username}.</Help>}
+        {error && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
+        {notice && <Text style={[styles.help, { color: t.accent }]}>{notice}</Text>}
+        {!state && !error && <ActivityIndicator color={t.accent} />}
+        {state && (
+          <View style={{ gap: 2 }}>
+            <FieldLabel>Signed-in devices</FieldLabel>
+            {state.devices.map((d) => (
+              <View key={d.id} style={[styles.deviceRow, { borderBottomColor: t.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.text, fontSize: font.body }}>
+                    {d.name}
+                    {d.current ? ' (this device)' : ''}
+                  </Text>
+                  <Text style={{ color: t.textTertiary, fontSize: font.small - 1 }}>
+                    Signed in {formatRelative(new Date(d.createdAt), now, false)}
+                    {d.lastSeenAt ? ` · last used ${formatRelative(new Date(d.lastSeenAt), now, false)}` : ''}
+                  </Text>
+                </View>
+                {!d.current && <Button title="Sign out" onPress={() => void signOut(d)} />}
+              </View>
+            ))}
+            <Help>To sign out this device, turn off sync above.</Help>
+          </View>
+        )}
+        <View style={styles.buttons}>
+          <Button title="Change account password…" icon="lock-closed-outline" onPress={() => setChanging((c) => !c)} />
+        </View>
+      </Card>
+      {changing && (
+        <ChangeAccountPassword
+          onDone={(signedOut) => {
+            setChanging(false);
+            if (signedOut !== null) setNotice(signedOut ? `Password changed. Signed out ${signedOut} other ${signedOut === 1 ? 'device' : 'devices'}.` : 'Password changed.');
+            setReload((n) => n + 1);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Changes the FocusFlow server account's password (not the sync passphrase, which encrypts the data). */
+function ChangeAccountPassword({ onDone }: { onDone: (signedOut: number | null) => void }) {
+  const t = useTheme();
+  const [current, setCurrent] = useState('');
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [others, setOthers] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <Card title="Change account password">
+      <Help>
+        This is the password you sign in to the FocusFlow server with. It’s not your sync passphrase, which encrypts your data and doesn’t change here. Devices that are
+        already signed in keep syncing, unless you sign them out.
+      </Help>
+      <Field label="Current password" value={current} onChange={setCurrent} secure />
+      <View style={styles.row}>
+        <Field label="New password" value={a} onChange={setA} secure />
+        <Field label="Repeat" value={b} onChange={setB} secure />
+      </View>
+      <Toggle label="Also sign out my other devices" value={others} onChange={setOthers} />
+      {msg && <Text style={[styles.error, { color: t.overdue }]}>{msg}</Text>}
+      <View style={styles.buttons}>
+        <Button
+          title="Change password"
+          kind="primary"
+          disabled={busy}
+          onPress={async () => {
+            if (!current) return setMsg('Enter the current password.');
+            if (a.length < 8) return setMsg('Use a new password of at least 8 characters.');
+            if (a !== b) return setMsg('The two new passwords don’t match.');
+            setBusy(true);
+            try {
+              const n = (await serverAccount()?.changePassword(current, a, others)) ?? 0;
+              onDone(n);
+            } catch (e) {
+              setMsg(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+        <Button title="Cancel" onPress={() => onDone(null)} />
       </View>
     </Card>
   );
@@ -398,6 +537,7 @@ const styles = StyleSheet.create({
   error: { fontSize: font.small, fontWeight: '600' },
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, fontSize: font.body },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   recovery: {
     fontSize: 20,

@@ -12,7 +12,7 @@ import { loadRaw, saveRaw } from '../store/storage';
 import { SYNC_CONFIG_KEY } from '../store/storageKeys';
 import { persistNow, useStore } from '../store/useStore';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from './engine';
-import { FocusFlowServerTransport, serverLogin } from './serverClient';
+import { FocusFlowServerTransport, ServerAccount, serverLogin } from './serverClient';
 import { SyncError, type SyncTransport } from './transport';
 import { cleanLocalAttachments, fetchAttachment, syncAttachments } from './attachmentSync';
 import { blobStore } from '../attachments/blobStore';
@@ -184,6 +184,12 @@ export async function disconnectSync(): Promise<void> {
   }
   await saveConfig(null);
   useSync.setState({ phase: 'off', error: null, attachmentsNote: null });
+}
+
+/** Account management for the FocusFlow server this device syncs with, or null (WebDAV, or sync off). */
+export function serverAccount(): ServerAccount | null {
+  const c = useSync.getState().config;
+  return c?.kind === 'server' ? new ServerAccount(c.url, c.token) : null;
 }
 
 /** Sets a new sync passphrase (for adding devices later). The recovery key keeps working. */

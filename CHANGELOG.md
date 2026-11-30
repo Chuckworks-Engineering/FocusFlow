@@ -4,6 +4,10 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Added
+- **Account management in the app** (FocusFlow server): Sync → Account lists the devices signed in to your account, signs any of them out, and changes the account password (optionally signing out your other devices).
+- **No commands to create the first account:** set `FOCUSFLOW_USER` and `FOCUSFLOW_PASSWORD` in `.env` and the sync server creates that account on first start (`INITIAL_USER` / `INITIAL_PASSWORD` / `INITIAL_PASSWORD_FILE` outside Compose). An existing account is never changed.
+
 ### Changed
 - **Docker:** `compose.yaml` is now pull-only: download that one file and run `docker compose up -d`, with no copy of the repository needed. To build the images from the repository, add `compose.build.yaml` (`docker compose -f compose.yaml -f compose.build.yaml up -d --build`).
 

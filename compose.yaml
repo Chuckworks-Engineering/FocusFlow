@@ -2,8 +2,11 @@
 #
 # Pull-only: this file is all you need (no copy of the repository).
 #
-#   docker compose up -d                                        # pulls the published images
-#   docker compose exec sync node server.mjs add-user alex      # create a sync account
+#   docker compose up -d        # pulls the published images
+#
+# Your sync account is created on first start from FOCUSFLOW_USER and
+# FOCUSFLOW_PASSWORD (put them in a .env file next to this one). After that,
+# change the password and sign devices out in the app (Sync → Account).
 #
 # To build the images from a copy of the repository instead, add compose.build.yaml:
 #   docker compose -f compose.yaml -f compose.build.yaml up -d --build
@@ -34,6 +37,9 @@ services:
       TRUST_PROXY: "1"
       # Browsers load the app from the same address, so no other origins are needed.
       ALLOWED_ORIGINS: ${FOCUSFLOW_ALLOWED_ORIGINS:-}
+      # First account, created on start if it doesn't exist yet (never changed afterwards).
+      INITIAL_USER: ${FOCUSFLOW_USER:-}
+      INITIAL_PASSWORD: ${FOCUSFLOW_PASSWORD:-}
     volumes:
       - focusflow-data:/data
 
