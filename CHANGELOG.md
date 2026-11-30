@@ -4,6 +4,15 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Fixed
+- **Android: servers with your own certificate.** The app now trusts certificate authorities you installed on the phone (as Chrome does), so a self-hosted sync server or WebDAV with a home-lab CA works. Plain `http://` stays blocked.
+- **Clearer "couldn't reach the server" messages:** CORS is only mentioned in a browser for a server on another address. Otherwise the message names the likely cause: `http://` on an HTTPS page or in the Android app, an invalid address, a proxy that can't reach the sync service (502/503/504), or a certificate the app doesn't trust.
+
+### Changed
+- **Sync setup on the web:** choosing **FocusFlow server** fills in the address you opened FocusFlow at, which is the right one for the Docker setup.
+
+## 2.3.0 — 2026-11-30
+
 ### Added
 - **Account management in the app** (FocusFlow server): Sync → Account lists the devices signed in to your account, signs any of them out, and changes the account password (optionally signing out your other devices).
 - **No commands to create the first account:** set `FOCUSFLOW_USER` and `FOCUSFLOW_PASSWORD` in `.env` and the sync server creates that account on first start (`INITIAL_USER` / `INITIAL_PASSWORD` / `INITIAL_PASSWORD_FILE` outside Compose). An existing account is never changed.

@@ -7,6 +7,7 @@
  * Every transport implements the same small file interface.
  */
 import { toBase64, utf8Encode } from '../domain/sync/bytes';
+import { currentNetworkContext, unreachableMessage } from './networkErrors';
 
 export interface SyncTransport {
   readonly kind: 'webdav' | 'server' | 'memory';
@@ -48,6 +49,11 @@ export function httpError(status: number, what: string): SyncError {
   if (status === 403) return new SyncError(`The server refused access to ${what}.`, status);
   if (status === 404) return new SyncError(`${what} wasn’t found on the server. Check the address.`, status);
   if (status === 507) return new SyncError('The server is out of storage space.', status);
+  if (status === 502 || status === 503 || status === 504)
+    return new SyncError(
+      `The server’s proxy couldn’t reach the sync service (${status}). With the FocusFlow Docker setup, check that the sync container is running and that the web container can reach it.`,
+      status,
+    );
   return new SyncError(`The server answered ${status} for ${what}.`, status);
 }
 
@@ -56,9 +62,7 @@ export async function request(url: string, init: RequestInit): Promise<Response>
   try {
     return await fetch(url, init);
   } catch {
-    throw new SyncError(
-      'Couldn’t reach the server. Check the address and your connection. From a web browser, the server must also allow this site (CORS).',
-    );
+    throw new SyncError(unreachableMessage(url, currentNetworkContext()));
   }
 }
 

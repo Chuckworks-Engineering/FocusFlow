@@ -16,6 +16,13 @@ import { font, radius, space, useTheme } from '../ui/theme';
 
 const MIN_PASSPHRASE = 8;
 
+/** In a browser, the address FocusFlow was opened at: with the Docker setup, that's also the sync server's address. */
+function pageOrigin(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  const o = window.location?.origin;
+  return o && o !== 'null' ? o : null;
+}
+
 export default function SyncScreen() {
   const config = useSync((s) => s.config);
   const loaded = useSync((s) => s.loaded);
@@ -120,22 +127,33 @@ function SetupForm({ onCreated }: { onCreated: (recoveryKey: string) => void }) 
             { value: 'server', label: 'FocusFlow server' },
           ]}
           value={kind}
-          onChange={setKind}
+          onChange={(k) => {
+            setKind(k);
+            // The Docker setup serves the app and the sync server on one address: start from it.
+            const here = pageOrigin();
+            if (k === 'server' && here && !url.trim()) setUrl(here);
+          }}
         />
         <Field
           label={kind === 'webdav' ? 'Folder address' : 'Server address'}
           value={url}
           onChange={setUrl}
-          placeholder={kind === 'webdav' ? 'https://cloud.example.com/remote.php/dav/files/you/FocusFlow' : 'https://sync.example.com'}
+          placeholder={kind === 'webdav' ? 'https://cloud.example.com/remote.php/dav/files/you/FocusFlow' : (pageOrigin() ?? 'https://tasks.example.com')}
           keyboard="url"
         />
         {kind === 'webdav' ? (
           <Help>
             For Nextcloud, use https://your-server/remote.php/dav/files/your-username/FocusFlow and an app password (Settings → Security → Devices &
-            sessions). The folder is created if needed. The web app can only reach servers that allow it (CORS).
+            sessions). The folder is created if needed.
+            {Platform.OS === 'web' ? ' In a browser, FocusFlow can only reach a WebDAV server on another address if that server allows it (CORS).' : ''}
           </Help>
         ) : (
-          <Help>Your server’s administrator creates your account. See server/README.md in the FocusFlow repository to run one.</Help>
+          <Help>
+            {pageOrigin()
+              ? 'With the FocusFlow Docker setup, this is the address you opened FocusFlow at (filled in for you). '
+              : 'With the FocusFlow Docker setup, this is the address you open FocusFlow at in a browser, e.g. https://tasks.example.com. '}
+            Your account is the one in the server’s .env (FOCUSFLOW_USER) or one its administrator created.
+          </Help>
         )}
         <View style={styles.row}>
           <Field label="Username" value={username} onChange={setUsername} />
