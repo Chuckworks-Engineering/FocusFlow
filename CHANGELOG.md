@@ -2,6 +2,12 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- **Offline is not an error:** when the sync server can't be reached (for example a home server while you're away), Sync shows a neutral **Offline – will sync when the server is reachable** instead of a red "Failed", and keeps your changes for the next sync. Real problems (a wrong password, a full server) are still shown in red.
+- **Sync gives up on a silent server after about 25 seconds** (longer for large attachment uploads), instead of waiting for the system's own timeout.
+
 ## 2.4.0 — 2026-11-30
 
 ### Fixed
