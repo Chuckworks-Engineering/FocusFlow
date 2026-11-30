@@ -17,6 +17,57 @@ export async function serverLogin(serverUrl: string, username: string, password:
   return body.token;
 }
 
+/** A device signed in to a FocusFlow server account. */
+export interface ServerDevice {
+  /** Not the token: a short prefix of its hash, for signing the device out. */
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  /** This device. */
+  current: boolean;
+}
+
+/** Account management for the signed-in account (needs a server with account management; older ones answer 404). */
+export class ServerAccount {
+  private readonly base: string;
+  constructor(
+    serverUrl: string,
+    private readonly token: string,
+  ) {
+    this.base = serverUrl.replace(/\/+$/, '');
+  }
+
+  private async call(path: string, init: RequestInit = {}): Promise<Response> {
+    const res = await request(`${this.base}${path}`, { ...init, headers: { Authorization: `Bearer ${this.token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(init.headers ?? {}) } });
+    if (res.status === 401) throw new SyncError('This device’s sign-in is no longer valid. Sign in again.', 401);
+    // Servers from before account management don't know these endpoints.
+    if (res.status === 404 && path === '/v1/account') throw new SyncError('This sync server can’t manage accounts from the app yet. Update the FocusFlow server.', 404);
+    return res;
+  }
+
+  async info(): Promise<{ username: string; devices: ServerDevice[] }> {
+    const res = await this.call('/v1/account');
+    if (!res.ok) throw httpError(res.status, 'the account');
+    return (await res.json()) as { username: string; devices: ServerDevice[] };
+  }
+
+  /** Changes the account's password. Returns how many other devices were signed out. */
+  async changePassword(current: string, password: string, signOutOthers: boolean): Promise<number> {
+    const res = await this.call('/v1/account/password', { method: 'POST', body: JSON.stringify({ current, password, signOutOthers }) });
+    if (res.status === 403) throw new SyncError('The current password is wrong.', 403);
+    if (res.status === 400) throw new SyncError('Use a new password of at least 8 characters.', 400);
+    if (res.status === 429) throw new SyncError('Too many wrong passwords. Try again later.', 429);
+    if (!res.ok) throw httpError(res.status, 'the password change');
+    return ((await res.json()) as { signedOut?: number }).signedOut ?? 0;
+  }
+
+  async signOutDevice(id: string): Promise<void> {
+    const res = await this.call(`/v1/account/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw httpError(res.status, 'signing out the device');
+  }
+}
+
 export class FocusFlowServerTransport implements SyncTransport {
   readonly kind = 'server' as const;
   private readonly base: string;

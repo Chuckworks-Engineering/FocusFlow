@@ -14,11 +14,16 @@ Images are published for `linux/amd64` and `linux/arm64` (for example a Raspberr
 
 ```bash
 curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+cat > .env <<'ENV'
+FOCUSFLOW_USER=alex
+FOCUSFLOW_PASSWORD=choose-a-long-password
+ENV
 docker compose up -d
-docker compose exec sync node server.mjs add-user alex   # type a password (8+ characters)
 ```
 
-Open `http://<host>:8080`. To sync, open **Sync**, choose **FocusFlow server**, and enter the **same address** you opened FocusFlow at (for example `https://tasks.example.com`), with the account you created. On Android, enter that address too.
+The sync server creates that account the first time it starts. It never changes an existing account afterwards, so you can leave the lines in `.env` or remove them. Either way, the password you'll use from then on is the one set in the app.
+
+Open `http://<host>:8080`. To sync, open **Sync**, choose **FocusFlow server**, and enter the **same address** you opened FocusFlow at (for example `https://tasks.example.com`), with that account. On Android, enter that address too.
 
 `compose.yaml` only pulls the published images; it doesn't need a copy of the repository. To build the images yourself from a copy of the repository, add `compose.build.yaml` on top:
 
@@ -51,6 +56,7 @@ Put these in a `.env` file next to `compose.yaml`, or in the environment:
 | `FOCUSFLOW_VERSION` | `latest` | Image tag to run, e.g. `2.1.0` to pin a release |
 | `FOCUSFLOW_PORT` | `8080` | Port on the host for the web app |
 | `FOCUSFLOW_DOMAIN` | — | Domain for the `https` profile |
+| `FOCUSFLOW_USER` / `FOCUSFLOW_PASSWORD` | — | The sync account to create on first start (8+ character password). Ignored once the account exists. |
 | `FOCUSFLOW_ALLOWED_ORIGINS` | empty | Other web origins allowed to call the sync server, if you also use a FocusFlow web app hosted elsewhere. The bundled app doesn't need it. |
 
 Inside the `web` container, `FOCUSFLOW_SYNC_UPSTREAM` (default `http://sync:8787`) sets where `/v1/` goes, and `FOCUSFLOW_RESOLVER` (default `127.0.0.11`, Docker's DNS) sets how that name is looked up.
@@ -58,6 +64,14 @@ Inside the `web` container, `FOCUSFLOW_SYNC_UPSTREAM` (default `http://sync:8787
 The sync server runs with `TRUST_PROXY=1` in compose, so failed sign-ins are rate-limited per real client and not per proxy. nginx works out the client's address from `X-Forwarded-For` only when the request comes from a private network (another proxy in front of it).
 
 ## Accounts
+
+In the app, **Sync → Account** (FocusFlow server only) lets you:
+- see which devices are signed in, and sign any of them out;
+- change your account password, optionally signing out your other devices.
+
+The account password is only for signing in to the server. Your **sync passphrase**, which encrypts your data, is separate and is changed under **Change passphrase…**.
+
+For other accounts, or if you've forgotten the password, use the server's commands:
 
 ```bash
 docker compose exec sync node server.mjs add-user alex

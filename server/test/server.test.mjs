@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -123,6 +123,62 @@ test('CORS: allowed origins get headers and preflight works; others get none', a
   const other = await fetch(`${base}/v1/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(other.headers.get('access-control-allow-origin'), null);
 });
+
+test('account: devices list (no tokens exposed), signing one out, and changing the password', async () => {
+  await app.store.addUser('dana', 'dana-password');
+  const phone = await tokenFor('dana', 'dana-password');
+  const laptopRes = await login('dana', 'dana-password', 'Laptop');
+  const laptop = (await laptopRes.json()).token;
+
+  const acct = await (await authed(laptop, '/v1/account')).json();
+  assert.equal(acct.username, 'dana');
+  assert.equal(acct.devices.length, 2);
+  assert.deepEqual(acct.devices.map((d) => d.current).sort(), [false, true]);
+  assert.ok(acct.devices.every((d) => /^[0-9a-f]{16}$/.test(d.id) && d.createdAt));
+  assert.ok(!JSON.stringify(acct).includes(phone) && !JSON.stringify(acct).includes(laptop));
+  assert.equal(acct.devices.find((d) => d.current).name, 'Laptop');
+
+  // Sign out the phone from the laptop.
+  const phoneId = acct.devices.find((d) => !d.current).id;
+  assert.equal((await authed(laptop, `/v1/account/devices/${phoneId}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await authed(phone, '/v1/account')).status, 401);
+  assert.equal((await authed(laptop, `/v1/account/devices/${phoneId}`, { method: 'DELETE' })).status, 404);
+  assert.equal((await authed(laptop, '/v1/account/devices/nothex', { method: 'DELETE' })).status, 400);
+  // Another account's devices can't be touched.
+  const alice = await tokenFor('alice', 'alice-password');
+  const aliceId = (await (await authed(alice, '/v1/account')).json()).devices.find((d) => d.current).id;
+  assert.equal((await authed(laptop, `/v1/account/devices/${aliceId}`, { method: 'DELETE' })).status, 404);
+
+  // Change the password: the current one is required; the new one must be long enough.
+  const change = (body) => authed(laptop, '/v1/account/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await change({ current: 'wrong', password: 'new-password-1' })).status, 403);
+  assert.equal((await change({ current: 'dana-password', password: 'short' })).status, 400);
+  const tablet = await tokenFor('dana', 'dana-password');
+  const ok = await change({ current: 'dana-password', password: 'new-password-1', signOutOthers: true });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).signedOut, 1);
+  assert.equal((await authed(tablet, '/v1/account')).status, 401);
+  assert.equal((await authed(laptop, '/v1/account')).status, 200);
+  assert.equal((await login('dana', 'dana-password')).status, 401);
+  assert.equal((await login('dana', 'new-password-1')).status, 200);
+});
+
+test('initial account from the environment: created once, never overwritten', async () => {
+  const { initialUserFromEnv, Store } = await import('../server.mjs');
+  assert.equal(await initialUserFromEnv({}), null);
+  await assert.rejects(initialUserFromEnv({ INITIAL_USER: 'erin' }), /INITIAL_PASSWORD/);
+  const file = join(dir, 'pw.txt');
+  await writeFile(file, 'from-a-secret-file\n');
+  assert.deepEqual(await initialUserFromEnv({ INITIAL_USER: 'erin', INITIAL_PASSWORD_FILE: file }), { name: 'erin', password: 'from-a-secret-file' });
+
+  const store = new Store(dir);
+  assert.equal(await store.ensureInitialUser('erin', 'erin-password-1'), 'created');
+  assert.equal(await store.ensureInitialUser('erin', 'a-different-pw'), 'exists');
+  assert.ok(await store.checkPassword('erin', 'erin-password-1'));
+  assert.ok(!(await store.checkPassword('erin', 'a-different-pw')));
+  await assert.rejects(store.ensureInitialUser('frank', 'short'), /at least 8/);
+});
+
 
 test('repeated failed sign-ins are rate limited', async () => {
   let last;

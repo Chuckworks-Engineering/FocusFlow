@@ -9,7 +9,7 @@ import * as ops from '../../domain/ops';
 import { applyRemoteChanges, initSyncMeta, recordLocalChanges, type SyncMeta } from '../../domain/sync/replica';
 import { type Database, emptyDatabase } from '../../domain/types';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce } from '../engine';
-import { FocusFlowServerTransport, serverLogin } from '../serverClient';
+import { FocusFlowServerTransport, ServerAccount, serverLogin } from '../serverClient';
 import { SyncError } from '../transport';
 
 const ITER = 1000;
@@ -120,5 +120,31 @@ describe('FocusFlow sync server', () => {
     const err = await t.init().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SyncError);
     expect((err as SyncError).message).toMatch(/no longer valid/);
+  });
+});
+
+describe('account management from the app', () => {
+  it('lists devices, signs one out, and changes the password', async () => {
+    await app.store.addUser('kim', 'kim-password');
+    const laptopToken = await serverLogin(url, 'kim', 'kim-password', 'Laptop');
+    const phoneToken = await serverLogin(url, 'kim', 'kim-password', 'Pixel 9');
+    const laptop = new ServerAccount(url, laptopToken);
+
+    const info = await laptop.info();
+    expect(info.username).toBe('kim');
+    expect(info.devices.map((d) => `${d.name}:${d.current}`).sort()).toEqual(['Laptop:true', 'Pixel 9:false']);
+
+    await laptop.signOutDevice(info.devices.find((d) => !d.current)!.id);
+    await expect(new ServerAccount(url, phoneToken).info()).rejects.toThrow(/no longer valid/);
+
+    await expect(laptop.changePassword('nope', 'kim-password-2', false)).rejects.toThrow('The current password is wrong.');
+    await expect(laptop.changePassword('kim-password', 'short', false)).rejects.toThrow(/at least 8/);
+    const tablet = await serverLogin(url, 'kim', 'kim-password', 'Tablet');
+    expect(await laptop.changePassword('kim-password', 'kim-password-2', true)).toBe(1);
+    await expect(new FocusFlowServerTransport(url, tablet).init()).rejects.toThrow(/no longer valid/);
+    await expect(serverLogin(url, 'kim', 'kim-password', 'x')).rejects.toThrow('Wrong username or password.');
+    expect(await serverLogin(url, 'kim', 'kim-password-2', 'x')).toBeTruthy();
+    // This device stays signed in.
+    expect((await laptop.info()).username).toBe('kim');
   });
 });

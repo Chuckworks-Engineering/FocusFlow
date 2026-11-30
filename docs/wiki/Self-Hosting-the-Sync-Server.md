@@ -8,11 +8,13 @@ One `compose.yaml` runs the FocusFlow **web app** and the **sync server** togeth
 
 ```bash
 curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+printf 'FOCUSFLOW_USER=alex\nFOCUSFLOW_PASSWORD=choose-a-long-password\n' > .env
 docker compose up -d
-docker compose exec sync node server.mjs add-user alex
 ```
 
-Open `http://<host>:8080`. In **Sync → FocusFlow server**, enter the same address you open FocusFlow at, on the web and on Android.
+The account in `.env` is created the first time the server starts. Open `http://<host>:8080`. In **Sync → FocusFlow server**, enter the same address you open FocusFlow at, with that account, on the web and on Android.
+
+- **Account:** once you're syncing, **Sync → Account** shows your signed-in devices (sign out any of them) and lets you change the account password. This is the sign-in password, not the sync passphrase that encrypts your data.
 
 - **HTTPS is needed in the browser** (except on `localhost`) for sync's encryption. Add it with the bundled Caddy service (`FOCUSFLOW_DOMAIN=tasks.example.com docker compose --profile https up -d`) or your own reverse proxy in front of port 8080.
 - **Updating:** `docker compose pull && docker compose up -d`.

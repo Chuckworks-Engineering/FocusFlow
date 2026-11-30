@@ -16,6 +16,9 @@
  *   ALLOWED_ORIGINS=*   comma-separated origins allowed to call the API from a
  *                       browser (e.g. https://focusflow.example.com), or *
  *   MAX_BODY_BYTES=20971520
+ *   INITIAL_USER=alex   create this account on start if it doesn't exist yet, with
+ *   INITIAL_PASSWORD=…  this password (or INITIAL_PASSWORD_FILE=/run/secrets/…).
+ *                       An existing account is never changed.
  *   TRUST_PROXY=1       behind a reverse proxy (e.g. the web container's nginx):
  *                       take the client address from the last X-Forwarded-For
  *                       entry, so failed sign-ins are limited per real client
@@ -46,6 +49,8 @@ export function config(env = process.env) {
 
 // ------------------------------------------------------------------ account store
 
+const LAST_SEEN_EVERY_MS = 60 * 60 * 1000;
+const DEVICE_ID_LENGTH = 16;
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 
 export class Store {
@@ -141,8 +146,58 @@ export class Store {
 
   async userForToken(token) {
     if (!token) return null;
-    const t = (await this.load()).tokens[sha256(token)];
-    return t?.user ?? null;
+    const key = sha256(token);
+    const t = (await this.load()).tokens[key];
+    if (!t) return null;
+    // "Last used", at most hourly, so requests don't rewrite accounts.json every time.
+    const now = Date.now();
+    if (!t.lastSeenAt || now - Date.parse(t.lastSeenAt) > LAST_SEEN_EVERY_MS) {
+      await this.update((d) => {
+        if (d.tokens[key]) d.tokens[key].lastSeenAt = new Date(now).toISOString();
+      });
+    }
+    return t.user;
+  }
+
+  /** The devices signed in to an account (newest first). `id` is a prefix of the token's hash, never the token. */
+  async devicesOf(name, currentToken) {
+    const current = currentToken ? sha256(currentToken) : null;
+    return Object.entries((await this.load()).tokens)
+      .filter(([, t]) => t.user === name)
+      .map(([k, t]) => ({ id: k.slice(0, DEVICE_ID_LENGTH), name: t.device, createdAt: t.createdAt, lastSeenAt: t.lastSeenAt ?? null, current: k === current }))
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  }
+
+  /** Signs out one device of an account by its id. Returns whether it existed. */
+  async revokeDevice(name, id) {
+    return this.update((d) => {
+      const key = Object.keys(d.tokens).find((k) => k.slice(0, DEVICE_ID_LENGTH) === id && d.tokens[k].user === name);
+      if (!key) return false;
+      delete d.tokens[key];
+      return true;
+    });
+  }
+
+  /** Signs out every device of an account except the one using `keepToken`. Returns how many. */
+  async revokeOtherDevices(name, keepToken) {
+    const keep = sha256(keepToken);
+    return this.update((d) => {
+      let n = 0;
+      for (const [k, t] of Object.entries(d.tokens)) {
+        if (t.user !== name || k === keep) continue;
+        delete d.tokens[k];
+        n++;
+      }
+      return n;
+    });
+  }
+
+  /** Creates the account from INITIAL_USER / INITIAL_PASSWORD if it doesn't exist. Returns 'created', 'exists' or 'skipped'. */
+  async ensureInitialUser(name, password) {
+    if (!name) return 'skipped';
+    if ((await this.load()).users[name]) return 'exists';
+    await this.addUser(name, password);
+    return 'created';
   }
 
   async revokeToken(token) {
@@ -267,6 +322,34 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
       if (!user) return send(res, 401, { error: 'Not signed in' });
 
       if (path === '/v1/me') return send(res, 200, { username: user });
+      if (path === '/v1/account' && req.method === 'GET') {
+        return send(res, 200, { username: user, devices: await store.devicesOf(user, token) });
+      }
+      if (path === '/v1/account/password' && req.method === 'POST') {
+        const who = clientAddress(req, trustProxy);
+        if (limiter.blocked(who)) return send(res, 429, { error: 'Too many failed attempts. Try again later.' });
+        let body;
+        try {
+          body = JSON.parse(await readBody(req, 10_000));
+        } catch {
+          return send(res, 400, { error: 'Bad request' });
+        }
+        if (!(await store.checkPassword(user, body.current))) {
+          limiter.fail(who);
+          return send(res, 403, { error: 'The current password is wrong' });
+        }
+        limiter.reset(who);
+        const next = String(body.password ?? '');
+        if (next.length < 8) return send(res, 400, { error: 'Use a password of at least 8 characters' });
+        await store.setPassword(user, next);
+        const signedOut = body.signOutOthers ? await store.revokeOtherDevices(user, token) : 0;
+        return send(res, 200, { ok: true, signedOut });
+      }
+      if (path.startsWith('/v1/account/devices/') && req.method === 'DELETE') {
+        const id = decodeURIComponent(path.slice('/v1/account/devices/'.length));
+        if (!/^[0-9a-f]{16}$/.test(id)) return send(res, 400, { error: 'Bad device id' });
+        return (await store.revokeDevice(user, id)) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such device' });
+      }
       if (path === '/v1/logout' && req.method === 'POST') {
         await store.revokeToken(token);
         return send(res, 200, { ok: true });
@@ -340,6 +423,16 @@ async function readPassword() {
   return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8').replace(/\r?\n$/, '');
 }
 
+/** INITIAL_USER with INITIAL_PASSWORD or INITIAL_PASSWORD_FILE, or null when INITIAL_USER is unset. */
+export async function initialUserFromEnv(env = process.env) {
+  const name = (env.INITIAL_USER ?? '').trim();
+  if (!name) return null;
+  let password = env.INITIAL_PASSWORD ?? '';
+  if (!password && env.INITIAL_PASSWORD_FILE) password = (await readFile(env.INITIAL_PASSWORD_FILE, 'utf8')).replace(/\r?\n$/, '');
+  if (!password) throw new Error('INITIAL_USER is set, but INITIAL_PASSWORD (or INITIAL_PASSWORD_FILE) is empty.');
+  return { name, password };
+}
+
 async function main(argv) {
   const cfg = config();
   const [cmd = 'serve', name] = argv;
@@ -350,6 +443,11 @@ async function main(argv) {
   switch (cmd) {
     case 'serve': {
       await mkdir(cfg.dataDir, { recursive: true });
+      const initial = await initialUserFromEnv();
+      if (initial) {
+        const outcome = await store.ensureInitialUser(initial.name, initial.password);
+        console.log(outcome === 'created' ? `Created account ${initial.name} (INITIAL_USER).` : `Account ${initial.name} already exists; INITIAL_PASSWORD is ignored.`);
+      }
       const { server } = createApp(cfg);
       server.listen(cfg.port, cfg.host, () => console.log(`FocusFlow sync server on http://${cfg.host}:${cfg.port} (data: ${cfg.dataDir})`));
       break;
