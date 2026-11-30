@@ -15,7 +15,13 @@ Browsers only let a web page talk to another server if that server allows it (**
 - use the [FocusFlow sync server](Self-Hosting-the-Sync-Server), which handles this itself;
 - use the Android app, which isn't affected.
 
+### The Android app can't reach my server, but Chrome on the phone can
+The usual reason is a certificate from your own certificate authority (a home-lab CA, or Caddy's internal CA). The current version trusts CAs you installed on the phone (Settings → Security → Encryption & credentials → Install a certificate → CA certificate), like Chrome does. Versions up to 2.3.0 didn't, so update the app. Also check:
+- the address starts with `https://` (Android blocks `http://` in apps);
+- the phone can resolve the name: if you use **Private DNS** in Android's network settings, it may bypass your home DNS server.
+
 ### "That passphrase doesn't unlock this sync folder"
+
 Check the passphrase (it's case-sensitive), or use **Use the recovery key instead**.
 
 ### "Couldn't decrypt …"

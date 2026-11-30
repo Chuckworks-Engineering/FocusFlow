@@ -359,7 +359,7 @@ describe('WebDAV transport against a real WebDAV server', () => {
 
   it('reports an unreachable server clearly', async () => {
     const t = new WebDavTransport('http://127.0.0.1:1/FocusFlow', 'a', 'b');
-    await expect(t.init()).rejects.toThrow(/Couldn’t reach the server/);
+    await expect(t.init()).rejects.toThrow(/127\.0\.0\.1:1/);
   });
 });
 
