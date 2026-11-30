@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.4.0 — 2026-11-30
 
 ### Fixed
 - **Android: servers with your own certificate.** The app now trusts certificate authorities you installed on the phone (as Chrome does), so a self-hosted sync server or WebDAV with a home-lab CA works. Plain `http://` stays blocked.
