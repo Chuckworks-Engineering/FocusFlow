@@ -56,7 +56,24 @@ export type Row =
   | { kind: 'task'; key: string; taskId: ID; depth: number; showProject: boolean }
   | { kind: 'project'; key: string; projectId: ID; depth: number }
   | { kind: 'folder'; key: string; folderId: ID; depth: number }
-  | { kind: 'tag'; key: string; tagId: ID | null; depth: number };
+  | { kind: 'tag'; key: string; tagId: ID | null; depth: number }
+  /** A foldable heading in the All Actions tree: the Inbox, Someday, a folder or a project. */
+  | {
+      kind: 'group';
+      key: string;
+      depth: number;
+      group: 'inbox' | 'someday' | 'folder' | 'project';
+      /** The folder's or project's id; null for the Inbox and Someday. */
+      id: ID | null;
+      label: string;
+      /** Actions listed inside it (with the current filter), including in sub-folders. */
+      count: number;
+      /** Whether it has anything to unfold. */
+      hasChildren: boolean;
+      collapsed: boolean;
+      /** e.g. "On Hold" for a project. */
+      note?: string;
+    };
 
 export interface Section {
   key: string;
@@ -161,6 +178,100 @@ export function inboxSections(index: Index, filter: ViewFilter, collapsed: Set<I
 }
 
 // -------------------------------------------------------------- projects
+
+/** Collapse id of a tree heading (kept with the sidebar's folds, so it's remembered). */
+export const treeCollapseId = (rowKey: string) => `tree:${rowKey}`;
+
+/**
+ * All Actions as one nested list: the Inbox, Someday, then folders → projects →
+ * actions → sub-actions in library order. Headings fold (`collapsed` holds
+ * `treeCollapseId(key)` for folded headings and task ids for folded action groups).
+ * With a query, only matching actions (and the headings above them) are listed,
+ * unfolded.
+ */
+export function allActionsTree(index: Index, filter: ViewFilter, collapsed: Set<string>, query = ''): Section[] {
+  const q = query.trim();
+  const tasksFor = (roots: Task[], depth: number) => outlineRows(index, roots, filter, collapsed, depth, false, q ? matchingWithAncestors(index, roots, q) : undefined);
+  // Unfolded task counts per heading (sub-actions included; groups don't count as actions).
+  const countIn = (roots: Task[]) => {
+    const only = q ? matchingWithAncestors(index, roots, q) : undefined;
+    let n = 0;
+    const walk = (ts: Task[]) => {
+      for (const t of ts) {
+        if (only && !only.has(t.id)) continue;
+        if (!passesFilter(index, t, filter)) continue;
+        if (!index.status(t.id).isGroup) n++;
+        walk(index.childrenOfTask.get(t.id) ?? []);
+      }
+    };
+    walk(roots);
+    return n;
+  };
+  const isFolded = (key: string) => !q && collapsed.has(treeCollapseId(key));
+  const rows: Row[] = [];
+
+  const loose = (group: 'inbox' | 'someday', label: string, roots: Task[]) => {
+    const count = countIn(roots);
+    if (!count && (q || group === 'someday')) return;
+    const key = `g:${group}`;
+    const folded = isFolded(key);
+    rows.push({ kind: 'group', key, depth: 0, group, id: null, label, count, hasChildren: count > 0, collapsed: folded });
+    if (!folded) rows.push(...tasksFor(roots, 1));
+  };
+  loose('inbox', 'Inbox', index.inboxRoots);
+  loose('someday', 'Someday (no project)', index.somedayRoots);
+
+  // Folders and projects, then drop empty ones (with a query) and fold.
+  const STATUS: Partial<Record<Project['status'], string>> = { onHold: 'On Hold', completed: 'Completed', dropped: 'Dropped' };
+  type Node = { row: Extract<Row, { kind: 'group' }>; tasks: Task[] };
+  const nodes: Node[] = [];
+  for (const lr of libraryRows(index, filter)) {
+    if (lr.kind === 'folder') {
+      const f = index.db.folders[lr.folderId];
+      nodes.push({ row: { kind: 'group', key: `f:${f.id}`, depth: lr.depth, group: 'folder', id: f.id, label: f.title || 'Untitled Folder', count: 0, hasChildren: false, collapsed: false }, tasks: [] });
+    } else if (lr.kind === 'project') {
+      const p = index.db.projects[lr.projectId];
+      const roots = index.rootsOfProject.get(p.id) ?? [];
+      const count = countIn(roots);
+      nodes.push({
+        row: { kind: 'group', key: `p:${p.id}`, depth: lr.depth, group: 'project', id: p.id, label: p.title || 'Untitled Project', count, hasChildren: count > 0, collapsed: false, note: STATUS[p.status] },
+        tasks: roots,
+      });
+    }
+  }
+  // Folder totals and "has anything inside", from the bottom up.
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i].row;
+    if (n.group !== 'folder') continue;
+    let count = 0;
+    let children = false;
+    for (let j = i + 1; j < nodes.length && nodes[j].row.depth > n.depth; j++) {
+      if (nodes[j].row.depth !== n.depth + 1) continue;
+      count += nodes[j].row.count;
+      children = true;
+    }
+    n.count = count;
+    n.hasChildren = children;
+  }
+  let skipBelow: number | null = null;
+  for (const node of nodes) {
+    const row = node.row;
+    if (skipBelow !== null && row.depth > skipBelow) continue;
+    skipBelow = null;
+    if (q && row.count === 0) {
+      skipBelow = row.depth;
+      continue;
+    }
+    row.collapsed = row.hasChildren && isFolded(row.key);
+    rows.push(row);
+    if (row.collapsed) {
+      skipBelow = row.depth;
+      continue;
+    }
+    if (row.group === 'project') rows.push(...tasksFor(node.tasks, row.depth + 1));
+  }
+  return rows.length ? [{ key: 'tree', title: null, rows }] : [];
+}
 
 /** The library tree: folders and projects (no tasks). */
 export function libraryRows(index: Index, filter: ViewFilter): Row[] {

@@ -42,6 +42,8 @@ export interface UIState {
   swipe: SwipeSettings;
   /** Calendar events in Forecast (per device). */
   calendar: CalendarSettings;
+  /** All Actions as one nested tree instead of a section per project (per device). */
+  allTree: boolean;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -93,10 +95,13 @@ interface Store extends UIState {
   select(taskId: ID | null): void;
   selectProject(projectId: ID | null): void;
   toggleCollapsed(id: ID): void;
+  /** Folds (or unfolds) several items at once. */
+  setCollapsedMany(ids: string[], collapsed: boolean): void;
   setFilter(p: PerspectiveId, f: ViewFilter): void;
   setSort(p: PerspectiveId, sort: ListSort): void;
   setSwipe(swipe: SwipeSettings): void;
   setCalendar(calendar: CalendarSettings): void;
+  setAllTree(on: boolean): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -139,13 +144,14 @@ interface Prefs {
   sorts?: UIState['sorts'];
   swipe?: unknown;
   calendar?: unknown;
+  allTree?: boolean;
   inboxBannerDismissedAt?: number | null;
   /** Collapsed sidebar sections and library folders (ids with a "section:" or "folder:" prefix). */
   navCollapsed?: string[];
 }
 
 /** Collapsed ids that are remembered across launches: sidebar sections and folders, not actions. */
-const isNavCollapseId = (id: string) => id.startsWith('section:') || id.startsWith('folder:');
+const isNavCollapseId = (id: string) => id.startsWith('section:') || id.startsWith('folder:') || id.startsWith('tree:');
 
 /** The action (non-nav) collapse ids, kept as they are when preferences load. */
 function navOnly(collapsed: Record<string, true>, nav: boolean): Record<string, true> {
@@ -165,6 +171,7 @@ async function loadPrefs(): Promise<Prefs> {
       sorts: p.sorts && typeof p.sorts === 'object' ? p.sorts : {},
       swipe: normalizeSwipe(p.swipe),
       calendar: normalizeCalendarSettings(p.calendar),
+      allTree: p.allTree === true,
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
       navCollapsed: Array.isArray(p.navCollapsed) ? p.navCollapsed.filter((x): x is string => typeof x === 'string' && isNavCollapseId(x)) : [],
     };
@@ -174,9 +181,9 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, sorts, swipe, calendar, inboxBannerDismissedAt, collapsed } = useStore.getState();
+  const { focus, filters, sorts, swipe, calendar, allTree, inboxBannerDismissedAt, collapsed } = useStore.getState();
   const navCollapsed = Object.keys(collapsed).filter(isNavCollapseId);
-  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, calendar, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, calendar, allTree, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -240,6 +247,7 @@ export const useStore = create<Store>((set, get) => ({
   sorts: {},
   swipe: DEFAULT_SWIPE,
   calendar: DEFAULT_CALENDAR,
+  allTree: false,
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -271,7 +279,7 @@ export const useStore = create<Store>((set, get) => ({
     const own = withOwnDevice(db, sync);
     db = own.db;
     sync = own.sync!;
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), allTree: prefs.allTree === true, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
   },
 
@@ -386,6 +394,18 @@ export const useStore = create<Store>((set, get) => ({
     if (isNavCollapseId(id)) savePrefs();
   },
 
+  setCollapsedMany(ids, on) {
+    set((s) => {
+      const collapsed = { ...s.collapsed };
+      for (const id of ids) {
+        if (on) collapsed[id] = true;
+        else delete collapsed[id];
+      }
+      return { collapsed };
+    });
+    if (ids.some(isNavCollapseId)) savePrefs();
+  },
+
   setFilter(p, f) {
     set((s) => ({ filters: { ...s.filters, [p]: f } }));
     savePrefs();
@@ -403,6 +423,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setCalendar(calendar) {
     set({ calendar: normalizeCalendarSettings(calendar) });
+    savePrefs();
+  },
+
+  setAllTree(on) {
+    set({ allTree: on });
     savePrefs();
   },
 

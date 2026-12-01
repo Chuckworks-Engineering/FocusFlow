@@ -55,7 +55,7 @@ export const VIEW_HELP = {
   },
   all: {
     title: 'All Actions',
-    body: 'Every action in one place: the Inbox first, then each project (including ones on hold, completed or dropped), with sub-actions under their parents. Use it to find an action that ended up in the wrong place: type in the filter box, or switch to All to include completed and dropped actions. Open an action to move it.',
+    body: 'Every action in one place: the Inbox first, then each project (including ones on hold, completed or dropped), with sub-actions under their parents. Use it to find an action that ended up in the wrong place: type in the filter box, or switch to All to include completed and dropped actions. Open an action to move it. Tree shows the same as one nested list of folders, projects and actions that you can fold.',
     link: `${WIKI}/Perspectives#built-in-perspectives`,
   },
   review: {

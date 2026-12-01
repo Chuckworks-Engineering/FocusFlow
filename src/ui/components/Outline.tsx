@@ -19,6 +19,7 @@ import { setVisibleOrder } from '../../store/visibleOrder';
 import { SwipeableProjectRow } from './SwipeableProjectRow';
 import { SwipeableTaskRow } from './SwipeableTaskRow';
 import { TaskRow } from './TaskRow';
+import { TreeGroupRow, TreeGuides } from './TreeRows';
 
 export function RowView({ index, row }: { index: Index; row: Row }) {
   switch (row.kind) {
@@ -44,6 +45,8 @@ export function RowView({ index, row }: { index: Index; row: Row }) {
       return <FolderRow index={index} folderId={row.folderId} depth={row.depth} />;
     case 'tag':
       return <TagRow index={index} tagId={row.tagId} depth={row.depth} />;
+    case 'group':
+      return <TreeGroupRow index={index} row={row} />;
   }
 }
 
@@ -126,6 +129,7 @@ export function Outline({
   add,
   reorder,
   sectionExtra,
+  guides,
 }: {
   index: Index;
   sections: Section[];
@@ -138,6 +142,8 @@ export function Outline({
   reorder?: { projectId: ID | null };
   /** Extra content under a section's title (Forecast: calendar events). */
   sectionExtra?: (s: Section) => ReactElement | null;
+  /** Draw indent guide lines (the All Actions tree). */
+  guides?: boolean;
 }) {
   const t = useTheme();
   const selecting = useStore((s) => s.selecting);
@@ -243,7 +249,13 @@ export function Outline({
             ]}
           >
             <DragRow itemKey={item.key}>
-              <RowView index={index} row={item} />
+              {guides ? (
+                <TreeGuides depth={item.depth}>
+                  <RowView index={index} row={item} />
+                </TreeGuides>
+              ) : (
+                <RowView index={index} row={item} />
+              )}
             </DragRow>
           </View>
         );
