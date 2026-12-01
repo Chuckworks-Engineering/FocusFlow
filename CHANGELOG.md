@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.5.0 — 2026-12-01
 
 ### Added
 - **All Actions as a tree:** a **Sections / Tree** switch shows everything as one nested list (Inbox, Someday, folders → sub-folders → projects → actions → sub-actions) with action counts, indent guides and foldable headings, plus Fold all / Unfold all. The filter box still works and unfolds matching branches. The choice and the folds are remembered on each device.
