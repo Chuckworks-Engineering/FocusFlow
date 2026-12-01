@@ -4,6 +4,9 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Added
+- **All Actions as a tree:** a **Sections / Tree** switch shows everything as one nested list (Inbox, Someday, folders → sub-folders → projects → actions → sub-actions) with action counts, indent guides and foldable headings, plus Fold all / Unfold all. The filter box still works and unfolds matching branches. The choice and the folds are remembered on each device.
+
 ### Changed
 - **Offline is not an error:** when the sync server can't be reached (for example a home server while you're away), Sync shows a neutral **Offline – will sync when the server is reachable** instead of a red "Failed", and keeps your changes for the next sync. Real problems (a wrong password, a full server) are still shown in red.
 - **Sync gives up on a silent server after about 25 seconds** (longer for large attachment uploads), instead of waiting for the system's own timeout.
