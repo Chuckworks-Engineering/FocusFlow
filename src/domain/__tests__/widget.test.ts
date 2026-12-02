@@ -52,7 +52,28 @@ describe('Today widget data', () => {
   it('an empty day gives no items; the date is the local day', () => {
     const data = widgetData(buildIndex(emptyDatabase(), NOW), 'myapp');
     const empty = { count: 0, overdue: false, items: [] };
-    expect(data).toEqual({ v: 2, scheme: 'myapp', date: '2026-11-27', today: empty, inbox: empty });
+    expect(data).toEqual({ v: 2, scheme: 'myapp', date: '2026-11-27', today: empty, inbox: empty, someday: empty });
     expect(localDateKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+
+  it('the Someday list: remaining actions tagged Someday (any project), with project and due date', () => {
+    let db: Database = emptyDatabase();
+    let p: ID, someday: ID, maybe: ID, done: ID;
+    [db, p] = ops.createProject(db, { title: 'Garden' }, NOW);
+    [db, someday] = ops.createTag(db, 'Someday', null, NOW);
+    [db, maybe] = ops.createTag(db, 'Maybe', someday, NOW);
+    [db] = ops.createTask(db, { title: 'Learn the cello', tagIds: [someday] }, NOW);
+    [db] = ops.createTask(db, { title: 'Build a pond', projectId: p, tagIds: [maybe], dueDate: at(3, 9) }, NOW);
+    [db] = ops.createTask(db, { title: 'Not parked', projectId: p }, NOW);
+    [db, done] = ops.createTask(db, { title: 'Done already', tagIds: [someday] }, NOW);
+    db = ops.completeTask(db, done, NOW);
+    const data = widgetData(buildIndex(db, NOW));
+    expect(data.someday.count).toBe(2);
+    expect(data.someday.items.map((i) => [i.title, i.detail]).sort()).toEqual([
+      ['Build a pond', 'Garden · Due Monday 9 AM'],
+      ['Learn the cello', 'No project'],
+    ]);
+    // Without any Someday tag, the list is simply empty.
+    expect(widgetData(buildIndex(emptyDatabase(), NOW)).someday).toEqual({ count: 0, overdue: false, items: [] });
   });
 });

@@ -74,7 +74,7 @@ Long-press the FocusFlow icon for **New action** (opens Quick Entry), **Inbox**,
 
 Long-press an empty spot on your home screen, choose **Widgets**, and drag **FocusFlow** onto it. It shows either [Today](Perspectives#built-in-perspectives) or your **Inbox**: the first five actions, each with why it's there (overdue, due, starting or flagged in Today; due date, flag and tags in the Inbox), and how many there are (red when something is overdue).
 
-- The tabs at the top switch between **Today** and **Inbox** right there on the home screen. Each widget remembers its own choice, so you can place one of each.
+- The tabs at the top switch between **Today**, **Inbox** and **Someday** (actions tagged Someday) right there on the home screen. Tap the selected tab again to open that list in the app. Each widget remembers its own choice, so you can place one of each. On a very narrow widget the last tab's label is shortened.
 - Tap the selected tab to open that list in FocusFlow, an action to open it, or **+** to add one with Quick Entry.
 - Tap the **circle** next to an action to complete it. It disappears from the widget straight away; FocusFlow records the completion (and syncs it) the next time you open the app, with an Undo.
 - The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.

@@ -1,12 +1,12 @@
 /**
- * What the Android home screen widget shows: Today or the Inbox (each widget
- * switches between them itself), each as a count and the first few actions
+ * What the Android home screen widget shows: Today, the Inbox or Someday (each
+ * widget switches between them itself), each as a count and the first few actions
  * with a short detail line. Computed by the app and handed to the native
  * widget as JSON (it can't run app code itself), both lists at once so the
  * switch needs no app.
  */
 import { formatRelative, formatTime, fromISO } from './dates';
-import { todaySections } from './perspectives';
+import { somedaySections, todaySections } from './perspectives';
 import type { Index } from './status';
 import type { ID } from './types';
 
@@ -35,10 +35,19 @@ export interface WidgetData {
   date: string;
   today: WidgetList;
   inbox: WidgetList;
+  /** Actions tagged Someday (projects on hold aren't listed: widget rows are actions). Older widgets ignore it. */
+  someday: WidgetList;
 }
 
 export function widgetData(index: Index, scheme = 'focusflow', max = WIDGET_MAX_ITEMS): WidgetData {
-  return { v: 2, scheme, date: localDateKey(index.now), today: todayWidgetList(index, max), inbox: inboxWidgetList(index, max) };
+  return {
+    v: 2,
+    scheme,
+    date: localDateKey(index.now),
+    today: todayWidgetList(index, max),
+    inbox: inboxWidgetList(index, max),
+    someday: somedayWidgetList(index, max),
+  };
 }
 
 export function localDateKey(d: Date): string {
@@ -91,4 +100,19 @@ export function inboxWidgetList(index: Index, max = WIDGET_MAX_ITEMS): WidgetLis
     return { id: t.id, title: t.title || 'Untitled action', detail: parts.join(' · '), overdue: s.overdue };
   });
   return { count: remaining.length, overdue: remaining.some((t) => index.status(t.id).overdue), items };
+}
+
+/** Remaining actions tagged Someday, in the Someday view's order, with their project (or "No project") and due date. */
+export function somedayWidgetList(index: Index, max = WIDGET_MAX_ITEMS): WidgetList {
+  const now = index.now;
+  const section = somedaySections(index).find((sec) => sec.key === 'actions');
+  const tasks = (section?.rows ?? []).flatMap((r) => (r.kind === 'task' ? [index.db.tasks[r.taskId]] : [])).filter(Boolean);
+  const items: WidgetItem[] = tasks.slice(0, max).map((t) => {
+    const s = index.status(t.id);
+    const project = t.projectId ? index.db.projects[t.projectId]?.title : undefined;
+    const parts: string[] = [project || 'No project'];
+    if (s.effectiveDue) parts.push(s.overdue ? `Overdue · ${formatRelative(s.effectiveDue, now)}` : `Due ${formatRelative(s.effectiveDue, now)}`);
+    return { id: t.id, title: t.title || 'Untitled action', detail: parts.join(' · '), overdue: s.overdue };
+  });
+  return { count: tasks.length, overdue: tasks.some((t) => index.status(t.id).overdue), items };
 }

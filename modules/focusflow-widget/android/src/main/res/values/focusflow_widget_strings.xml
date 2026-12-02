@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="focusflow_widget_label">FocusFlow</string>
-  <string name="focusflow_widget_description">Today or your Inbox at a glance, with a button to add an action.</string>
+  <string name="focusflow_widget_description">Today, your Inbox or Someday at a glance, with a button to add an action.</string>
   <string name="focusflow_widget_title">Today</string>
   <string name="focusflow_widget_add">Add action</string>
   <string name="focusflow_widget_complete">Complete</string>
   <string name="focusflow_widget_empty">Nothing for today.</string>
   <string name="focusflow_widget_inbox">Inbox</string>
   <string name="focusflow_widget_inbox_empty">Your Inbox is empty.</string>
+  <string name="focusflow_widget_someday">Someday</string>
+  <string name="focusflow_widget_someday_empty">Nothing tagged Someday.</string>
   <string name="focusflow_widget_open">Open FocusFlow to bring this up to date.</string>
 </resources>

@@ -45,6 +45,21 @@
         android:text="@string/focusflow_widget_inbox"
         android:textColor="@color/focusflow_widget_text_secondary"
         android:textSize="15sp" />
+      <!-- Last tab: on a narrow widget it gets what's left and shortens with "…". -->
+      <TextView
+        android:id="@+id/focusflow_widget_tab_someday"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="10dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="5dp"
+        android:text="@string/focusflow_widget_someday"
+        android:textColor="@color/focusflow_widget_text_secondary"
+        android:textSize="15sp" />
     </LinearLayout>
     <ImageView
       android:id="@+id/focusflow_widget_add"
