@@ -11,6 +11,7 @@ import { CommitInput } from '../ui/components/Fields';
 import { Screen } from '../ui/components/Screen';
 import * as ops from '../domain/ops';
 import { useStore } from '../store/useStore';
+import { persistenceApplies, requestPersistentStorage } from '../store/persistence';
 import { Button, FieldLabel, noOutline, Segmented } from '../ui/primitives';
 import { font, radius, space, useTheme } from '../ui/theme';
 
@@ -102,6 +103,8 @@ function SetupForm({ onCreated }: { onCreated: (recoveryKey: string) => void }) 
     setError(null);
     try {
       const r = await setupSync({ kind, url, username, password, deviceName, mode, secret, useRecoveryKey, startFresh });
+      // Web: ask again now, after a click (Firefox only asks the user then); keeps the sync settings from being evicted.
+      if (persistenceApplies) void requestPersistentStorage();
       if (r.recoveryKey) onCreated(r.recoveryKey);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

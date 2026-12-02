@@ -20,7 +20,16 @@ The usual reason is a certificate from your own certificate authority (a home-la
 - the address starts with `https://` (Android blocks `http://` in apps);
 - the phone can resolve the name: if you use **Private DNS** in Android's network settings, it may bypass your home DNS server.
 
+### The web app forgot my data or sync settings
+A browser keeps each site's data separately per address, and may clear it:
+- **Use the same address every time.** `http://` and `https://`, an IP address and a name, or a different port are each a separate site with its own (empty) storage.
+- **"Clear site data when the browser closes"** (Firefox: Settings → Privacy → *Delete cookies and site data when Firefox is closed*; Chrome: *Clear cookies and site data when you close all windows*) wipes FocusFlow too. Add an exception for FocusFlow's address, and don't use a private window.
+- **Storage pressure:** browsers may evict a site's data to free up space. FocusFlow asks the browser to keep it; **Settings → Data** shows whether it does, with a button to ask again. Installing FocusFlow as an app (browser menu → Install) makes Chrome more likely to agree.
+
+With sync on, nothing is lost for good: join the existing sync again and your data comes back.
+
 ### "That passphrase doesn't unlock this sync folder"
+
 
 Check the passphrase (it's case-sensitive), or use **Use the recovery key instead**.
 

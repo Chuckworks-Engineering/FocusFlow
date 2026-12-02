@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- **Web: asks the browser to keep FocusFlow's data.** By default a browser may clear a site's storage (your actions and sync settings) to free up space. FocusFlow now asks for persistent storage when it starts and when you set up sync, and **Settings → Data** shows whether this browser keeps the data, with a button to ask again. It doesn't override a browser setting that clears site data on close, and each address (http/https, IP or name) has its own storage.
+
 ## 2.6.0 — 2026-12-02
 
 ### Added

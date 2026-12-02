@@ -12,6 +12,7 @@ import { sampleDatabase } from '../store/sample';
 import { CommitInput } from '../ui/components/Fields';
 import { RemindersSettings } from '../ui/components/RemindersSettings';
 import { CalendarSettingsSection } from '../ui/components/CalendarSettings';
+import { StoragePersistence } from '../ui/components/StoragePersistence';
 import { Screen } from '../ui/components/Screen';
 import { SHORTCUTS } from '../ui/components/Shortcuts';
 import { Button, Chip, FieldLabel, Segmented } from '../ui/primitives';
@@ -128,6 +129,7 @@ export default function SettingsScreen() {
             Your data is stored on this device ({Platform.OS === 'web' ? 'in this browser’s IndexedDB' : 'in app storage'})
             {syncOn ? ' and synced to your other devices.' : '. Sync is off, so export a backup regularly.'}
           </Text>
+          <StoragePersistence />
           <View style={styles.buttons}>
             <Button
               title={Platform.OS === 'web' ? 'Export backup (JSON)' : 'Export / share backup'}
