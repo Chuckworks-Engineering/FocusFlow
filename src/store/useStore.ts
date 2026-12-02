@@ -21,6 +21,7 @@ import { loadRaw, saveRaw } from './storage';
 import { PREFS_KEY, SYNC_KEY } from './storageKeys';
 import { getVisibleOrder } from './visibleOrder';
 import { DEFAULT_SWIPE, normalizeSwipe, type SwipeSettings } from '../domain/swipe';
+import { persistenceApplies, requestPersistentStorage } from './persistence';
 import { type CalendarSettings, DEFAULT_CALENDAR, normalizeCalendarSettings } from '../domain/calendarEvents';
 import { Platform } from 'react-native';
 import { defaultDeviceName } from '../ui/deviceName';
@@ -281,6 +282,8 @@ export const useStore = create<Store>((set, get) => ({
     sync = own.sync!;
     set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), allTree: prefs.allTree === true, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
+    // Web: ask the browser not to evict FocusFlow's storage (no-op elsewhere).
+    if (persistenceApplies) void requestPersistentStorage();
   },
 
   commit(fn) {
