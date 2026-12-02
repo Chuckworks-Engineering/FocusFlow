@@ -2,15 +2,17 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 2.7.0 — 2026-12-02
+
+### Added
+- **Someday tab in the Android widget**, next to Today and Inbox: the actions tagged Someday, with their project, ready to tick off. Tap it again to open Someday in the app. Needs the new APK; until the app has run once after updating, the tab shows as empty.
 
 ### Changed
 - **Web: asks the browser to keep FocusFlow's data.** By default a browser may clear a site's storage (your actions and sync settings) to free up space. FocusFlow now asks for persistent storage when it starts and when you set up sync, and **Settings → Data** shows whether this browser keeps the data, with a button to ask again. It doesn't override a browser setting that clears site data on close, and each address (http/https, IP or name) has its own storage.
 
 ## 2.6.0 — 2026-12-02
 
-### Added
-- **Someday tab in the Android widget**, next to Today and Inbox: the actions tagged Someday, with their project, ready to tick off. Tap it again to open Someday in the app. Needs the new APK; until the app has run once after updating, the tab shows as empty.
+No changes: the v2.6.0 tag was created on the 2.5.0 code, so 2.6.0 is the same as 2.5.0. The Someday widget tab planned for it is in 2.7.0.
 
 ## 2.5.0 — 2026-12-01
 
