@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Someday tab in the Android widget**, next to Today and Inbox: the actions tagged Someday, with their project, ready to tick off. Tap it again to open Someday in the app. Needs the new APK; until the app has run once after updating, the tab shows as empty.
+
 ## 2.5.0 — 2026-12-01
 
 ### Added

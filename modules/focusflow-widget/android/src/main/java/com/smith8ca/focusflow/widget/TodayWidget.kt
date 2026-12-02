@@ -20,7 +20,7 @@ import java.util.Locale
 
 /**
  * Draws the FocusFlow widget from the JSON the app last saved (see widgetData() in
- * src/domain/widget.ts): Today or the Inbox, chosen per widget with the tabs in its header.
+ * src/domain/widget.ts): Today, the Inbox or Someday, chosen per widget with the tabs in its header.
  * The widget can't run app code, so it only shows what it was given; when that's from an
  * earlier day it asks you to open the app instead of showing stale items.
  */
@@ -30,6 +30,8 @@ object TodayWidget {
   private const val MAX_ROWS = 5
   const val TODAY = "today"
   const val INBOX = "inbox"
+  const val SOMEDAY = "someday"
+  private val MODES = listOf(TODAY, INBOX, SOMEDAY)
 
   private val rowIds = intArrayOf(R.id.focusflow_widget_row0, R.id.focusflow_widget_row1, R.id.focusflow_widget_row2, R.id.focusflow_widget_row3, R.id.focusflow_widget_row4)
   private val titleIds = intArrayOf(R.id.focusflow_widget_row0_title, R.id.focusflow_widget_row1_title, R.id.focusflow_widget_row2_title, R.id.focusflow_widget_row3_title, R.id.focusflow_widget_row4_title)
@@ -82,7 +84,7 @@ object TodayWidget {
   /** The data without the given actions in either list (counts adjusted). */
   private fun withoutItems(data: JSONObject, ids: Set<String>): JSONObject {
     if (ids.isEmpty()) return data
-    for (name in listOf(TODAY, INBOX)) {
+    for (name in MODES) {
       val list = data.optJSONObject(name) ?: continue
       val items = list.optJSONArray("items") ?: continue
       val kept = org.json.JSONArray()
@@ -98,10 +100,17 @@ object TodayWidget {
   }
 
   /** Which list a widget shows (Today by default). */
-  fun mode(context: Context, widgetId: Int): String = if (prefs(context).getString("mode_$widgetId", TODAY) == INBOX) INBOX else TODAY
+  fun mode(context: Context, widgetId: Int): String = prefs(context).getString("mode_$widgetId", TODAY).takeIf { it in MODES } ?: TODAY
 
   fun setMode(context: Context, widgetId: Int, mode: String) {
-    prefs(context).edit().putString("mode_$widgetId", if (mode == INBOX) INBOX else TODAY).apply()
+    prefs(context).edit().putString("mode_$widgetId", if (mode in MODES) mode else TODAY).apply()
+  }
+
+  /** Request codes for opening each list, distinct from "new" (1) and the rows (10+). */
+  private fun listRequestCode(mode: String) = when (mode) {
+    INBOX -> 2
+    SOMEDAY -> 3
+    else -> 0
   }
 
   fun forget(context: Context, widgetIds: IntArray) {
@@ -131,19 +140,24 @@ object TodayWidget {
     val mode = mode(context, widgetId)
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val current = data != null && data.optString("date") == today
-    val lists = mapOf(TODAY to data?.optJSONObject(TODAY), INBOX to data?.optJSONObject(INBOX))
+    // Data from an app version before the Someday tab has no "someday" list: that tab then shows as empty.
+    val lists = MODES.associateWith { data?.optJSONObject(it) }
 
     // Tabs: the other one switches this widget; the selected one opens that list in the app.
-    for ((tab, viewId, label) in listOf(Triple(TODAY, R.id.focusflow_widget_tab_today, R.string.focusflow_widget_title), Triple(INBOX, R.id.focusflow_widget_tab_inbox, R.string.focusflow_widget_inbox))) {
+    for ((tab, viewId, label) in listOf(
+      Triple(TODAY, R.id.focusflow_widget_tab_today, R.string.focusflow_widget_title),
+      Triple(INBOX, R.id.focusflow_widget_tab_inbox, R.string.focusflow_widget_inbox),
+      Triple(SOMEDAY, R.id.focusflow_widget_tab_someday, R.string.focusflow_widget_someday),
+    )) {
       val list = lists[tab]
       val selected = tab == mode
       views.setTextViewText(viewId, tabText(context, context.getString(label), if (current) list?.optInt("count") ?: 0 else 0, current && list?.optBoolean("overdue") == true, selected))
       views.setTextColor(viewId, context.getColor(if (selected) R.color.focusflow_widget_text else R.color.focusflow_widget_text_secondary))
       views.setInt(viewId, "setBackgroundResource", if (selected) R.drawable.focusflow_widget_tab_active else 0)
-      views.setOnClickPendingIntent(viewId, if (selected) link(context, "$scheme://$tab", if (tab == TODAY) 0 else 2) else select(context, widgetId, tab))
+      views.setOnClickPendingIntent(viewId, if (selected) link(context, "$scheme://$tab", listRequestCode(tab)) else select(context, widgetId, tab))
     }
     views.setOnClickPendingIntent(R.id.focusflow_widget_add, link(context, "$scheme://new", 1))
-    views.setOnClickPendingIntent(R.id.focusflow_widget_message, link(context, "$scheme://$mode", if (mode == TODAY) 0 else 2))
+    views.setOnClickPendingIntent(R.id.focusflow_widget_message, link(context, "$scheme://$mode", listRequestCode(mode)))
 
     val list = if (current) lists[mode] else null
     val items = list?.optJSONArray("items")
@@ -170,7 +184,13 @@ object TodayWidget {
 
     val message = when {
       !current -> context.getString(R.string.focusflow_widget_open)
-      count == 0 -> context.getString(if (mode == TODAY) R.string.focusflow_widget_empty else R.string.focusflow_widget_inbox_empty)
+      count == 0 -> context.getString(
+        when (mode) {
+          INBOX -> R.string.focusflow_widget_inbox_empty
+          SOMEDAY -> R.string.focusflow_widget_someday_empty
+          else -> R.string.focusflow_widget_empty
+        },
+      )
       count > shown -> "+${count - shown} more"
       else -> null
     }
