@@ -1,8 +1,11 @@
 # Contributing to FocusFlow
 
-Thanks for your interest! Bug reports, ideas and pull requests are welcome.
+Thanks for your interest! Bug reports, ideas and pull requests are welcome. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting bugs and suggesting features
+
+- Questions and early ideas go in [Discussions](https://github.com/smith8ca/FocusFlow/discussions); issues are for bugs and concrete feature requests.
+- New to the code? Look for issues labelled [`good first issue`](https://github.com/smith8ca/FocusFlow/labels/good%20first%20issue).
 
 - Search the [existing issues](https://github.com/smith8ca/FocusFlow/issues) first.
 - Use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). For bugs, include your platform (web browser or Android version), FocusFlow version, steps to reproduce, and what you expected.
@@ -13,7 +16,7 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 1. Read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (layout, commands, rules) and [AGENTS.md](AGENTS.md) (project conventions, which apply to people too).
 2. Fork the repository and create a feature branch from `develop` (see [Branches](#branches)).
 3. Keep changes focused. For larger changes, open an issue first so we can agree on the approach.
-4. Before opening a pull request, run:
+4. Before opening a pull request, run (the **CI** workflow runs the same checks on every pull request, and they must pass before merging):
 
    ```bash
    npm run lint

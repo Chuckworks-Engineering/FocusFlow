@@ -7,6 +7,7 @@
 **A GTD task manager for the web and Android, with end-to-end encrypted sync you host yourself.**
 
 [![Latest release](https://img.shields.io/github/v/release/smith8ca/FocusFlow?label=release&color=1F6F80)](https://github.com/smith8ca/FocusFlow/releases/latest)
+[![CI](https://github.com/smith8ca/FocusFlow/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/smith8ca/FocusFlow/actions/workflows/ci.yml)
 [![Android APK build](https://github.com/smith8ca/FocusFlow/actions/workflows/android-release.yml/badge.svg)](https://github.com/smith8ca/FocusFlow/actions/workflows/android-release.yml)
 [![License: Apache-2.0](https://img.shields.io/github/license/smith8ca/FocusFlow?color=1F6F80)](LICENSE)
 [![Platforms: web and Android](https://img.shields.io/badge/platforms-web%20%7C%20Android-1F6F80)](#getting-started)
@@ -159,7 +160,7 @@ Open **Settings → Sync**, choose **WebDAV / Nextcloud** or **FocusFlow server*
 
 ## Contributing
 
-Bug reports and ideas are welcome. Please use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). If you'd like to work on code, read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a security problem privately, see [SECURITY.md](SECURITY.md).
+Bug reports and ideas are welcome. Please use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). Questions are welcome in [Discussions](https://github.com/smith8ca/FocusFlow/discussions). If you'd like to work on code, read [CONTRIBUTING.md](CONTRIBUTING.md) first; everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
