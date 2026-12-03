@@ -1,0 +1,11 @@
+# Keeps the GitHub Actions used in .github/workflows/ up to date.
+# npm is deliberately not listed: Expo pins SDK-compatible package versions.
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
