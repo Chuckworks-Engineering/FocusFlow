@@ -11,7 +11,7 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 ## Working on the code
 
 1. Read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (layout, commands, rules) and [AGENTS.md](AGENTS.md) (project conventions, which apply to people too).
-2. Fork the repository and create a branch from `main`.
+2. Fork the repository and create a feature branch from `develop` (see [Branches](#branches)).
 3. Keep changes focused. For larger changes, open an issue first so we can agree on the approach.
 4. Before opening a pull request, run:
 
@@ -25,7 +25,19 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 5. Add or update tests:
    - business rules live in `src/domain/` and must stay unit-tested;
    - UI changes should keep the Android render tests in `src/__tests__/` passing.
-6. Open a pull request using the template, and describe what you changed and how you checked it. Screenshots help for UI changes.
+6. Open a pull request **against `develop`** using the template, and describe what you changed and how you checked it. Screenshots help for UI changes.
+
+## Branches
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | The default branch. Holds released code only: every release tag (`v1.2.3`) is on `main`. |
+| `develop` | Where work comes together before a release. Feature pull requests target `develop`. |
+| feature branches | One per feature or fix, branched from `develop`, e.g. `feature/csv-import` or `fix/widget-refresh`. Deleted automatically when the pull request is merged. |
+
+- `main` and `develop` are protected: changes arrive only through pull requests, and they can't be force-pushed or deleted.
+- A release is a pull request from `develop` into `main`, merged with a **merge commit** (not squash or rebase), so the two branches keep sharing history. The release tag is then pushed on `main` (see [docs/RELEASING.md](docs/RELEASING.md)).
+- An urgent fix for a release can branch from `main`, go into `main` by pull request, and then be merged back into `develop`.
 
 ### Conventions that matter
 
