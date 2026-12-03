@@ -11,10 +11,19 @@ Artifacts are kept for 30 days, and downloading one requires being signed in to 
 
 ## Publishing a release (e.g. v1.0)
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+Work collects on `develop` (see [Branches](../CONTRIBUTING.md#branches)). To release:
+
+1. In `CHANGELOG.md` on `develop`, rename **Unreleased** to the version (by pull request).
+2. Open a pull request from `develop` into `main` and merge it with a **merge commit**.
+3. Tag the merge commit on `main` and push the tag:
+
+   ```bash
+   git switch main && git pull
+   git tag -a v1.0.0 -m "FocusFlow 1.0.0"
+   git push origin v1.0.0
+   ```
+
+Tag only after the merge: a tag pushed before it points at the previous release's code. Annotated tags record your git `user.email`; set it to your GitHub no-reply address (`git config user.email <id>+<username>@users.noreply.github.com`) if you don't want your own address in the public history.
 
 The workflow runs lint, the typecheck and the tests, builds the APK, and creates a **GitHub Release** named "FocusFlow 1.0.0" with `FocusFlow-1.0.0.apk` and its SHA-256 checksum attached. Tags with a suffix, like `v1.1.0-beta.1`, are marked as pre-releases.
 

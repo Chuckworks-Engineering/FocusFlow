@@ -20,7 +20,7 @@ beforeEach(() => {
   global.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     calls.push({ url, method, body: init.body as string | undefined, auth: (init.headers as Record<string, string>)?.Authorization });
-    if (url.endsWith('/v1/account') && method === 'GET') return json(200, { username: 'chuck', devices });
+    if (url.endsWith('/v1/account') && method === 'GET') return json(200, { username: 'alex', devices });
     if (url.includes('/v1/account/devices/') && method === 'DELETE') {
       devices = devices.filter((d) => !url.endsWith(d.id));
       return json(200, { ok: true });
@@ -44,11 +44,11 @@ test('the Account card lists devices, signs one out and changes the password', a
     useSync.setState({
       loaded: true,
       phase: 'idle',
-      config: { version: 1, kind: 'server', url: 'https://tasks.example.com/', username: 'chuck', token: 'tok-123', dataKey: 'AAAA', cursor: EMPTY_CURSOR, lastSyncAt: null },
+      config: { version: 1, kind: 'server', url: 'https://tasks.example.com/', username: 'alex', token: 'tok-123', dataKey: 'AAAA', cursor: EMPTY_CURSOR, lastSyncAt: null },
     });
   });
 
-  expect(await screen.findByText('Signed in to the FocusFlow server as chuck.')).toBeOnTheScreen();
+  expect(await screen.findByText('Signed in to the FocusFlow server as alex.')).toBeOnTheScreen();
   expect(screen.getByText('This phone (this device)')).toBeOnTheScreen();
   expect(screen.getByText('Work laptop')).toBeOnTheScreen();
   expect(calls[0]).toMatchObject({ url: 'https://tasks.example.com/v1/account', auth: 'Bearer tok-123' });

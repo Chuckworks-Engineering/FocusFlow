@@ -45,7 +45,7 @@
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
     "typescript": "~6.0.3",
-    "vitest": "^3.2.7",
+    "vitest": "^4.1.12",
     "webdav-server": "^2.6.3"
   },
   "scripts": {
@@ -80,5 +80,8 @@
       "^react-native-reanimated/mock$": "<rootDir>/test/mockReanimated.js"
     },
     "testTimeout": 30000
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0"
   }
 }
