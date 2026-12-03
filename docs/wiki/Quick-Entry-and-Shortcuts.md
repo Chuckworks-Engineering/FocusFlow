@@ -19,6 +19,20 @@ Call Alex about budget #calls #work ::Q1 Planning ! @due(fri 3pm) @defer(wed) @e
 
 Anything else is the title. Without a project, the action goes to the Inbox.
 
+## Paste a list
+
+Paste several lines and each one becomes an action, with its own shorthand, so a list from your notes or an email turns into actions in one go:
+
+```
+- Call Alex #calls
+- Pay the invoice ::Q1 Planning !
+1. Buy milk @due(fri 3pm)
+```
+
+List markers (`- `, `* `, `1. `, `- [ ] `) are dropped, blank lines are skipped, and a line that is only shorthand (a tag, say) is ignored. The button says how many actions it will add, and one undo takes the whole paste back.
+
+On the web, Enter adds the list and Shift+Enter starts a new line; on a phone, the return key starts a new line and **Save** adds them all.
+
 The same shorthand works in the **Add action…** row at the end of the Inbox, projects, tags and Flagged. There the action goes into that list (the project or tag you're looking at, or flagged), unless the shorthand says otherwise. After Enter, the row is ready for the next one.
 
 ## Dictation

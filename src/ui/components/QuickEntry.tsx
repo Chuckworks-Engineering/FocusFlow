@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatRelative } from '../../domain/dates';
 import { appendDictation } from '../../domain/dictation';
-import { matchProject, parseQuickEntry } from '../../domain/quickEntry';
+import { matchProject, parseQuickEntry, parseQuickEntryList } from '../../domain/quickEntry';
 import { useActiveFocus, useStore } from '../../store/useStore';
 import { Button, Chip, Icon, noOutline } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
@@ -31,12 +31,23 @@ export function QuickEntry() {
     () => parseQuickEntry(text, new Date(), { dueTime: db.settings.defaultDueTime, deferTime: db.settings.defaultDeferTime }),
     [text, db.settings],
   );
+  // A pasted list is one action per line, each keeping its own shorthand.
+  const lines = useMemo(
+    () => parseQuickEntryList(text, new Date(), { dueTime: db.settings.defaultDueTime, deferTime: db.settings.defaultDeferTime }),
+    [text, db.settings],
+  );
+  const batch = lines.length > 1;
   const projectId = parsed.projectQuery ? matchProject(db, parsed.projectQuery) : null;
   const save = () => {
-    const id = useStore.getState().quickAdd(text);
-    if (id) {
+    const store = useStore.getState();
+    const ids = batch ? store.quickAddMany(text) : [];
+    if (!batch) {
+      const id = store.quickAdd(text);
+      if (id) ids.push(id);
+    }
+    if (ids.length) {
       setText('');
-      setAdded((n) => n + 1);
+      setAdded((n) => n + ids.length);
     }
   };
 
@@ -57,21 +68,33 @@ export function QuickEntry() {
             <View style={[styles.inputRow, { borderColor: dictation.listening ? t.overdue : t.border, backgroundColor: t.surfaceAlt }]}>
               <TextInput
                 autoFocus
+                multiline
                 value={text}
                 onChangeText={setText}
                 onSubmitEditing={save}
                 blurOnSubmit={false}
-                onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
+                onKeyPress={(e) => {
+                  const key = e.nativeEvent.key;
+                  if (key === 'Escape') return close();
+                  // On the web Enter saves, as it does in a single line, and Shift+Enter starts a new
+                  // line; on a phone the return key types a new line and Save adds the list.
+                  const web = Platform.OS === 'web' && key === 'Enter' && !(e as { shiftKey?: boolean }).shiftKey;
+                  if (web) {
+                    (e as { preventDefault?: () => void }).preventDefault?.();
+                    save();
+                  }
+                }}
                 placeholder={dictation.listening ? 'Listening…' : 'What do you need to do?'}
                 placeholderTextColor={t.textTertiary}
                 accessibilityLabel="Quick Entry text"
-                style={[styles.input, { color: t.text }, noOutline]}
+                style={[styles.input, styles.inputMultiline, { color: t.text }, noOutline]}
               />
               <DictationButton dictation={dictation} size={24} label="Dictate in Quick Entry" onBeforeStart={() => (dictationBase.current = text)} />
             </View>
             <DictationStatus dictation={dictation} />
             <View style={styles.preview}>
-              {parsed.projectQuery && (
+              {batch && <Chip icon="list-outline" label={`${lines.length} actions`} active color={t.accent} />}
+              {!batch && parsed.projectQuery && (
                 <Chip
                   icon="folder-outline"
                   label={projectId ? db.projects[projectId].title : `No project matches “${parsed.projectQuery}”`}
@@ -79,14 +102,14 @@ export function QuickEntry() {
                   color={projectId ? t.perspective.projects : t.overdue}
                 />
               )}
-              {parsed.tagNames.map((n) => (
+              {!batch && parsed.tagNames.map((n) => (
                 <Chip key={n} icon="pricetag-outline" label={n} active color={t.perspective.tags} />
               ))}
-              {parsed.flagged && <Chip icon="flag" label="Flagged" active color={t.flag} />}
-              {parsed.defer && <Chip icon="time-outline" label={`Defer ${formatRelative(parsed.defer)}`} active color={t.textSecondary} />}
-              {parsed.due && <Chip icon="calendar-outline" label={`Due ${formatRelative(parsed.due)}`} active color={t.overdue} />}
-              {parsed.estimatedMinutes !== null && <Chip icon="hourglass-outline" label={`${parsed.estimatedMinutes}m`} active />}
-              {parsed.errors.map((e) => (
+              {!batch && parsed.flagged && <Chip icon="flag" label="Flagged" active color={t.flag} />}
+              {!batch && parsed.defer && <Chip icon="time-outline" label={`Defer ${formatRelative(parsed.defer)}`} active color={t.textSecondary} />}
+              {!batch && parsed.due && <Chip icon="calendar-outline" label={`Due ${formatRelative(parsed.due)}`} active color={t.overdue} />}
+              {!batch && parsed.estimatedMinutes !== null && <Chip icon="hourglass-outline" label={`${parsed.estimatedMinutes}m`} active />}
+              {(batch ? [...new Set(lines.flatMap((line) => line.errors))] : parsed.errors).map((e) => (
                 <Chip key={e} icon="warning-outline" label={`Couldn't read ${e}`} active color={t.overdue} />
               ))}
             </View>
@@ -95,7 +118,13 @@ export function QuickEntry() {
             </Text>
             <View style={styles.buttons}>
               <Button title="Done" onPress={close} />
-              <Button title="Save" kind="primary" icon="add" onPress={save} disabled={!parsed.title} />
+              <Button
+                title={batch ? `Add ${lines.length} actions` : 'Save'}
+                kind="primary"
+                icon="add"
+                onPress={save}
+                disabled={batch ? lines.length === 0 : !parsed.title}
+              />
             </View>
           </Pressable>
         </Pressable>
@@ -121,6 +150,8 @@ const styles = StyleSheet.create({
   title: { fontSize: font.heading, fontWeight: '700', flex: 1 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingRight: 10 },
   input: { flex: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: font.heading },
+  // Room for a pasted list without the sheet growing past the screen.
+  inputMultiline: { maxHeight: 160, textAlignVertical: 'top' },
   preview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm, minHeight: 8 },
   help: { fontSize: font.small - 1, marginTop: space.md },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.lg },

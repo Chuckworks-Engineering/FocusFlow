@@ -17,7 +17,7 @@ import {
 } from '../ops';
 import { parseDate } from '../parseDate';
 import { badgeCounts, flaggedSections, forecastSections, inboxSections, reviewProjects } from '../perspectives';
-import { matchProject, parseEstimate, parseQuickEntry } from '../quickEntry';
+import { matchProject, parseEstimate, parseQuickEntry, parseQuickEntryList } from '../quickEntry';
 import { nextOccurrence } from '../repeat';
 import { buildIndex } from '../status';
 import { type Database, emptyDatabase } from '../types';
@@ -250,6 +250,27 @@ describe('quick entry', () => {
     expect(r.flagged).toBe(false);
     expect(r.errors).toHaveLength(1);
   });
+  it('reads a pasted list as one action per line, each with its own shorthand', () => {
+    const list = parseQuickEntryList('Call Alex #calls\n\nPay the invoice ::Q1 Planning !\nBuy milk @due(fri 3pm)', NOW);
+    expect(list.map((r) => r.title)).toEqual(['Call Alex', 'Pay the invoice', 'Buy milk']);
+    expect(list[0].tagNames).toEqual(['calls']);
+    expect(list[1].projectQuery).toBe('Q1 Planning');
+    expect(list[1].flagged).toBe(true);
+    expect(list[2].due?.getTime()).toBe(d(2026, 12, 4, 15).getTime());
+  });
+
+  it('drops the list markers people paste, and lines with no title', () => {
+    const list = parseQuickEntryList('- Call Alex\n* Pay rent\n1. Water plants\n2) Book flights\n- [ ] Tidy desk\n- [x] Post the letter\n#just_a_tag\n   \n', NOW);
+    expect(list.map((r) => r.title)).toEqual(['Call Alex', 'Pay rent', 'Water plants', 'Book flights', 'Tidy desk', 'Post the letter']);
+  });
+
+  it('reads Windows line endings and a single line the same way as before', () => {
+    const list = parseQuickEntryList('Call Alex #calls\r\nBuy milk', NOW);
+    expect(list.map((r) => r.title)).toEqual(['Call Alex', 'Buy milk']);
+    expect(parseQuickEntryList('', NOW)).toEqual([]);
+    expect(parseQuickEntryList('   ', NOW)).toEqual([]);
+  });
+
   it('matches projects', () => {
     const { db, pid } = fixture();
     expect(matchProject(db, 'plan')).toBe(pid);
