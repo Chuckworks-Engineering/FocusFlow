@@ -1,5 +1,5 @@
 /** Short explanations behind each view's (?) button, with a link into the user guide. */
-const WIKI = 'https://github.com/chuckworks/FocusFlow/wiki';
+const WIKI = 'https://github.com/Chuckworks-Engineering/FocusFlow/wiki';
 
 export interface ViewHelp {
   title: string;

@@ -2,14 +2,20 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.0.0 — 2026-12-04
+
+### Changed
+- **FocusFlow moved to the `Chuckworks-Engineering` GitHub organization:** the repository is now `github.com/Chuckworks-Engineering/FocusFlow` (old links redirect), and Docker images are published (from 2.8.0 on) as `ghcr.io/chuckworks-engineering/focusflow-web` and `ghcr.io/chuckworks-engineering/focusflow-sync`. If you run your own `compose.yaml`, update the two `image:` lines (see docs/DOCKER.md). The Android app is unchanged: updates install over the existing app as before.
+
+## 2.8.1 — 2026-12-04
+
+No changes: the v2.8.1 tag was created on the 2.8.0 code, so 2.8.1 is the same as 2.8.0. The organization move planned for it is in 3.0.0.
+
+## 2.8.0 — 2026-12-04
 
 ### Added
 - **Forecast calendar widget (Android):** a month grid for the home screen, showing each day's due, overdue and starting actions and, when Calendar in Forecast is on, your calendar events (from the calendars chosen there). Arrows move between months (last month to three months ahead); tap a day to open Forecast at that day. Needs the new APK.
 - **Forecast opens at a date** from a `focusflow://forecast?date=YYYY-MM-DD` link (used by the widget). A day beyond the day strip gets its own entry at the end of the strip.
-
-### Changed
-- **FocusFlow moved to the `chuckworks` GitHub organization:** the repository is now `github.com/chuckworks/FocusFlow` (old links redirect), and Docker images are published as `ghcr.io/chuckworks/focusflow-web` and `ghcr.io/chuckworks/focusflow-sync`. If you run your own `compose.yaml`, update the two `image:` lines (see docs/DOCKER.md). The Android app is unchanged: updates install over the existing app as before.
 
 ## 2.7.0 — 2026-12-02
 
