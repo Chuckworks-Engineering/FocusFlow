@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import * as ops from '../domain/ops';
-import { parseQuickEntry, matchProject } from '../domain/quickEntry';
+import { parseQuickEntry, parseQuickEntryList, matchProject } from '../domain/quickEntry';
 import type { ListSort, PerspectiveId, ViewFilter } from '../domain/perspectives';
 import { PERSPECTIVES } from '../domain/perspectives';
 import { type Focus, focusDatabase, pruneFocus } from '../domain/focus';
@@ -120,7 +120,38 @@ interface Store extends UIState {
 
   addTask(input: ops.NewTaskInput, focus?: boolean): ID;
   quickAdd(text: string, extra?: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean }): ID | null;
+  /** One action per line, added in a single commit, so a pasted list is one undo step. */
+  quickAddMany(text: string, extra?: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean }): ID[];
   addProject(input: Parameters<typeof ops.createProject>[1]): ID;
+}
+
+/**
+ * Adds one already-parsed quick-entry line: its tags are created if new, its `::project` is matched
+ * against the database as it stands, and the task is created. Shared by `quickAdd` and
+ * `quickAddMany` so a pasted list and a single line behave the same way.
+ */
+function addParsedQuickEntry(
+  cur: Database,
+  parsed: ReturnType<typeof parseQuickEntry>,
+  extra: { projectId?: ID | null; tagIds?: ID[]; flagged?: boolean },
+): [Database, ID] {
+  let next = cur;
+  const tagIds = [...(extra.tagIds ?? [])];
+  for (const name of parsed.tagNames) {
+    let tid: ID;
+    [next, tid] = ops.ensureTag(next, name);
+    if (!tagIds.includes(tid)) tagIds.push(tid);
+  }
+  const projectId = parsed.projectQuery ? matchProject(next, parsed.projectQuery) : extra.projectId ?? null;
+  return ops.createTask(next, {
+    title: parsed.title,
+    projectId,
+    tagIds,
+    flagged: parsed.flagged || !!extra.flagged,
+    dueDate: parsed.due ? toISO(parsed.due) : null,
+    deferDate: parsed.defer ? toISO(parsed.defer) : null,
+    estimatedMinutes: parsed.estimatedMinutes,
+  });
 }
 
 /** Normalises persisted data from older or partial saves. */
@@ -475,28 +506,32 @@ export const useStore = create<Store>((set, get) => ({
     if (!parsed.title) return null;
     let id: ID | null = null;
     get().commit((cur) => {
-      let next = cur;
-      const tagIds = [...(extra.tagIds ?? [])];
-      for (const name of parsed.tagNames) {
-        let tid: ID;
-        [next, tid] = ops.ensureTag(next, name);
-        if (!tagIds.includes(tid)) tagIds.push(tid);
-      }
-      const projectId = parsed.projectQuery ? matchProject(next, parsed.projectQuery) : extra.projectId ?? null;
-      let newId: ID;
-      [next, newId] = ops.createTask(next, {
-        title: parsed.title,
-        projectId,
-        tagIds,
-        flagged: parsed.flagged || !!extra.flagged,
-        dueDate: parsed.due ? toISO(parsed.due) : null,
-        deferDate: parsed.defer ? toISO(parsed.defer) : null,
-        estimatedMinutes: parsed.estimatedMinutes,
-      });
+      const [next, newId] = addParsedQuickEntry(cur, parsed, extra);
       id = newId;
       return next;
     });
     return id;
+  },
+
+  quickAddMany(text, extra = {}) {
+    const { db } = get();
+    const parsed = parseQuickEntryList(text, new Date(), {
+      dueTime: db.settings.defaultDueTime,
+      deferTime: db.settings.defaultDeferTime,
+    });
+    if (!parsed.length) return [];
+    const ids: ID[] = [];
+    // One commit for the whole list: undo takes back the paste, not one line at a time.
+    get().commit((cur) => {
+      let next = cur;
+      for (const line of parsed) {
+        const [after, id] = addParsedQuickEntry(next, line, extra);
+        next = after;
+        ids.push(id);
+      }
+      return next;
+    });
+    return ids;
   },
 
   addProject(input) {

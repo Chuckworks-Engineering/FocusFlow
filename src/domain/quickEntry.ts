@@ -90,6 +90,30 @@ export function parseQuickEntry(
   };
 }
 
+/**
+ * The list markers people paste in front of each line: "- ", "* ", "• ", "1. ", "1) ", and the
+ * checkbox forms "- [ ] " and "- [x] ".
+ */
+const LIST_MARKER = /^\s*(?:[-*+•]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|\[[ xX]\]\s+)/;
+
+/**
+ * Several actions at once, one per line: paste a list from notes or an email and each line keeps its
+ * own shorthand. Blank lines are skipped, list markers are dropped, and a line with no title left
+ * after the shorthand (only tags, say) is dropped too.
+ */
+export function parseQuickEntryList(
+  input: string,
+  now = new Date(),
+  defaults = { dueTime: '17:00', deferTime: '00:00' },
+): QuickEntryResult[] {
+  return String(input ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(LIST_MARKER, '').trim())
+    .filter(Boolean)
+    .map((line) => parseQuickEntry(line, now, defaults))
+    .filter((parsed) => parsed.title.length > 0);
+}
+
 /** Best project match for a quick-entry `::query`: exact, then prefix, then substring. */
 export function matchProject(db: Database, query: string): ID | null {
   const q = query.toLowerCase();
