@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One day of the Forecast calendar widget: the date and up to four items (CalendarWidget.kt fills them). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/focusflow_widget_cal_day"
+  android:layout_width="0dp"
+  android:layout_height="match_parent"
+  android:layout_weight="1"
+  android:background="@drawable/focusflow_widget_cal_cell"
+  android:orientation="vertical"
+  android:paddingStart="2dp"
+  android:paddingTop="2dp"
+  android:paddingEnd="1dp">
+  <TextView
+    android:id="@+id/focusflow_widget_cal_date"
+    android:layout_width="20dp"
+    android:layout_height="20dp"
+    android:layout_gravity="end"
+    android:gravity="center"
+    android:maxLines="1"
+    android:textColor="@color/focusflow_widget_text"
+    android:textSize="11sp" />
+  <TextView
+    android:id="@+id/focusflow_widget_cal_chip0"
+    style="@style/focusflow_widget_cal_chip" />
+  <TextView
+    android:id="@+id/focusflow_widget_cal_chip1"
+    style="@style/focusflow_widget_cal_chip" />
+  <TextView
+    android:id="@+id/focusflow_widget_cal_chip2"
+    style="@style/focusflow_widget_cal_chip" />
+  <TextView
+    android:id="@+id/focusflow_widget_cal_chip3"
+    style="@style/focusflow_widget_cal_chip" />
+  <TextView
+    android:id="@+id/focusflow_widget_cal_more"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:maxLines="1"
+    android:paddingStart="2dp"
+    android:textColor="@color/focusflow_widget_text_secondary"
+    android:textSize="10sp"
+    android:visibility="gone" />
+</LinearLayout>
