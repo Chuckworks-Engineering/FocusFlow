@@ -186,6 +186,20 @@ test('the “New action” launcher shortcut (focusflow://new) opens Quick Entry
   expect(r.getPathname()).toBe('/inbox');
 });
 
+test('Quick Entry: a single line drops its list marker, and a pasted list adds one action per line', async () => {
+  await boot('/new');
+  const titles = () => Object.values(useStore.getState().db.tasks).map((x) => x.title);
+  const field = await screen.findByLabelText('Quick Entry text');
+  await fireEvent.changeText(field, '- Buy milk');
+  await fireEvent.press(screen.getByText('Save'));
+  expect(titles()).toContain('Buy milk');
+  expect(titles()).not.toContain('- Buy milk');
+
+  await fireEvent.changeText(await screen.findByLabelText('Quick Entry text'), 'Call Sam\nWater plants');
+  await fireEvent.press(await screen.findByText('Add 2 actions'));
+  expect(titles()).toEqual(expect.arrayContaining(['Call Sam', 'Water plants']));
+});
+
 test('library ⋯ menus: rename a folder, new project in a folder, focus, delete a project (after confirming)', async () => {
   const { Alert } = require('react-native');
   const alert = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
