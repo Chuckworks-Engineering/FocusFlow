@@ -7,4 +7,8 @@
   <color name="focusflow_widget_overdue">#FF6961</color>
   <color name="focusflow_widget_divider">#24FFFFFF</color>
   <color name="focusflow_widget_tab">#24FFFFFF</color>
+  <color name="focusflow_widget_cal_due">#2F8FA3</color>
+  <color name="focusflow_widget_cal_event">#6E6E73</color>
+  <color name="focusflow_widget_cal_today_text">#1C1C1E</color>
+  <color name="focusflow_widget_cal_grid">#1FFFFFFF</color>
 </resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Weekday initials above the Forecast calendar widget's grid. -->
+  <style name="focusflow_widget_cal_weekday">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:gravity">center</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:textColor">@color/focusflow_widget_text_secondary</item>
+    <item name="android:textSize">11sp</item>
+  </style>
+  <!-- One item in a day of the Forecast calendar widget (its color is set per item). -->
+  <style name="focusflow_widget_cal_chip">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_marginTop">1dp</item>
+    <item name="android:ellipsize">none</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:paddingStart">2dp</item>
+    <item name="android:paddingEnd">1dp</item>
+    <item name="android:textSize">10sp</item>
+    <item name="android:visibility">gone</item>
+  </style>
+</resources>
