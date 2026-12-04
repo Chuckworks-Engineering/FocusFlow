@@ -37,14 +37,12 @@ export function QuickEntry() {
     [text, db.settings],
   );
   const batch = lines.length > 1;
-  const projectId = parsed.projectQuery ? matchProject(db, parsed.projectQuery) : null;
+  // One line previews from the parsed line, so what is shown is what is saved ("- Buy milk" shows "Buy milk").
+  const single = lines.length === 1 ? lines[0] : parsed;
+  const projectId = single.projectQuery ? matchProject(db, single.projectQuery) : null;
   const save = () => {
-    const store = useStore.getState();
-    const ids = batch ? store.quickAddMany(text) : [];
-    if (!batch) {
-      const id = store.quickAdd(text);
-      if (id) ids.push(id);
-    }
+    // Every save goes through the list path, so a single line gets the same parsing as a pasted list.
+    const ids = useStore.getState().quickAddMany(text);
     if (ids.length) {
       setText('');
       setAdded((n) => n + ids.length);
@@ -77,8 +75,10 @@ export function QuickEntry() {
                   const key = e.nativeEvent.key;
                   if (key === 'Escape') return close();
                   // On the web Enter saves, as it does in a single line, and Shift+Enter starts a new
-                  // line; on a phone the return key types a new line and Save adds the list.
-                  const web = Platform.OS === 'web' && key === 'Enter' && !(e as { shiftKey?: boolean }).shiftKey;
+                  // line; on a phone the return key types a new line and Save adds the list. Enter that
+                  // confirms an input-method (IME) word is not a save.
+                  const composing = !!(e.nativeEvent as { isComposing?: boolean }).isComposing;
+                  const web = Platform.OS === 'web' && key === 'Enter' && !(e as { shiftKey?: boolean }).shiftKey && !composing;
                   if (web) {
                     (e as { preventDefault?: () => void }).preventDefault?.();
                     save();
@@ -94,22 +94,22 @@ export function QuickEntry() {
             <DictationStatus dictation={dictation} />
             <View style={styles.preview}>
               {batch && <Chip icon="list-outline" label={`${lines.length} actions`} active color={t.accent} />}
-              {!batch && parsed.projectQuery && (
+              {!batch && single.projectQuery && (
                 <Chip
                   icon="folder-outline"
-                  label={projectId ? db.projects[projectId].title : `No project matches “${parsed.projectQuery}”`}
+                  label={projectId ? db.projects[projectId].title : `No project matches “${single.projectQuery}”`}
                   active={!!projectId}
                   color={projectId ? t.perspective.projects : t.overdue}
                 />
               )}
-              {!batch && parsed.tagNames.map((n) => (
+              {!batch && single.tagNames.map((n) => (
                 <Chip key={n} icon="pricetag-outline" label={n} active color={t.perspective.tags} />
               ))}
-              {!batch && parsed.flagged && <Chip icon="flag" label="Flagged" active color={t.flag} />}
-              {!batch && parsed.defer && <Chip icon="time-outline" label={`Defer ${formatRelative(parsed.defer)}`} active color={t.textSecondary} />}
-              {!batch && parsed.due && <Chip icon="calendar-outline" label={`Due ${formatRelative(parsed.due)}`} active color={t.overdue} />}
-              {!batch && parsed.estimatedMinutes !== null && <Chip icon="hourglass-outline" label={`${parsed.estimatedMinutes}m`} active />}
-              {(batch ? [...new Set(lines.flatMap((line) => line.errors))] : parsed.errors).map((e) => (
+              {!batch && single.flagged && <Chip icon="flag" label="Flagged" active color={t.flag} />}
+              {!batch && single.defer && <Chip icon="time-outline" label={`Defer ${formatRelative(single.defer)}`} active color={t.textSecondary} />}
+              {!batch && single.due && <Chip icon="calendar-outline" label={`Due ${formatRelative(single.due)}`} active color={t.overdue} />}
+              {!batch && single.estimatedMinutes !== null && <Chip icon="hourglass-outline" label={`${single.estimatedMinutes}m`} active />}
+              {(batch ? [...new Set(lines.flatMap((line) => line.errors))] : single.errors).map((e) => (
                 <Chip key={e} icon="warning-outline" label={`Couldn't read ${e}`} active color={t.overdue} />
               ))}
             </View>
@@ -123,7 +123,7 @@ export function QuickEntry() {
                 kind="primary"
                 icon="add"
                 onPress={save}
-                disabled={batch ? lines.length === 0 : !parsed.title}
+                disabled={lines.length === 0}
               />
             </View>
           </Pressable>
