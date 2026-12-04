@@ -43,4 +43,4 @@ Android doesn't restore secure-storage entries onto a new phone. Open **Sync** a
 After sync brings in changes from another device, the undo history is cleared, so undo can't reverse another device's edits. Changes you make after that can be undone as usual.
 
 ### How do I report a bug or suggest a feature?
-Use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). For security problems, see [SECURITY.md](https://github.com/smith8ca/FocusFlow/blob/main/SECURITY.md).
+Use the [issue templates](https://github.com/chuckworks/FocusFlow/issues/new/choose). For security problems, see [SECURITY.md](https://github.com/chuckworks/FocusFlow/blob/main/SECURITY.md).

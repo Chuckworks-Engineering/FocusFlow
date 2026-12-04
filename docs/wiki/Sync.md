@@ -55,4 +55,4 @@ Your data stays encrypted with your passphrase either way.
 - **Attachments** sync too, encrypted: other devices download a file when you open it. See [Attachments](Attachments).
 - On Android, the sign-in details are kept in Android's secure storage. After restoring the app onto a new phone, join the sync again.
 
-Technical details: [docs/SYNC_DESIGN.md](https://github.com/smith8ca/FocusFlow/blob/main/docs/SYNC_DESIGN.md).
+Technical details: [docs/SYNC_DESIGN.md](https://github.com/chuckworks/FocusFlow/blob/main/docs/SYNC_DESIGN.md).
