@@ -1,14 +1,14 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and help
-    url: https://github.com/chuckworks/FocusFlow/discussions/categories/q-a
+    url: https://github.com/Chuckworks-Engineering/FocusFlow/discussions/categories/q-a
     about: Ask how to do something, or get help setting up sync or self-hosting.
   - name: Ideas and general discussion
-    url: https://github.com/chuckworks/FocusFlow/discussions
+    url: https://github.com/Chuckworks-Engineering/FocusFlow/discussions
     about: Talk through an idea before it becomes a feature request.
   - name: User guide (wiki)
-    url: https://github.com/chuckworks/FocusFlow/wiki
+    url: https://github.com/Chuckworks-Engineering/FocusFlow/wiki
     about: How to use FocusFlow, GTD concepts and best practices.
   - name: Report a security problem privately
-    url: https://github.com/chuckworks/FocusFlow/security/advisories/new
+    url: https://github.com/Chuckworks-Engineering/FocusFlow/security/advisories/new
     about: Please don't report security problems in public issues.

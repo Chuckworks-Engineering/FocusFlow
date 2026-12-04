@@ -4,18 +4,18 @@
 
 | Service | Image | What it does |
 | --- | --- | --- |
-| `web` | `ghcr.io/chuckworks/focusflow-web` | The FocusFlow web app (nginx, port 8080). It also forwards `/v1/` to the sync server, so the app and sync share one address. |
-| `sync` | `ghcr.io/chuckworks/focusflow-sync` | The FocusFlow sync server. It stores only encrypted files, in the `focusflow-data` volume. It has no port of its own: it's reached through `web`. |
+| `web` | `ghcr.io/chuckworks-engineering/focusflow-web` | The FocusFlow web app (nginx, port 8080). It also forwards `/v1/` to the sync server, so the app and sync share one address. |
+| `sync` | `ghcr.io/chuckworks-engineering/focusflow-sync` | The FocusFlow sync server. It stores only encrypted files, in the `focusflow-data` volume. It has no port of its own: it's reached through `web`. |
 | `caddy` (optional) | `caddy:2-alpine` | Automatic HTTPS with Let's Encrypt, under the `https` profile. |
 
 Images are published for `linux/amd64` and `linux/arm64` (for example a Raspberry Pi 4/5) on every release tag.
 
-> **Moved from `ghcr.io/smith8ca`.** Releases up to 2.7.0 were published as `ghcr.io/smith8ca/focusflow-web` and `ghcr.io/smith8ca/focusflow-sync`. Newer releases are only published under `ghcr.io/chuckworks/`: if your own `compose.yaml` still names the old images, change `smith8ca` to `chuckworks` in both `image:` lines, then `docker compose pull && docker compose up -d`. Your data volume is unaffected.
+> **Moved from `ghcr.io/smith8ca`.** Releases up to 2.7.0 were published as `ghcr.io/smith8ca/focusflow-web` and `ghcr.io/smith8ca/focusflow-sync`. Newer releases are only published under `ghcr.io/chuckworks-engineering/`: if your own `compose.yaml` still names the old images, change `smith8ca` to `chuckworks-engineering` in both `image:` lines, then `docker compose pull && docker compose up -d`. Your data volume is unaffected.
 
 ## Quick start
 
 ```bash
-curl -O https://raw.githubusercontent.com/chuckworks/FocusFlow/main/compose.yaml
+curl -O https://raw.githubusercontent.com/Chuckworks-Engineering/FocusFlow/main/compose.yaml
 cat > .env <<'ENV'
 FOCUSFLOW_USER=alex
 FOCUSFLOW_PASSWORD=choose-a-long-password

@@ -19,7 +19,7 @@ name: focusflow
 
 services:
   web:
-    image: ghcr.io/chuckworks/focusflow-web:${FOCUSFLOW_VERSION:-latest}
+    image: ghcr.io/chuckworks-engineering/focusflow-web:${FOCUSFLOW_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "${FOCUSFLOW_PORT:-8080}:8080"
@@ -30,7 +30,7 @@ services:
       - sync
 
   sync:
-    image: ghcr.io/chuckworks/focusflow-sync:${FOCUSFLOW_VERSION:-latest}
+    image: ghcr.io/chuckworks-engineering/focusflow-sync:${FOCUSFLOW_VERSION:-latest}
     restart: unless-stopped
     environment:
       # Reached only through the web container, which passes on the client's address.
