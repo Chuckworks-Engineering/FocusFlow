@@ -1,6 +1,6 @@
 # Developing FocusFlow
 
-The user-facing overview is in the [README](../README.md) and the [wiki](https://github.com/smith8ca/FocusFlow/wiki). This page is for working on the code. Agent and contributor rules are in [AGENTS.md](../AGENTS.md), and the contribution workflow is in [CONTRIBUTING.md](../CONTRIBUTING.md).
+The user-facing overview is in the [README](../README.md) and the [wiki](https://github.com/Chuckworks-Engineering/FocusFlow/wiki). This page is for working on the code. Agent and contributor rules are in [AGENTS.md](../AGENTS.md), and the contribution workflow is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Project layout
 

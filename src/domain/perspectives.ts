@@ -2,7 +2,7 @@
  * Built-in perspectives. Each perspective turns the database into a list of
  * sections containing rows; the UI renders these without further logic.
  */
-import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, startOfDay, WEEKDAYS } from './dates';
+import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, MONTHS, startOfDay, WEEKDAYS } from './dates';
 import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
@@ -478,7 +478,7 @@ export interface ForecastDay {
 }
 
 /** The strip of days shown along the top of Forecast. */
-export function forecastDays(index: Index, days = 7): ForecastDay[] {
+export function forecastDays(index: Index, days = 7, extraDay?: number): ForecastDay[] {
   const today = startOfDay(index.now);
   const due = remainingDueTasks(index);
   const countIn = (from: Date | null, to: Date | null) =>
@@ -486,21 +486,41 @@ export function forecastDays(index: Index, days = 7): ForecastDay[] {
       const d = index.status(t.id).effectiveDue!;
       return (!from || d >= from) && (!to || d <= to);
     }).length;
+  const day = (i: number): ForecastDay => {
+    const d = addDays(today, i);
+    return {
+      key: `d${i}`,
+      // Outside the strip, the month too ("Mar" over the date), as it may be months away.
+      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : i >= days || i < 0 ? MONTHS[d.getMonth()].slice(0, 3) : WEEKDAYS[d.getDay()].slice(0, 3),
+      date: d,
+      count: countIn(d, endOfDay(d)),
+      tone: i === 0 ? 'today' : i < 0 ? 'overdue' : 'normal',
+    };
+  };
   const out: ForecastDay[] = [
     { key: 'past', label: 'Past', date: null, count: countIn(null, new Date(today.getTime() - 1)), tone: 'overdue' },
   ];
-  for (let i = 0; i < days; i++) {
-    const d = addDays(today, i);
-    out.push({
-      key: `d${i}`,
-      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WEEKDAYS[d.getDay()].slice(0, 3),
-      date: d,
-      count: countIn(d, endOfDay(d)),
-      tone: i === 0 ? 'today' : 'normal',
-    });
-  }
+  // A past day opened directly (e.g. from the calendar view): right after Past.
+  if (extraDay !== undefined && extraDay < 0) out.push(day(extraDay));
+  for (let i = 0; i < days; i++) out.push(day(i));
   out.push({ key: 'future', label: 'Future', date: null, count: countIn(addDays(today, days), null), tone: 'normal' });
+  // A day further ahead, opened directly (e.g. from the calendar widget or view): after Future.
+  if (extraDay !== undefined && extraDay >= days) out.push(day(extraDay));
   return out;
+}
+
+/**
+ * The Forecast day key for a local date "YYYY-MM-DD" (a `forecast?date=` link, e.g. from the
+ * calendar widget or the calendar view): `d<days from today>`, negative for a past day and
+ * also beyond the strip's days (forecastSections then shows that one day). Undefined when it
+ * isn't a valid date.
+ */
+export function forecastDayKey(index: Index, date: string | undefined): string | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return undefined;
+  return `d${dayDiff(startOfDay(index.now), d)}`;
 }
 
 function remainingDueTasks(index: Index): Task[] {
@@ -512,7 +532,8 @@ function remainingDueTasks(index: Index): Task[] {
 
 /**
  * Forecast sections. With no `dayKey`, shows Past (overdue), Today and the
- * coming days. A `dayKey` from `forecastDays` narrows to that bucket.
+ * coming days. A `dayKey` from `forecastDays` narrows to that bucket; a single day outside
+ * the strip (`d-3`, a past day, or `d40`) is shown on its own.
  * Today also lists items that become available (defer date) today.
  * `eventDays` (day key → calendar event count) keeps days that only have events.
  */
@@ -526,7 +547,10 @@ export function forecastSections(index: Index, dayKey?: string, days = 7, eventD
     sections.push({ key: 'past', title: 'Past', tone: 'overdue', rows: overdue.map((t) => taskRow(t)) });
   }
 
-  for (let i = 0; i < days; i++) {
+  // A single day outside the strip (dayKey `d<n>` with n < 0 or n >= days) is shown on its own.
+  const single = dayKey && /^d-?\d+$/.test(dayKey) ? Number(dayKey.slice(1)) : undefined;
+  const shownDays = single !== undefined && (single < 0 || single >= days) ? [single] : Array.from({ length: days }, (_, i) => i);
+  for (const i of shownDays) {
     if (dayKey && dayKey !== `d${i}`) continue;
     const d = addDays(today, i);
     const dayDue = due.filter((t) => dayDiff(d, index.status(t.id).effectiveDue!) === 0);
@@ -545,9 +569,10 @@ export function forecastSections(index: Index, dayKey?: string, days = 7, eventD
     sections.push({
       key: `d${i}`,
       title: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatLongDate(d),
-      subtitle: i <= 1 ? formatLongDate(d) : undefined,
-      tone: i === 0 ? 'today' : 'normal',
-      addTarget: { projectId: null, parentId: null, dueDate: d },
+      subtitle: i === 0 || i === 1 ? formatLongDate(d) : undefined,
+      tone: i === 0 ? 'today' : i < 0 ? 'overdue' : 'normal',
+      // No quick add on a past day: a new action wouldn't be due in the past.
+      ...(i >= 0 ? { addTarget: { projectId: null, parentId: null, dueDate: d } } : {}),
       rows,
     });
   }

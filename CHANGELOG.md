@@ -7,6 +7,29 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ### Added
 - **Paste a list into Quick Entry.** Paste several lines and each becomes an action, with its own shorthand, in one step: the button says how many, and one undo takes the whole paste back. List markers (`- `, `* `, `1. `, `- [ ] `) are dropped, blank lines are skipped, and a line with no title left is ignored.
 
+## 3.1.0 — 2026-12-04
+
+### Added
+- **Calendar view in Forecast:** a **List / Calendar** switch shows a month grid, where each day lists its first few actions and calendar events (with "+N" for the rest). Arrows move to any month; tap a day to open the list at that day. The week starts on your region's first day, and the choice is remembered per device. Needs the new APK.
+
+### Changed
+- **Forecast opened at a past day** (from the calendar view or the widget) lists only what was due that day, as its own entry after **Past**, instead of everything overdue.
+
+## 3.0.0 — 2026-12-04
+
+### Changed
+- **FocusFlow moved to the `Chuckworks-Engineering` GitHub organization:** the repository is now `github.com/Chuckworks-Engineering/FocusFlow` (old links redirect), and Docker images are published (from 2.8.0 on) as `ghcr.io/chuckworks-engineering/focusflow-web` and `ghcr.io/chuckworks-engineering/focusflow-sync`. If you run your own `compose.yaml`, update the two `image:` lines (see docs/DOCKER.md). The Android app is unchanged: updates install over the existing app as before.
+
+## 2.8.1 — 2026-12-04
+
+No changes: the v2.8.1 tag was created on the 2.8.0 code, so 2.8.1 is the same as 2.8.0. The organization move planned for it is in 3.0.0.
+
+## 2.8.0 — 2026-12-04
+
+### Added
+- **Forecast calendar widget (Android):** a month grid for the home screen, showing each day's due, overdue and starting actions and, when Calendar in Forecast is on, your calendar events (from the calendars chosen there). Arrows move between months (last month to three months ahead); tap a day to open Forecast at that day. Needs the new APK.
+- **Forecast opens at a date** from a `focusflow://forecast?date=YYYY-MM-DD` link (used by the widget). A day beyond the day strip gets its own entry at the end of the strip.
+
 ## 2.7.0 — 2026-12-02
 
 ### Added

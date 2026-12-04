@@ -1,5 +1,5 @@
 /** Short explanations behind each view's (?) button, with a link into the user guide. */
-const WIKI = 'https://github.com/smith8ca/FocusFlow/wiki';
+const WIKI = 'https://github.com/Chuckworks-Engineering/FocusFlow/wiki';
 
 export interface ViewHelp {
   title: string;
@@ -35,7 +35,7 @@ export const VIEW_HELP = {
   },
   forecast: {
     title: 'Forecast',
-    body: 'What’s overdue, due today, becoming available today, and coming up. Use due dates only for real deadlines, so this view stays meaningful. On Android, it can also show your calendar events (Settings → Calendar in Forecast).',
+    body: 'What’s overdue, due today, becoming available today, and coming up. Switch between List and Calendar for a month grid; tap a day there to list just that day. Use due dates only for real deadlines, so this view stays meaningful. On Android, it can also show your calendar events (Settings → Calendar in Forecast).',
     link: `${WIKI}/Perspectives#built-in-perspectives`,
   },
   flagged: {

@@ -2,8 +2,8 @@
 
 ## Install
 
-- **Android:** open the [latest release](https://github.com/smith8ca/FocusFlow/releases/latest) on your phone, download `FocusFlow-<version>.apk` and open it. Android may ask you to allow installing apps from your browser. Later versions install over the old one, and your data stays.
-- **Web:** FocusFlow's web app is a static site you can host yourself. See [Getting started in the README](https://github.com/smith8ca/FocusFlow#web). Data is stored in that browser.
+- **Android:** open the [latest release](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest) on your phone, download `FocusFlow-<version>.apk` and open it. Android may ask you to allow installing apps from your browser. Later versions install over the old one, and your data stays.
+- **Web:** FocusFlow's web app is a static site you can host yourself. See [Getting started in the README](https://github.com/Chuckworks-Engineering/FocusFlow#web). Data is stored in that browser.
 
 The first time you open FocusFlow it contains **sample data** (a few projects, tags and perspectives), so you can try things out. When you're ready, **Settings → Data → Erase all data** gives you a clean start. You can undo it until the app restarts.
 
@@ -79,6 +79,16 @@ Long-press an empty spot on your home screen, choose **Widgets**, and drag **Foc
 - Tap the **circle** next to an action to complete it. It disappears from the widget straight away; FocusFlow records the completion (and syncs it) the next time you open the app, with an Undo.
 - The widget updates whenever you change something in FocusFlow and whenever you open the app. It can't work out a new day on its own, so after midnight it asks you to open FocusFlow until you do.
 - It shows everything, whatever you've [focused](Focus-Mode) on. Resize it to show more or less.
+
+### Forecast calendar widget
+
+A second widget, **FocusFlow Forecast**, shows a month at a time, like a wall calendar. Each day lists what's on it: actions **due** (red when overdue), actions **becoming available** (their defer date), and, if you've turned on [Calendar in Forecast](Perspectives#calendar-events-in-forecast-android), your calendar **events** in their calendar's colour. When a day has more than fits, it shows **+N**.
+
+- **‹ ›** move between months: from last month to three months ahead. Tap the month's name to go back to this month (on this month, it opens Forecast).
+- Tap a **day** to open Forecast at that day, or **+** to add an action with Quick Entry.
+- Which calendars it shows follows **Settings → Calendar in Forecast**: turn calendars off there to show only actions, or pick the calendars you want.
+- It updates when you change something in FocusFlow and when you open the app. Events you add in your calendar app appear the next time you open FocusFlow. After midnight it asks you to open FocusFlow until you do.
+- Resize it: a taller widget lists more per day.
 
 ## Capture from other apps (Android)
 

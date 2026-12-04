@@ -11,4 +11,9 @@
   <string name="focusflow_widget_someday">Someday</string>
   <string name="focusflow_widget_someday_empty">Nothing tagged Someday.</string>
   <string name="focusflow_widget_open">Open FocusFlow to bring this up to date.</string>
+  <string name="focusflow_widget_cal_label">FocusFlow Forecast</string>
+  <string name="focusflow_widget_cal_description">A month of Forecast: due actions, actions becoming available and, if turned on in Settings, your calendar events.</string>
+  <string name="focusflow_widget_cal_prev">Previous month</string>
+  <string name="focusflow_widget_cal_next">Next month</string>
+  <string name="focusflow_widget_cal_open">Open FocusFlow to bring this up to date.</string>
 </resources>

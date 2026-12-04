@@ -77,7 +77,9 @@ export function QuickEntry() {
                   // On the web Enter saves, as it does in a single line, and Shift+Enter starts a new
                   // line; on a phone the return key types a new line and Save adds the list. Enter that
                   // confirms an input-method (IME) word is not a save.
-                  const composing = !!(e.nativeEvent as { isComposing?: boolean }).isComposing;
+                  // Safari sends the confirming Enter with isComposing already false and keyCode 229.
+                  const native = e.nativeEvent as { isComposing?: boolean; keyCode?: number };
+                  const composing = !!native.isComposing || native.keyCode === 229;
                   const web = Platform.OS === 'web' && key === 'Enter' && !(e as { shiftKey?: boolean }).shiftKey && !composing;
                   if (web) {
                     (e as { preventDefault?: () => void }).preventDefault?.();
