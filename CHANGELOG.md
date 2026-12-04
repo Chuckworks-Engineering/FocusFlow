@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.2.0 — 2026-12-04
 
 ### Added
 - **Paste a list into Quick Entry.** Paste several lines and each becomes an action, with its own shorthand, in one step: the button says how many, and one undo takes the whole paste back. List markers (`- `, `* `, `1. `, `- [ ] `) are dropped, blank lines are skipped, and a line with no title left is ignored.
