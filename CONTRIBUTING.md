@@ -4,11 +4,11 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome. Ever
 
 ## Reporting bugs and suggesting features
 
-- Questions and early ideas go in [Discussions](https://github.com/smith8ca/FocusFlow/discussions); issues are for bugs and concrete feature requests.
-- New to the code? Look for issues labelled [`good first issue`](https://github.com/smith8ca/FocusFlow/labels/good%20first%20issue).
+- Questions and early ideas go in [Discussions](https://github.com/chuckworks/FocusFlow/discussions); issues are for bugs and concrete feature requests.
+- New to the code? Look for issues labelled [`good first issue`](https://github.com/chuckworks/FocusFlow/labels/good%20first%20issue).
 
-- Search the [existing issues](https://github.com/smith8ca/FocusFlow/issues) first.
-- Use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). For bugs, include your platform (web browser or Android version), FocusFlow version, steps to reproduce, and what you expected.
+- Search the [existing issues](https://github.com/chuckworks/FocusFlow/issues) first.
+- Use the [issue templates](https://github.com/chuckworks/FocusFlow/issues/new/choose). For bugs, include your platform (web browser or Android version), FocusFlow version, steps to reproduce, and what you expected.
 - **Security problems:** please don't open a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Working on the code

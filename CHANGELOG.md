@@ -8,6 +8,9 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 - **Forecast calendar widget (Android):** a month grid for the home screen, showing each day's due, overdue and starting actions and, when Calendar in Forecast is on, your calendar events (from the calendars chosen there). Arrows move between months (last month to three months ahead); tap a day to open Forecast at that day. Needs the new APK.
 - **Forecast opens at a date** from a `focusflow://forecast?date=YYYY-MM-DD` link (used by the widget). A day beyond the day strip gets its own entry at the end of the strip.
 
+### Changed
+- **FocusFlow moved to the `chuckworks` GitHub organization:** the repository is now `github.com/chuckworks/FocusFlow` (old links redirect), and Docker images are published as `ghcr.io/chuckworks/focusflow-web` and `ghcr.io/chuckworks/focusflow-sync`. If you run your own `compose.yaml`, update the two `image:` lines (see docs/DOCKER.md). The Android app is unchanged: updates install over the existing app as before.
+
 ## 2.7.0 — 2026-12-02
 
 ### Added
