@@ -101,6 +101,7 @@ test('a forecast?date= link (a day tapped in the widget) opens Forecast at that 
   expect(await screen.findByText('Renew passport')).toBeOnTheScreen();
   // Only that day, selected in the strip (added after Future, labelled with its month).
   expect(screen.getByText(/Tap the selected day again to show everything/)).toBeOnTheScreen();
-  const selected = screen.getByRole('button', { selected: true });
-  expect(selected).toHaveTextContent(new RegExp(`${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][later.getMonth()]}\\s*${later.getDate()}`));
+  // (By name: the List/Calendar switch is a selected button too.)
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][later.getMonth()];
+  expect(screen.getByRole('button', { selected: true, name: new RegExp(`${month}\\s*${later.getDate()}`) })).toBeOnTheScreen();
 });

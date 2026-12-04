@@ -12,7 +12,7 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 | **Today** | What needs attention today, each action once: **Overdue**, **Due today** (including dates inherited from projects), **Starting today** (deferred to today), then **Flagged**. Shows Remaining by default, so a due action still shows even if something blocks it. Actions added from Today's **Add action…** row are flagged; the **+** on *Due today* adds one due today |
 | **Projects** | Your library of folders and projects |
 | **Tags** | Actions by tag, plus **Untagged** |
-| **Forecast** | Overdue items, today (including what becomes available today), the next days, and later, with a day strip showing counts |
+| **Forecast** | Overdue items, today (including what becomes available today), the next days, and later, with a day strip showing counts; or a month calendar |
 | **Flagged** | All available flagged actions, including those flagged through their project |
 | **Anytime** | Things you could do whenever you have a moment: available actions with no due date (their own or inherited), grouped by project with the Inbox first. Deferred, blocked and on-hold actions aren't shown. Actions added here go to the Inbox |
 | **Someday** | Ideas parked for later: **Projects on hold**, and remaining actions with a **Someday** tag (any tag whose name starts with "Someday", such as *Someday/Maybe*, and its sub-tags). Someday tags always count as **On Hold**, so these actions don't show in Anytime, Flagged or other lists of what you can do now, and tagging an Inbox action Someday moves it out of the Inbox. Once such a tag exists, actions added here get it. Look through it in your weekly review |
@@ -23,6 +23,15 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 
 ![Forecast](images/desktop-forecast-dark.png)
 
+### Calendar view in Forecast
+
+The **List / Calendar** switch at the top of Forecast shows a month grid instead of the list. Each day lists its first few items (overdue actions in red, actions due, actions becoming available, and calendar events when they're turned on) with "+N" for the rest.
+
+- The arrows move to any month, earlier or later; **Today** brings you back to this month.
+- Tap a day to open the list at just that day. A past day lists only what was due on that day; the strip's **Past** still shows everything overdue.
+- The week starts on the day your device's region uses.
+- The choice is remembered on each device, like the Sections / Tree switch in All Actions.
+
 ### Calendar events in Forecast (Android)
 
 Forecast can show the events from your phone's calendars under each day, next to your actions, so you can see how full a day is before you plan it.
@@ -32,7 +41,7 @@ Forecast can show the events from your phone's calendars under each day, next to
 - Events show their time (or **All day**), title and location, in the calendar's colour. Days with events get a dot in the day strip, and a day with events but no actions still appears.
 - FocusFlow only **reads** your calendars: it doesn't change, store or sync events. Changes you make in your calendar app show up when you return to FocusFlow.
 - The web app can't read your phone's calendars, so it shows no events.
-- The same choice applies to the [Forecast calendar widget](Getting-Started#forecast-calendar-widget). Tapping a day in that widget opens Forecast at that day; a day further ahead than the strip gets its own entry at the end of the strip.
+- The same choice applies to the [Forecast calendar widget](Getting-Started#forecast-calendar-widget). Tapping a day in that widget opens Forecast at that day; a day further ahead than the strip gets its own entry at the end of the strip, and a past day gets one right after **Past**.
 
 ## Custom perspectives
 

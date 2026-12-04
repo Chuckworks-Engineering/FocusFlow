@@ -2,6 +2,14 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 3.1.0 — 2026-12-04
+
+### Added
+- **Calendar view in Forecast:** a **List / Calendar** switch shows a month grid, where each day lists its first few actions and calendar events (with "+N" for the rest). Arrows move to any month; tap a day to open the list at that day. The week starts on your region's first day, and the choice is remembered per device. Needs the new APK.
+
+### Changed
+- **Forecast opened at a past day** (from the calendar view or the widget) lists only what was due that day, as its own entry after **Past**, instead of everything overdue.
+
 ## 3.0.0 — 2026-12-04
 
 ### Changed
