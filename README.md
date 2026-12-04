@@ -6,16 +6,16 @@
 
 **A GTD task manager for the web and Android, with end-to-end encrypted sync you host yourself.**
 
-[![Latest release](https://img.shields.io/github/v/release/smith8ca/FocusFlow?label=release&color=1F6F80)](https://github.com/smith8ca/FocusFlow/releases/latest)
-[![CI](https://github.com/smith8ca/FocusFlow/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/smith8ca/FocusFlow/actions/workflows/ci.yml)
-[![Android APK build](https://github.com/smith8ca/FocusFlow/actions/workflows/android-release.yml/badge.svg)](https://github.com/smith8ca/FocusFlow/actions/workflows/android-release.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/smith8ca/FocusFlow?color=1F6F80)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Chuckworks-Engineering/FocusFlow?label=release&color=1F6F80)](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest)
+[![CI](https://github.com/Chuckworks-Engineering/FocusFlow/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Chuckworks-Engineering/FocusFlow/actions/workflows/ci.yml)
+[![Android APK build](https://github.com/Chuckworks-Engineering/FocusFlow/actions/workflows/android-release.yml/badge.svg)](https://github.com/Chuckworks-Engineering/FocusFlow/actions/workflows/android-release.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/Chuckworks-Engineering/FocusFlow?color=1F6F80)](LICENSE)
 [![Platforms: web and Android](https://img.shields.io/badge/platforms-web%20%7C%20Android-1F6F80)](#getting-started)
 [![Sync: end-to-end encrypted](https://img.shields.io/badge/sync-end--to--end%20encrypted-2E7D32)](docs/SYNC_DESIGN.md)
 [![Built with Expo](https://img.shields.io/badge/built%20with-Expo%20%2B%20React%20Native-4630EB)](https://expo.dev)
-[![Open issues](https://img.shields.io/github/issues/smith8ca/FocusFlow?color=1F6F80)](https://github.com/smith8ca/FocusFlow/issues)
+[![Open issues](https://img.shields.io/github/issues/Chuckworks-Engineering/FocusFlow?color=1F6F80)](https://github.com/Chuckworks-Engineering/FocusFlow/issues)
 
-[Download for Android](https://github.com/smith8ca/FocusFlow/releases/latest) · [User guide (wiki)](https://github.com/smith8ca/FocusFlow/wiki) · [Report a bug](https://github.com/smith8ca/FocusFlow/issues/new/choose) · [Changelog](CHANGELOG.md)
+[Download for Android](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest) · [User guide (wiki)](https://github.com/Chuckworks-Engineering/FocusFlow/wiki) · [Report a bug](https://github.com/Chuckworks-Engineering/FocusFlow/issues/new/choose) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -95,7 +95,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 | **Storage** | Local-first: IndexedDB on web, AsyncStorage on Android. JSON backup export/import on both: a file download/upload on web, the system share sheet and file picker on Android |
 | **Layout** | Wide (≥ 900 px): three panes (sidebar, outline, inspector). Phones: a bottom tab bar (Inbox, Forecast, Flagged, Projects, More), a ☰ drawer with every perspective, the library, Focus and Settings, a top bar with ☰ or ←, and a floating "+". Lists are grouped in rounded cards, and each row has a "⋯" menu with the same actions as multi-select |
 
-**Not built yet** (known gaps compared with OmniFocus-class apps; see the [issues](https://github.com/smith8ca/FocusFlow/issues)):
+**Not built yet** (known gaps compared with OmniFocus-class apps; see the [issues](https://github.com/Chuckworks-Engineering/FocusFlow/issues)):
 
 - **Drag-and-drop** reordering (use Tab/Shift-Tab, Alt+↑/↓, or the inspector's Arrange buttons)
 - Reminders **on web**, recurring "daily summary" notifications, and per-action custom reminder times
@@ -108,7 +108,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 
 ### Android
 
-1. On your phone, open the [latest release](https://github.com/smith8ca/FocusFlow/releases/latest) and download **`FocusFlow-<version>.apk`**.
+1. On your phone, open the [latest release](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest) and download **`FocusFlow-<version>.apk`**.
 2. Open it and allow installing apps from your browser if Android asks.
 
 Updates install over the previous version; your data stays. See [docs/RELEASING.md](docs/RELEASING.md) for details and for building your own signed APK.
@@ -118,7 +118,7 @@ Updates install over the previous version; your data stays. See [docs/RELEASING.
 **With Docker Compose** (the web app and the sync server on one address; amd64 and arm64):
 
 ```bash
-curl -O https://raw.githubusercontent.com/smith8ca/FocusFlow/main/compose.yaml
+curl -O https://raw.githubusercontent.com/Chuckworks-Engineering/FocusFlow/main/compose.yaml
 docker compose up -d     # then open http://<host>:8080
 ```
 
@@ -145,7 +145,7 @@ Open **Settings → Sync**, choose **WebDAV / Nextcloud** or **FocusFlow server*
 
 | | |
 | --- | --- |
-| [User guide (wiki)](https://github.com/smith8ca/FocusFlow/wiki) | How to use FocusFlow, GTD concepts, perspectives and best practices |
+| [User guide (wiki)](https://github.com/Chuckworks-Engineering/FocusFlow/wiki) | How to use FocusFlow, GTD concepts, perspectives and best practices |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Project layout, commands, how the app's rules are defined, Android testing |
 | [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md) | Sync design, security model and status |
 | [docs/RELEASING.md](docs/RELEASING.md) | Building, signing and releasing the Android APK |
@@ -154,13 +154,13 @@ Open **Settings → Sync**, choose **WebDAV / Nextcloud** or **FocusFlow server*
 
 ## Status
 
-- **[v1.0.0](https://github.com/smith8ca/FocusFlow/releases/tag/v1.0.0)** is the first release (web and Android), and it has been used on a real Android phone.
+- **[v1.0.0](https://github.com/Chuckworks-Engineering/FocusFlow/releases/tag/v1.0.0)** is the first release (web and Android), and it has been used on a real Android phone.
 - **Sync** is built and tested (unit, integration and browser tests, and an Android build) and will be in the next release. It hasn't been tried across real phones yet.
-- **Feature ideas and bugs** are tracked in [GitHub issues](https://github.com/smith8ca/FocusFlow/issues).
+- **Feature ideas and bugs** are tracked in [GitHub issues](https://github.com/Chuckworks-Engineering/FocusFlow/issues).
 
 ## Contributing
 
-Bug reports and ideas are welcome. Please use the [issue templates](https://github.com/smith8ca/FocusFlow/issues/new/choose). Questions are welcome in [Discussions](https://github.com/smith8ca/FocusFlow/discussions). If you'd like to work on code, read [CONTRIBUTING.md](CONTRIBUTING.md) first; everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
+Bug reports and ideas are welcome. Please use the [issue templates](https://github.com/Chuckworks-Engineering/FocusFlow/issues/new/choose). Questions are welcome in [Discussions](https://github.com/Chuckworks-Engineering/FocusFlow/discussions). If you'd like to work on code, read [CONTRIBUTING.md](CONTRIBUTING.md) first; everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 

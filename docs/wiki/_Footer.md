@@ -1,1 +1,1 @@
-FocusFlow is open source under the [Apache-2.0 license](https://github.com/smith8ca/FocusFlow/blob/main/LICENSE). This wiki is generated from [`docs/wiki/`](https://github.com/smith8ca/FocusFlow/tree/main/docs/wiki) in the repository: edit it there.
+FocusFlow is open source under the [Apache-2.0 license](https://github.com/Chuckworks-Engineering/FocusFlow/blob/main/LICENSE). This wiki is generated from [`docs/wiki/`](https://github.com/Chuckworks-Engineering/FocusFlow/tree/main/docs/wiki) in the repository: edit it there.

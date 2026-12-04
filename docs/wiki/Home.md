@@ -24,4 +24,4 @@ It runs in the browser and on Android, keeps your data on your device, and can s
 - [Backups and reminders](Backups-and-Reminders)
 - [FAQ and troubleshooting](FAQ)
 
-Found a mistake in this guide, or something missing? [Open an issue](https://github.com/smith8ca/FocusFlow/issues/new/choose).
+Found a mistake in this guide, or something missing? [Open an issue](https://github.com/Chuckworks-Engineering/FocusFlow/issues/new/choose).
