@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day cell in the Forecast calendar widget: hairlines on the top and left make the grid. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:gravity="top|fill_horizontal" android:height="0.5dp">
+    <shape android:shape="rectangle">
+      <solid android:color="@color/focusflow_widget_cal_grid" />
+    </shape>
+  </item>
+  <item android:gravity="start|fill_vertical" android:width="0.5dp">
+    <shape android:shape="rectangle">
+      <solid android:color="@color/focusflow_widget_cal_grid" />
+    </shape>
+  </item>
+</layer-list>

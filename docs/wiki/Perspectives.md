@@ -32,6 +32,7 @@ Forecast can show the events from your phone's calendars under each day, next to
 - Events show their time (or **All day**), title and location, in the calendar's colour. Days with events get a dot in the day strip, and a day with events but no actions still appears.
 - FocusFlow only **reads** your calendars: it doesn't change, store or sync events. Changes you make in your calendar app show up when you return to FocusFlow.
 - The web app can't read your phone's calendars, so it shows no events.
+- The same choice applies to the [Forecast calendar widget](Getting-Started#forecast-calendar-widget). Tapping a day in that widget opens Forecast at that day; a day further ahead than the strip gets its own entry at the end of the strip.
 
 ## Custom perspectives
 
