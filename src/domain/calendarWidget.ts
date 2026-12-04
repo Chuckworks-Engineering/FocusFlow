@@ -68,18 +68,22 @@ export function calendarWidgetRange(now: Date, before = CALENDAR_WIDGET_MONTHS_B
 }
 
 /**
- * The widget's data. `events` are the calendar events for `calendarWidgetRange` (empty when
- * calendars are off). Like Forecast, it ignores Focus and lists actions, not action groups.
+ * What falls on each day from `from` to `to` (local days, keyed YYYY-MM-DD): actions due
+ * (overdue on past days), actions becoming available (today or later) and calendar events,
+ * at most `max` items per day (`n` counts them all). Days with nothing are left out. Like
+ * Forecast, it ignores Focus and lists actions, not action groups. Shared by the calendar
+ * widget and Forecast's calendar view.
  */
-export function calendarWidgetData(
+export function calendarDays(
   index: Index,
+  from: Date,
+  to: Date,
   events: CalendarEvent[] = [],
-  scheme = 'focusflow',
   max = CALENDAR_WIDGET_MAX_ITEMS,
-): CalendarWidgetData {
-  const now = index.now;
-  const today = startOfDay(now);
-  const { from, to } = calendarWidgetRange(now);
+): Record<string, CalendarWidgetDay> {
+  const today = startOfDay(index.now);
+  const first = startOfDay(from);
+  const last = endOfDay(to);
 
   // Actions per day: due (overdue on past days) and becoming available (today or later).
   const due = new Map<string, Task[]>();
@@ -93,15 +97,17 @@ export function calendarWidgetData(
     const s = index.status(t.id);
     if (!s.remaining || s.isGroup) continue;
     const d = s.effectiveDue;
-    if (d && d >= from && d <= to) push(due, localDateKey(d), t);
+    if (d && d >= first && d <= last) push(due, localDateKey(d), t);
     const defer = fromISO(t.deferDate);
-    if (defer && defer >= today && defer <= to && !(d && localDateKey(d) === localDateKey(defer))) push(starting, localDateKey(defer), t);
+    if (defer && defer >= today && defer >= first && defer <= last && !(d && localDateKey(d) === localDateKey(defer))) {
+      push(starting, localDateKey(defer), t);
+    }
   }
   const byTime = (when: (t: Task) => Date | null) => (a: Task, b: Task) =>
     (when(a)?.getTime() ?? 0) - (when(b)?.getTime() ?? 0) || (a.title || '').localeCompare(b.title || '');
 
   const days: Record<string, CalendarWidgetDay> = {};
-  for (let day = from; day <= to; day = addDays(day, 1)) {
+  for (let day = first; day <= last; day = addDays(day, 1)) {
     const key = localDateKey(day);
     const past = day < today;
     const dayEvents = events.length ? eventsOnDay(events, day) : [];
@@ -119,6 +125,21 @@ export function calendarWidgetData(
     ];
     if (items.length) days[key] = { n: items.length, items: items.slice(0, max) };
   }
+  return days;
+}
 
+/**
+ * The widget's data. `events` are the calendar events for `calendarWidgetRange` (empty when
+ * calendars are off).
+ */
+export function calendarWidgetData(
+  index: Index,
+  events: CalendarEvent[] = [],
+  scheme = 'focusflow',
+  max = CALENDAR_WIDGET_MAX_ITEMS,
+): CalendarWidgetData {
+  const now = index.now;
+  const { from, to } = calendarWidgetRange(now);
+  const days = calendarDays(index, from, to, events, max);
   return { v: 1, scheme, date: localDateKey(now), from: monthKey(from), to: monthKey(to), days };
 }

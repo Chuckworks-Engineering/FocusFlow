@@ -105,11 +105,12 @@ describe('Forecast calendar widget data', () => {
 describe('Forecast opened at a date (forecast?date=, from the widget)', () => {
   const index = buildIndex(emptyDatabase(), NOW);
 
-  it('maps a local date to a day key: past, a strip day, or a later day; ignores bad input', () => {
+  it('maps a local date to a day key: a past day, a strip day, or a later day; ignores bad input', () => {
     expect(forecastDayKey(index, '2026-12-04')).toBe('d0');
     expect(forecastDayKey(index, '2026-12-10')).toBe('d6');
     expect(forecastDayKey(index, '2027-01-13')).toBe('d40');
-    expect(forecastDayKey(index, '2026-12-03')).toBe('past');
+    expect(forecastDayKey(index, '2026-12-03')).toBe('d-1');
+    expect(forecastDayKey(index, '2026-11-20')).toBe('d-14');
     expect(forecastDayKey(index, '2026-02-30')).toBeUndefined();
     expect(forecastDayKey(index, 'soon')).toBeUndefined();
     expect(forecastDayKey(index, undefined)).toBeUndefined();
@@ -132,5 +133,23 @@ describe('Forecast opened at a date (forecast?date=, from the widget)', () => {
     expect(sections[0].rows).toHaveLength(1);
     // Shown even when empty, so the tapped day is there to add to.
     expect(forecastSections(ix, 'd42').map((s) => [s.key, s.rows.length])).toEqual([['d42', 0]]);
+  });
+
+  it('adds a past day after Past and shows only what was due that day', () => {
+    let db: Database = emptyDatabase();
+    [db] = ops.createTask(db, { title: 'Renew card', dueDate: new Date(2026, 10, 20, 17).toISOString() }, NOW);
+    [db] = ops.createTask(db, { title: 'Pay rent', dueDate: new Date(2026, 10, 30, 17).toISOString() }, NOW);
+    const ix = buildIndex(db, NOW);
+
+    const strip = forecastDays(ix, 7, -14);
+    expect(strip.map((d) => d.key)).toEqual(['past', 'd-14', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'future']);
+    expect(strip[1]).toMatchObject({ label: 'Nov', count: 1, tone: 'overdue', date: new Date(2026, 10, 20) });
+
+    const sections = forecastSections(ix, 'd-14');
+    expect(sections.map((s) => [s.key, s.tone, s.rows.length])).toEqual([['d-14', 'overdue', 1]]);
+    // No quick add on a past day.
+    expect(sections[0].addTarget).toBeUndefined();
+    // The whole Past bucket still lists both.
+    expect(forecastSections(ix, 'past')[0].rows).toHaveLength(2);
   });
 });
