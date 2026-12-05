@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.3.0 — 2026-12-05
 
 ### Added
 - **Overdue actions in one tap:** when the count next to **Today** or **Forecast** in the menu is red (something is overdue), tapping the number opens Forecast's **Past**, which lists every overdue action. Links can open it too (`focusflow://forecast?date=past`).
