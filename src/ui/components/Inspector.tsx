@@ -239,7 +239,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
           Inside “{parent.title || 'Untitled'}”
         </Text>
       )}
-      <TagsField tagIds={task.tagIds} onChange={(tagIds) => update({ tagIds })} />
+      <TagsField tagIds={task.tagIds} onChange={(tagIds) => commit((db) => ops.setTaskTags(db, taskId, tagIds))} />
       <DateField label="Defer until" kind="defer" value={task.deferDate} inheritedHint={inheritedDefer} onChange={(deferDate) => update({ deferDate })} />
       <DateField label="Due" kind="due" value={task.dueDate} inheritedHint={inheritedDue} onChange={(dueDate) => update({ dueDate })} />
       <RepeatField value={task.repeat} onChange={(repeat) => update({ repeat })} />
@@ -376,7 +376,7 @@ export function ProjectInspector({ projectId, onClose }: { projectId: ID; onClos
         valueIcon="folder-outline"
         onPick={(folderId) => update({ folderId })}
       />
-      <TagsField tagIds={p.tagIds} onChange={(tagIds) => update({ tagIds })} />
+      <TagsField tagIds={p.tagIds} onChange={(tagIds) => commit((db) => ops.setProjectTags(db, projectId, tagIds))} />
       <DateField label="Defer until" kind="defer" value={p.deferDate} onChange={(deferDate) => update({ deferDate })} />
       <DateField label="Due" kind="due" value={p.dueDate} onChange={(dueDate) => update({ dueDate })} />
 

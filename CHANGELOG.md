@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- **Tags cascade to the actions inside.** Adding a tag to a project or an action group adds it to every open action in it (at any depth); removing it from the parent removes it from them too. Each action can still drop the tag on its own, and completed or dropped actions are left as they were. New actions created inside a project or group start with its tags. Adding a tag the parent already has (Add tag… in the selection bar) fills it in on the actions that lack it.
+
 ## 3.2.0 — 2026-12-04
 
 ### Added
