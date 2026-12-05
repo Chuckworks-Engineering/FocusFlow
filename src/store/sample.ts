@@ -71,6 +71,15 @@ export function sampleDatabase(now = new Date()): Database {
 
   // Custom perspectives
   [db] = ops.createPerspective(db, {
+    title: 'Overdue',
+    icon: 'flame',
+    color: '#DB3E4B',
+    availability: 'remaining',
+    filter: { kind: 'group', match: 'all', rules: [{ kind: 'status', status: 'overdue' }] },
+    groupBy: 'project',
+    sortBy: 'due',
+  });
+  [db] = ops.createPerspective(db, {
     title: 'Due This Week',
     icon: 'time',
     color: '#DB3E4B',

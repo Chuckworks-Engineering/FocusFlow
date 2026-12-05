@@ -17,6 +17,9 @@ import { font, radius, space, useTheme } from '../theme';
 import { DropTarget, DropTargetClip } from '../dnd/dropTargets';
 import { setFolderProjectsHold, toggleOnHoldAction } from '../projectQuickActions';
 
+/** A count next to a view; `onPress` makes it a button of its own (the red overdue count). */
+type Badge = { n: number; color?: string; onPress?: () => void };
+
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
   const index = useIndex();
@@ -31,16 +34,27 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     [index],
   );
 
-  const badgeFor = (id: PerspectiveId): { n: number; color?: string } | null => {
+  // A red count (something overdue) opens Forecast's Past: every overdue action.
+  const showOverdue = () => {
+    useStore.getState().setForecastCalendar(false);
+    const href = '/forecast?date=past';
+    if (compact) goToRoot(href);
+    else router.push(href as never);
+    onNavigate?.();
+  };
+
+  const badgeFor = (id: PerspectiveId): Badge | null => {
     switch (id) {
       case 'inbox':
         return badges.inbox ? { n: badges.inbox } : null;
       case 'today':
-        return badges.today ? { n: badges.today, color: badges.todayOverdue ? t.overdue : t.perspective.today } : null;
+        if (!badges.today) return null;
+        return badges.todayOverdue ? { n: badges.today, color: t.overdue, onPress: showOverdue } : { n: badges.today, color: t.perspective.today };
       case 'flagged':
         return badges.flagged ? { n: badges.flagged, color: t.flag } : null;
       case 'forecast':
-        return badges.forecast ? { n: badges.forecast, color: badges.forecastOverdue ? t.overdue : t.dueSoon } : null;
+        if (!badges.forecast) return null;
+        return badges.forecastOverdue ? { n: badges.forecast, color: t.overdue, onPress: showOverdue } : { n: badges.forecast, color: t.dueSoon };
       case 'review':
         return badges.review ? { n: badges.review, color: t.perspective.review } : null;
       default:
@@ -48,7 +62,7 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     }
   };
 
-  const item = (key: string, href: string, label: string, icon: IconName, color: string, badge: { n: number; color?: string } | null, depth = 0) => {
+  const item = (key: string, href: string, label: string, icon: IconName, color: string, badge: Badge | null, depth = 0) => {
     const active = path === href || (href !== '/' && path.startsWith(`${href}/`));
     return (
       <HoverPressable
@@ -74,8 +88,12 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
         <Text numberOfLines={1} style={[compact ? styles.labelCompact : styles.labelLarge, { color: t.text }]}>
           {label}
         </Text>
-        {badge && (
-          <Text style={[styles.badge, { color: badge.color ?? t.textSecondary }]}>{badge.n}</Text>
+        {badge?.onPress ? (
+          <Pressable onPress={badge.onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${badge.n}, show overdue actions`} testID={`overdue-badge-${key}`}>
+            <Text style={[styles.badge, { color: badge.color }]}>{badge.n}</Text>
+          </Pressable>
+        ) : (
+          badge && <Text style={[styles.badge, { color: badge.color ?? t.textSecondary }]}>{badge.n}</Text>
         )}
         {!compact && <Icon name="chevron-forward" size={16} color={t.textTertiary} />}
       </HoverPressable>

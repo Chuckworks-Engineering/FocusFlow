@@ -4,6 +4,10 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Added
+- **Overdue actions in one tap:** when the count next to **Today** or **Forecast** in the menu is red (something is overdue), tapping the number opens Forecast's **Past**, which lists every overdue action. Links can open it too (`focusflow://forecast?date=past`).
+- An **Overdue** perspective (Status: Overdue, grouped by project) is part of the sample data; the wiki shows how to create it.
+
 ### Changed
 - **Tags cascade to the actions inside.** Adding a tag to a project or an action group adds it to every open action in it (at any depth); removing it from the parent removes it from them too. Each action can still drop the tag on its own, and completed or dropped actions are left as they were. New actions created inside a project or group start with its tags. Adding a tag the parent already has (Add tag… in the selection bar) fills it in on the actions that lack it.
 

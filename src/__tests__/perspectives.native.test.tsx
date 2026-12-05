@@ -70,3 +70,20 @@ test('deleting asks for confirmation and can be undone', async () => {
   expect(byTitle('Quick Wins')).toBeDefined();
   spy.mockRestore();
 });
+
+test('the sample Overdue perspective and the red counts in the drawer show overdue actions', async () => {
+  const r = await boot('/');
+  const { router } = require('expo-router');
+  await act(async () => router.push(`/perspective/${byTitle('Overdue')!.id}`));
+  expect((await screen.findAllByText('Renew library card')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('Draft summary')).toBeNull(); // not due
+
+  useStore.setState({ forecastCalendar: true });
+  await act(async () => router.replace('/inbox'));
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  await fireEvent.press(await screen.findByTestId('overdue-badge-forecast'));
+  expect(r.getPathname()).toBe('/forecast');
+  expect(useStore.getState().forecastCalendar).toBe(false);
+  expect((await screen.findAllByText('Renew library card')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('Pull numbers from finance')).toBeNull(); // due tomorrow, not overdue
+});
