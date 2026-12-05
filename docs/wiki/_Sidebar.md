@@ -2,6 +2,7 @@
 
 **Basics**
 - [Getting started](Getting-Started)
+- [Install with Obtainium](Install-with-Obtainium)
 - [GTD with FocusFlow](GTD-with-FocusFlow)
 - [Concepts](Concepts)
 - [Perspectives](Perspectives)
