@@ -34,6 +34,7 @@ In a project's view:
 **Tags** describe *where*, *with whom* or *with what* you can do an action: *Calls*, *Errands*, *Computer*, *Sam*, *Low energy*. An action can have several tags. Tags can be nested (*Errands → Hardware store*), and conditions on a tag include its sub-tags.
 
 - A tag that's **On Hold** or **Dropped** makes its actions unavailable. This is useful for *Waiting For*. A **Someday** tag (any tag whose name starts with "Someday", such as *Someday/Maybe*) always counts as On Hold, and an Inbox action tagged Someday leaves the Inbox: it's been decided, "not now".
+- Tags **cascade**: adding a tag to a project or an action group adds it to all the open actions inside it, and removing it from the parent removes it from them. An action can still drop it on its own; completed and dropped actions are left alone. New actions created in a project or group start with its tags.
 - **Tags → Untagged** lists actions without any tag.
 
 ## Dates and flags

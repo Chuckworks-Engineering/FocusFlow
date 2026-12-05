@@ -105,7 +105,7 @@ export default function ProcessInbox() {
         <View style={[styles.row, { marginBottom: space.md }]}>
           <Chip label="Flagged" icon={current.flagged ? 'flag' : 'flag-outline'} color={t.flag} active={current.flagged} onPress={() => s.commit((db) => ops.updateTask(db, id, { flagged: !current.flagged }))} />
         </View>
-        <TagsField key={`tags-${id}`} tagIds={current.tagIds} onChange={(tagIds) => s.commit((db) => ops.updateTask(db, id, { tagIds }))} />
+        <TagsField key={`tags-${id}`} tagIds={current.tagIds} onChange={(tagIds) => s.commit((db) => ops.setTaskTags(db, id, tagIds))} />
         <DateField key={`defer-${id}`} label="Defer until" kind="defer" value={current.deferDate} onChange={(deferDate) => s.commit((db) => ops.updateTask(db, id, { deferDate }))} />
         <DateField key={`due-${id}`} label="Due" kind="due" value={current.dueDate} onChange={(dueDate) => s.commit((db) => ops.updateTask(db, id, { dueDate }))} />
 

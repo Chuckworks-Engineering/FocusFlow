@@ -114,6 +114,7 @@ describe('Forecast opened at a date (forecast?date=, from the widget)', () => {
     expect(forecastDayKey(index, '2026-02-30')).toBeUndefined();
     expect(forecastDayKey(index, 'soon')).toBeUndefined();
     expect(forecastDayKey(index, undefined)).toBeUndefined();
+    expect(forecastDayKey(index, 'past')).toBe('past');
   });
 
   it('adds a later day to the strip and shows only that day', () => {

@@ -105,6 +105,7 @@ export function Drawer() {
     }
   }, [open, slide]);
 
+  const menuIcons = useStore((s) => s.menuIcons);
   const footerItem = (icon: IconName, label: string, onPress: () => void, color?: string) => (
     <HoverPressable
       key={label}
@@ -117,7 +118,7 @@ export function Drawer() {
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Icon name={icon} size={20} color={color ?? t.textSecondary} />
+      {menuIcons && <Icon name={icon} size={20} color={color ?? t.textSecondary} />}
       <Text style={{ color: t.text, fontSize: font.body }}>{label}</Text>
     </HoverPressable>
   );

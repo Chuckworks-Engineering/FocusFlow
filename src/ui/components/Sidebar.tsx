@@ -12,10 +12,14 @@ import { deleteProjectAsk } from '../projectActions';
 import { goToRoot, openProjectInfo } from '../nav';
 import { NameModal } from './Fields';
 import { MenuButton } from './MenuButton';
-import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName, useIsWide } from '../primitives';
+import { HoverPressable, Icon, IconButton, type IconName, noOutline, useIsWide } from '../primitives';
+import { perspectiveIcon } from '../perspectiveStyle';
 import { font, radius, space, useTheme } from '../theme';
 import { DropTarget, DropTargetClip } from '../dnd/dropTargets';
 import { setFolderProjectsHold, toggleOnHoldAction } from '../projectQuickActions';
+
+/** A count next to a view; `onPress` makes it a button of its own (the red overdue count). */
+type Badge = { n: number; color?: string; onPress?: () => void };
 
 export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   const t = useTheme();
@@ -31,16 +35,27 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     [index],
   );
 
-  const badgeFor = (id: PerspectiveId): { n: number; color?: string } | null => {
+  // A red count (something overdue) opens Forecast's Past: every overdue action.
+  const showOverdue = () => {
+    useStore.getState().setForecastCalendar(false);
+    const href = '/forecast?date=past';
+    if (compact) goToRoot(href);
+    else router.push(href as never);
+    onNavigate?.();
+  };
+
+  const badgeFor = (id: PerspectiveId): Badge | null => {
     switch (id) {
       case 'inbox':
         return badges.inbox ? { n: badges.inbox } : null;
       case 'today':
-        return badges.today ? { n: badges.today, color: badges.todayOverdue ? t.overdue : t.perspective.today } : null;
+        if (!badges.today) return null;
+        return badges.todayOverdue ? { n: badges.today, color: t.overdue, onPress: showOverdue } : { n: badges.today, color: t.perspective.today };
       case 'flagged':
         return badges.flagged ? { n: badges.flagged, color: t.flag } : null;
       case 'forecast':
-        return badges.forecast ? { n: badges.forecast, color: badges.forecastOverdue ? t.overdue : t.dueSoon } : null;
+        if (!badges.forecast) return null;
+        return badges.forecastOverdue ? { n: badges.forecast, color: t.overdue, onPress: showOverdue } : { n: badges.forecast, color: t.dueSoon };
       case 'review':
         return badges.review ? { n: badges.review, color: t.perspective.review } : null;
       default:
@@ -48,7 +63,10 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     }
   };
 
-  const item = (key: string, href: string, label: string, icon: IconName, color: string, badge: { n: number; color?: string } | null, depth = 0) => {
+  // Settings → Appearance can turn the menu's icons off (a text-only menu).
+  const menuIcons = useStore((s) => s.menuIcons);
+  /** `icon` undefined: a perspective without one (a blank space keeps labels aligned). */
+  const item = (key: string, href: string, label: string, icon: IconName | undefined, color: string, badge: Badge | null, depth = 0) => {
     const active = path === href || (href !== '/' && path.startsWith(`${href}/`));
     return (
       <HoverPressable
@@ -68,14 +86,20 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
         accessibilityRole="link"
         accessibilityState={{ selected: active }}
       >
-        <View style={[styles.iconWrap, !compact && { backgroundColor: `${color}1F` }]}>
-          <Icon name={icon} size={compact ? 17 : 20} color={color} />
-        </View>
+        {menuIcons && (
+          <View style={[styles.iconWrap, !compact && !!icon && { backgroundColor: `${color}1F` }]}>
+            {icon && <Icon name={icon} size={compact ? 17 : 20} color={color} />}
+          </View>
+        )}
         <Text numberOfLines={1} style={[compact ? styles.labelCompact : styles.labelLarge, { color: t.text }]}>
           {label}
         </Text>
-        {badge && (
-          <Text style={[styles.badge, { color: badge.color ?? t.textSecondary }]}>{badge.n}</Text>
+        {badge?.onPress ? (
+          <Pressable onPress={badge.onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${badge.n}, show overdue actions`} testID={`overdue-badge-${key}`}>
+            <Text style={[styles.badge, { color: badge.color }]}>{badge.n}</Text>
+          </Pressable>
+        ) : (
+          badge && <Text style={[styles.badge, { color: badge.color ?? t.textSecondary }]}>{badge.n}</Text>
         )}
         {!compact && <Icon name="chevron-forward" size={16} color={t.textTertiary} />}
       </HoverPressable>
@@ -114,7 +138,7 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
       {perspectivesOpen && (
         <>
           {custom.map(({ p, count }) =>
-            item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', toIconName(p.icon), p.color, count ? { n: count } : null),
+            item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', perspectiveIcon(p.icon), p.color, count ? { n: count } : null),
           )}
           {item('cp:new', '/perspective-edit/new', 'New Perspective…', 'add-circle-outline', t.textTertiary, null)}
         </>
@@ -140,7 +164,7 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
                     hitSlop={4}
                   >
                     <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={12} color={t.textTertiary} />
-                    <Icon name={open ? 'folder-open-outline' : 'folder-outline'} size={14} color={t.textTertiary} />
+                    {menuIcons && <Icon name={open ? 'folder-open-outline' : 'folder-outline'} size={14} color={t.textTertiary} />}
                     <Text style={[styles.folderLabel, { color: t.textSecondary }]} numberOfLines={1}>
                       {f.title}
                     </Text>
@@ -455,6 +479,7 @@ export function Sidebar() {
 
 function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label: string; detail?: string; href: string; color?: string }) {
   const t = useTheme();
+  const menuIcons = useStore((s) => s.menuIcons);
   const path = usePathname();
   const active = path === href;
   return (
@@ -465,7 +490,7 @@ function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label
       accessibilityRole="link"
       accessibilityLabel={detail ? `${label}: ${detail}` : label}
     >
-      <Icon name={icon} size={17} color={color ?? t.textSecondary} />
+      {menuIcons && <Icon name={icon} size={17} color={color ?? t.textSecondary} />}
       <Text style={{ color: t.text, fontSize: font.body - 1, flex: 1 }}>{label}</Text>
       {!!detail && (
         <Text numberOfLines={1} style={{ color: color ?? t.textTertiary, fontSize: font.small, flexShrink: 1 }}>
