@@ -68,11 +68,14 @@ export function createTask(db: Database, input: NewTaskInput, now = new Date()):
   const parent = input.parentId ? db.tasks[input.parentId] : undefined;
   const projectId = parent ? parent.projectId : input.projectId ?? null;
   const parentId = parent ? parent.id : null;
+  // A new action starts with the tags of the group or project it's created in (tags cascade).
+  const container = parent ?? (projectId ? db.projects[projectId] : undefined);
+  const tagIds = [...new Set([...(input.tagIds ?? []), ...(container?.tagIds ?? []).filter((t) => db.tags[t])])];
   const task: Task = {
     id,
     title: input.title ?? '',
     note: input.note ?? '',
-    tagIds: input.tagIds ?? [],
+    tagIds,
     flagged: input.flagged ?? false,
     deferDate: input.deferDate ?? null,
     dueDate: input.dueDate ?? null,
@@ -708,17 +711,67 @@ export function moveMany(db: Database, ids: ID[], projectId: ID | null, now = ne
   return topLevelIds(db, ids).reduce((acc, id) => moveTask(acc, id, { projectId, parentId: null }, now), db);
 }
 
+/** Adds a tag to each task, and to the open actions inside it (tags cascade). */
 export function addTagMany(db: Database, ids: ID[], tagId: ID, now = new Date()): Database {
   if (!db.tags[tagId]) return db;
-  return existing(db, ids).reduce(
-    (acc, id) => (acc.tasks[id].tagIds.includes(tagId) ? acc : updateTask(acc, id, { tagIds: [...acc.tasks[id].tagIds, tagId] }, now)),
-    db,
-  );
+  const index = buildIndex(db); // structure only: tag changes don't move tasks
+  // Cascades even when the task already has the tag, so adding it again fills in its actions.
+  return existing(db, ids).reduce((acc, id) => {
+    const own = acc.tasks[id].tagIds;
+    return applyTaskTags(acc, index, id, withTags(own, [tagId], []), now, own.filter((t) => t !== tagId));
+  }, db);
 }
 
+/** Removes a tag from each task, and from the open actions inside it. */
 export function removeTagMany(db: Database, ids: ID[], tagId: ID, now = new Date()): Database {
-  return existing(db, ids).reduce(
-    (acc, id) => (acc.tasks[id].tagIds.includes(tagId) ? updateTask(acc, id, { tagIds: acc.tasks[id].tagIds.filter((t) => t !== tagId) }, now) : acc),
-    db,
-  );
+  const index = buildIndex(db);
+  return existing(db, ids).reduce((acc, id) => applyTaskTags(acc, index, id, withTags(acc.tasks[id].tagIds, [], [tagId]), now), db);
+}
+
+// ---------------------------------------------------------------- tag cascade
+
+function withTags(tagIds: ID[], add: ID[], remove: ID[]): ID[] {
+  const gone = new Set(remove);
+  const kept = tagIds.filter((t) => !gone.has(t));
+  return [...kept, ...add.filter((t) => !kept.includes(t) && !gone.has(t))];
+}
+
+/** Applies the tags added to and removed from a parent to its open actions (each keeps its other tags). */
+function cascadeTags(db: Database, childIds: ID[], before: ID[], after: ID[], now: Date): Database {
+  const add = after.filter((t) => !before.includes(t));
+  const remove = before.filter((t) => !after.includes(t));
+  if (!add.length && !remove.length) return db;
+  return childIds.reduce((acc, cid) => {
+    const c = acc.tasks[cid];
+    if (!c || c.completedAt || c.droppedAt) return acc;
+    const next = withTags(c.tagIds, add, remove);
+    const same = next.length === c.tagIds.length && next.every((t, i) => t === c.tagIds[i]);
+    return same ? acc : updateTask(acc, cid, { tagIds: next }, now);
+  }, db);
+}
+
+/**
+ * Sets a task's tags. Tags added or removed also apply to the open (not completed
+ * or dropped) actions inside it; each of those can still change its own tags.
+ */
+export function setTaskTags(db: Database, id: ID, tagIds: ID[], now = new Date()): Database {
+  return db.tasks[id] ? applyTaskTags(db, buildIndex(db), id, tagIds, now) : db;
+}
+
+/** `before`: the tags the cascade compares against (the task's own, unless a caller wants a tag re-applied). */
+function applyTaskTags(db: Database, index: ReturnType<typeof buildIndex>, id: ID, tagIds: ID[], now: Date, before = db.tasks[id].tagIds): Database {
+  const own = db.tasks[id].tagIds;
+  const same = tagIds.length === own.length && tagIds.every((x, i) => x === own[i]);
+  return cascadeTags(same ? db : updateTask(db, id, { tagIds }, now), descendantIds(index, id), before, tagIds, now);
+}
+
+/** Sets a project's tags; tags added or removed also apply to the open actions in the project. */
+export function setProjectTags(db: Database, id: ID, tagIds: ID[], now = new Date()): Database {
+  const p = db.projects[id];
+  if (!p) return db;
+  const next = updateProject(db, id, { tagIds }, now);
+  const childIds = Object.values(db.tasks)
+    .filter((c) => c.projectId === id)
+    .map((c) => c.id);
+  return cascadeTags(next, childIds, p.tagIds, tagIds, now);
 }

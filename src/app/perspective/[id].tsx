@@ -5,7 +5,8 @@ import { AVAILABILITY_LABEL, customPerspectiveSections, describeRule, perspectiv
 import { useIndex, useStore } from '../../store/useStore';
 import { Outline } from '../../ui/components/Outline';
 import { Screen } from '../../ui/components/Screen';
-import { IconButton, toIconName } from '../../ui/primitives';
+import { IconButton } from '../../ui/primitives';
+import { DEFAULT_PERSPECTIVE_ICON, perspectiveIcon } from '../../ui/perspectiveStyle';
 import { space, useTheme } from '../../ui/theme';
 
 export default function CustomPerspectiveScreen() {
@@ -27,7 +28,7 @@ export default function CustomPerspectiveScreen() {
   return (
     <Screen
       title={p.title || 'Untitled'}
-      icon={toIconName(p.icon)}
+      icon={perspectiveIcon(p.icon)}
       color={p.color}
       subtitle={`${AVAILABILITY_LABEL[p.availability]} · ${rules}`}
       count={count}
@@ -46,7 +47,7 @@ export default function CustomPerspectiveScreen() {
       <Outline
         index={index}
         sections={sections}
-        empty={{ icon: toIconName(p.icon), title: 'Nothing matches', message: 'No actions match this perspective right now. Tap the sliders icon to change its rules.' }}
+        empty={{ icon: perspectiveIcon(p.icon) ?? DEFAULT_PERSPECTIVE_ICON, title: 'Nothing matches', message: 'No actions match this perspective right now. Tap the sliders icon to change its rules.' }}
       />
     </Screen>
   );

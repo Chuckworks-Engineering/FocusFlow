@@ -47,6 +47,8 @@ export interface UIState {
   allTree: boolean;
   /** Forecast as a month calendar instead of the list (per device). */
   forecastCalendar: boolean;
+  /** Icons next to the side menu's entries (per device; off gives a text-only menu). */
+  menuIcons: boolean;
   quickEntryOpen: boolean;
   inspectorOpen: boolean;
   shortcutsOpen: boolean;
@@ -106,6 +108,7 @@ interface Store extends UIState {
   setCalendar(calendar: CalendarSettings): void;
   setAllTree(on: boolean): void;
   setForecastCalendar(on: boolean): void;
+  setMenuIcons(on: boolean): void;
   setFocus(focus: Focus | null): void;
   dismissInboxBanner(count: number): void;
 
@@ -181,6 +184,7 @@ interface Prefs {
   calendar?: unknown;
   allTree?: boolean;
   forecastCalendar?: boolean;
+  menuIcons?: boolean;
   inboxBannerDismissedAt?: number | null;
   /** Collapsed sidebar sections and library folders (ids with a "section:" or "folder:" prefix). */
   navCollapsed?: string[];
@@ -209,6 +213,7 @@ async function loadPrefs(): Promise<Prefs> {
       calendar: normalizeCalendarSettings(p.calendar),
       allTree: p.allTree === true,
       forecastCalendar: p.forecastCalendar === true,
+      menuIcons: p.menuIcons !== false,
       inboxBannerDismissedAt: typeof p.inboxBannerDismissedAt === 'number' ? p.inboxBannerDismissedAt : null,
       navCollapsed: Array.isArray(p.navCollapsed) ? p.navCollapsed.filter((x): x is string => typeof x === 'string' && isNavCollapseId(x)) : [],
     };
@@ -218,9 +223,9 @@ async function loadPrefs(): Promise<Prefs> {
 }
 
 function savePrefs() {
-  const { focus, filters, sorts, swipe, calendar, allTree, forecastCalendar, inboxBannerDismissedAt, collapsed } = useStore.getState();
+  const { focus, filters, sorts, swipe, calendar, allTree, forecastCalendar, menuIcons, inboxBannerDismissedAt, collapsed } = useStore.getState();
   const navCollapsed = Object.keys(collapsed).filter(isNavCollapseId);
-  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, calendar, allTree, forecastCalendar, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
+  saveRaw(JSON.stringify({ focus, filters, sorts, swipe, calendar, allTree, forecastCalendar, menuIcons, inboxBannerDismissedAt, navCollapsed }), PREFS_KEY).catch((e) => console.warn('FocusFlow: could not save preferences', e));
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -286,6 +291,7 @@ export const useStore = create<Store>((set, get) => ({
   calendar: DEFAULT_CALENDAR,
   allTree: false,
   forecastCalendar: false,
+  menuIcons: true,
   quickEntryOpen: false,
   inspectorOpen: true,
   shortcutsOpen: false,
@@ -317,7 +323,7 @@ export const useStore = create<Store>((set, get) => ({
     const own = withOwnDevice(db, sync);
     db = own.db;
     sync = own.sync!;
-    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), allTree: prefs.allTree === true, forecastCalendar: prefs.forecastCalendar === true, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
+    set({ db, sync, hydrated: true, focus: prefs.focus ?? null, filters: prefs.filters ?? {}, sorts: prefs.sorts ?? {}, swipe: normalizeSwipe(prefs.swipe), calendar: normalizeCalendarSettings(prefs.calendar), allTree: prefs.allTree === true, forecastCalendar: prefs.forecastCalendar === true, menuIcons: prefs.menuIcons !== false, inboxBannerDismissedAt: prefs.inboxBannerDismissedAt ?? null, collapsed: { ...Object.fromEntries((prefs.navCollapsed ?? []).map((id) => [id, true] as const)), ...navOnly(get().collapsed, false) } });
     scheduleSave(db);
     // Web: ask the browser not to evict FocusFlow's storage (no-op elsewhere).
     if (persistenceApplies) void requestPersistentStorage();
@@ -473,6 +479,11 @@ export const useStore = create<Store>((set, get) => ({
 
   setForecastCalendar(on) {
     set({ forecastCalendar: on });
+    savePrefs();
+  },
+
+  setMenuIcons(on) {
+    set({ menuIcons: on });
     savePrefs();
   },
 

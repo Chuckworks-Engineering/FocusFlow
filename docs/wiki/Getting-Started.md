@@ -26,6 +26,8 @@ The first time you open FocusFlow it contains **sample data** (a few projects, t
 - The menu opens with a **Search** field at the top.
 - **Long-press** a row to select several and act on them together.
 
+Prefer a plain menu? **Settings → Appearance → Icons in the menu** turns off the icons next to the menu's entries (sidebar and phone menu), on this device only. The project status icons (on hold, single actions) go too; counts stay.
+
 ![Phone layout](images/phone-inbox.png)
 
 ## In every list

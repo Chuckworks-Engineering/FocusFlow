@@ -513,9 +513,11 @@ export function forecastDays(index: Index, days = 7, extraDay?: number): Forecas
  * The Forecast day key for a local date "YYYY-MM-DD" (a `forecast?date=` link, e.g. from the
  * calendar widget or the calendar view): `d<days from today>`, negative for a past day and
  * also beyond the strip's days (forecastSections then shows that one day). Undefined when it
- * isn't a valid date.
+ * isn't a valid date. `past` gives the Past bucket (everything overdue).
  */
 export function forecastDayKey(index: Index, date: string | undefined): string | undefined {
+  // `forecast?date=past`: everything overdue (the strip's Past).
+  if (date === 'past') return 'past';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
   if (!m) return undefined;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));

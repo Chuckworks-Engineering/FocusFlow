@@ -27,7 +27,7 @@ export default function Forecast() {
   const { date } = useLocalSearchParams<{ date?: string }>();
   const linked = forecastDayKey(index, typeof date === 'string' ? date : undefined);
   const [day, setDay] = useResettable<string | undefined>(linked, date);
-  const extraDay = linked ? Number(linked.slice(1)) : undefined;
+  const extraDay = linked?.startsWith('d') ? Number(linked.slice(1)) : undefined;
   const days = useMemo(() => forecastDays(index, STRIP_DAYS, extraDay), [index, extraDay]);
 
   // List or month calendar (a per-device preference); the calendar pages months from this one.
