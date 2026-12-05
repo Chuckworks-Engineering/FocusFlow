@@ -87,3 +87,31 @@ test('the sample Overdue perspective and the red counts in the drawer show overd
   expect((await screen.findAllByText('Renew library card')).length).toBeGreaterThan(0);
   expect(screen.queryByText('Pull numbers from finance')).toBeNull(); // due tomorrow, not overdue
 });
+
+test('new perspectives start with a plain list icon and can have none', async () => {
+  await boot('/perspective-edit/new');
+  expect(await screen.findByLabelText('Icon list')).toBeSelected();
+  await fireEvent.changeText(screen.getByPlaceholderText('e.g. Quick Wins'), 'Plain');
+  await fireEvent.press(screen.getByLabelText('No icon'));
+  expect(screen.getByLabelText('No icon')).toBeSelected();
+  await fireEvent.press(screen.getByText('Create perspective'));
+  expect(byTitle('Plain')!.icon).toBe('');
+  expect(await screen.findAllByText('Plain')).not.toHaveLength(0);
+});
+
+test('the menu icons switch in Settings is a per-device preference', async () => {
+  await boot('/settings');
+  expect(useStore.getState().menuIcons).toBe(true);
+  await fireEvent(await screen.findByLabelText('Icons in the menu'), 'valueChange', false);
+  expect(useStore.getState().menuIcons).toBe(false);
+  await fireEvent.press(await screen.findByLabelText('Open menu'));
+  expect(await screen.findByText('Errands & Calls')).toBeOnTheScreen();
+  // Ionicons draw their glyph as text.
+  const { glyphMap } = require('@expo/vector-icons/Ionicons').default as { glyphMap: Record<string, number> };
+  const icons = (name: string) => screen.queryAllByText(String.fromCodePoint(glyphMap[name])).length;
+  expect(icons('settings-outline')).toBe(1); // the Settings screen's own title icon, not the menu's
+  expect(icons('cart')).toBe(0); // Errands & Calls
+  await act(async () => useStore.getState().setMenuIcons(true));
+  expect(icons('cart')).toBeGreaterThan(0);
+  expect(icons('settings-outline')).toBeGreaterThan(1);
+});

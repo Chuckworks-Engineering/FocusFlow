@@ -12,7 +12,8 @@ import { deleteProjectAsk } from '../projectActions';
 import { goToRoot, openProjectInfo } from '../nav';
 import { NameModal } from './Fields';
 import { MenuButton } from './MenuButton';
-import { HoverPressable, Icon, IconButton, type IconName, noOutline, toIconName, useIsWide } from '../primitives';
+import { HoverPressable, Icon, IconButton, type IconName, noOutline, useIsWide } from '../primitives';
+import { perspectiveIcon } from '../perspectiveStyle';
 import { font, radius, space, useTheme } from '../theme';
 import { DropTarget, DropTargetClip } from '../dnd/dropTargets';
 import { setFolderProjectsHold, toggleOnHoldAction } from '../projectQuickActions';
@@ -62,7 +63,10 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
     }
   };
 
-  const item = (key: string, href: string, label: string, icon: IconName, color: string, badge: Badge | null, depth = 0) => {
+  // Settings → Appearance can turn the menu's icons off (a text-only menu).
+  const menuIcons = useStore((s) => s.menuIcons);
+  /** `icon` undefined: a perspective without one (a blank space keeps labels aligned). */
+  const item = (key: string, href: string, label: string, icon: IconName | undefined, color: string, badge: Badge | null, depth = 0) => {
     const active = path === href || (href !== '/' && path.startsWith(`${href}/`));
     return (
       <HoverPressable
@@ -82,9 +86,11 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
         accessibilityRole="link"
         accessibilityState={{ selected: active }}
       >
-        <View style={[styles.iconWrap, !compact && { backgroundColor: `${color}1F` }]}>
-          <Icon name={icon} size={compact ? 17 : 20} color={color} />
-        </View>
+        {menuIcons && (
+          <View style={[styles.iconWrap, !compact && !!icon && { backgroundColor: `${color}1F` }]}>
+            {icon && <Icon name={icon} size={compact ? 17 : 20} color={color} />}
+          </View>
+        )}
         <Text numberOfLines={1} style={[compact ? styles.labelCompact : styles.labelLarge, { color: t.text }]}>
           {label}
         </Text>
@@ -132,7 +138,7 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
       {perspectivesOpen && (
         <>
           {custom.map(({ p, count }) =>
-            item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', toIconName(p.icon), p.color, count ? { n: count } : null),
+            item(`cp:${p.id}`, `/perspective/${p.id}`, p.title || 'Untitled', perspectiveIcon(p.icon), p.color, count ? { n: count } : null),
           )}
           {item('cp:new', '/perspective-edit/new', 'New Perspective…', 'add-circle-outline', t.textTertiary, null)}
         </>
@@ -158,7 +164,7 @@ export function PerspectiveList({ compact, onNavigate }: { compact: boolean; onN
                     hitSlop={4}
                   >
                     <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={12} color={t.textTertiary} />
-                    <Icon name={open ? 'folder-open-outline' : 'folder-outline'} size={14} color={t.textTertiary} />
+                    {menuIcons && <Icon name={open ? 'folder-open-outline' : 'folder-outline'} size={14} color={t.textTertiary} />}
                     <Text style={[styles.folderLabel, { color: t.textSecondary }]} numberOfLines={1}>
                       {f.title}
                     </Text>
@@ -473,6 +479,7 @@ export function Sidebar() {
 
 function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label: string; detail?: string; href: string; color?: string }) {
   const t = useTheme();
+  const menuIcons = useStore((s) => s.menuIcons);
   const path = usePathname();
   const active = path === href;
   return (
@@ -483,7 +490,7 @@ function FooterRow({ icon, label, detail, href, color }: { icon: IconName; label
       accessibilityRole="link"
       accessibilityLabel={detail ? `${label}: ${detail}` : label}
     >
-      <Icon name={icon} size={17} color={color ?? t.textSecondary} />
+      {menuIcons && <Icon name={icon} size={17} color={color ?? t.textSecondary} />}
       <Text style={{ color: t.text, fontSize: font.body - 1, flex: 1 }}>{label}</Text>
       {!!detail && (
         <Text numberOfLines={1} style={{ color: color ?? t.textTertiary, fontSize: font.small, flexShrink: 1 }}>

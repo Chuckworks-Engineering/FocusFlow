@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { parseTimeOfDay } from '../domain/dates';
 import { emptyDatabase, type Settings } from '../domain/types';
 import { useStore } from '../store/useStore';
@@ -23,6 +23,7 @@ export default function SettingsScreen() {
   const t = useTheme();
   const settings = useStore((s) => s.db.settings);
   const swipe = useStore((s) => s.swipe);
+  const menuIcons = useStore((s) => s.menuIcons);
   const [message, setMessage] = useState<string | null>(null);
   const s = useStore.getState();
   const syncOn = useSync((x) => !!x.config);
@@ -48,6 +49,13 @@ export default function SettingsScreen() {
             value={settings.theme}
             onChange={(theme) => update({ theme })}
           />
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontSize: font.body }}>Icons in the menu</Text>
+              <Text style={{ color: t.textSecondary, fontSize: font.small }}>Off gives a text-only side menu. Only on this device.</Text>
+            </View>
+            <Switch value={menuIcons} onValueChange={(on) => s.setMenuIcons(on)} trackColor={{ true: t.accent, false: t.border }} accessibilityLabel="Icons in the menu" />
+          </View>
         </Section>
 
         <Section title="Dates">
@@ -199,6 +207,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md },
   content: { padding: space.lg, gap: space.lg, maxWidth: 720, paddingBottom: 80 },
   section: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: space.lg },
   sectionTitle: { fontSize: font.heading, fontWeight: '700', marginBottom: space.md },

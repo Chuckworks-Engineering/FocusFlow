@@ -49,7 +49,7 @@ Forecast can show the events from your phone's calendars under each day, next to
 
 Create one with **New Perspective…** in the sidebar or menu. You choose:
 
-- **Name, icon and colour.**
+- **Name, icon and colour.** New perspectives start with a plain list icon; choose **None** for no icon at all.
 - **Show:**
   - *Available actions*;
   - *First available* (each project's next action, plus available Inbox actions);

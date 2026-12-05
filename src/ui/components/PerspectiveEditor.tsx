@@ -29,8 +29,8 @@ import type {
 } from '../../domain/types';
 import { useFullIndex, useIndex, useStore } from '../../store/useStore';
 import { confirm } from '../confirm';
-import { PERSPECTIVE_COLORS, PERSPECTIVE_ICONS } from '../perspectiveStyle';
-import { Button, Chip, FieldLabel, Icon, IconButton, type IconName, noOutline, Segmented, toIconName } from '../primitives';
+import { DEFAULT_PERSPECTIVE_ICON, PERSPECTIVE_COLORS, PERSPECTIVE_ICONS, perspectiveIcon } from '../perspectiveStyle';
+import { Button, Chip, FieldLabel, Icon, IconButton, type IconName, noOutline, Segmented} from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
 import { PickerField, type PickerItem, PickerModal } from './Fields';
 
@@ -38,7 +38,7 @@ type Draft = Pick<Perspective, 'title' | 'icon' | 'color' | 'availability' | 'fi
 
 const NEW_DRAFT: Draft = {
   title: '',
-  icon: 'telescope',
+  icon: DEFAULT_PERSPECTIVE_ICON,
   color: PERSPECTIVE_COLORS[0],
   availability: 'available',
   filter: emptyGroup('all'),
@@ -309,7 +309,7 @@ export function PerspectiveEditor({ perspectiveId }: { perspectiveId: ID | null 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={[styles.preview, { backgroundColor: `${draft.color}14`, borderColor: `${draft.color}55` }]}>
-        <Icon name={toIconName(draft.icon)} size={22} color={draft.color} />
+        {perspectiveIcon(draft.icon) && <Icon name={perspectiveIcon(draft.icon)!} size={22} color={draft.color} />}
         <View style={{ flex: 1 }}>
           <Text style={{ color: t.text, fontWeight: '700', fontSize: font.body }}>
             {count} matching action{count === 1 ? '' : 's'}
@@ -335,6 +335,15 @@ export function PerspectiveEditor({ perspectiveId }: { perspectiveId: ID | null 
       <View style={styles.field}>
         <FieldLabel>Icon</FieldLabel>
         <View style={styles.chips}>
+          <Pressable
+            onPress={() => set({ icon: '' })}
+            accessibilityRole="button"
+            accessibilityLabel="No icon"
+            accessibilityState={{ selected: !draft.icon }}
+            style={[styles.swatch, styles.noIcon, { borderColor: !draft.icon ? draft.color : t.border, backgroundColor: !draft.icon ? `${draft.color}1F` : t.surface }]}
+          >
+            <Text style={{ color: !draft.icon ? draft.color : t.textSecondary, fontSize: font.small, fontWeight: '600' }}>None</Text>
+          </Pressable>
           {PERSPECTIVE_ICONS.map((name) => (
             <Pressable
               key={name}
@@ -451,6 +460,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: font.small - 1 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, marginBottom: space.md },
   swatch: { width: 38, height: 38, borderRadius: radius.sm, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  noIcon: { width: 'auto', paddingHorizontal: space.sm },
   color: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5 },
   rulesBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: space.md },
   rule: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: space.md, gap: space.sm },
