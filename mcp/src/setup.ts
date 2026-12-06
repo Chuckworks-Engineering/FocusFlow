@@ -94,7 +94,7 @@ export async function setup(dir: string, p: Prompter): Promise<Config> {
   /** Undoes the sign-in if a later step fails, so no unused device token is left on the server. */
   let signOut = async () => {};
   if (kind === 'server') {
-    const url = await required(p, () => p.ask('Server address (as in FocusFlow → Sync)'), 'the server address');
+    const url = await required(p, () => p.ask('Server address (as on FocusFlow’s Sync screen)'), 'the server address');
     warnIfInsecure(p, url);
     const username = await required(p, () => p.ask('Username'), 'your username');
     const password = await required(p, () => p.secret('Password (not saved)'), 'your password');
@@ -106,7 +106,7 @@ export async function setup(dir: string, p: Prompter): Promise<Config> {
       if (me) await account.signOutDevice(me.id);
     };
   } else {
-    const url = await required(p, () => p.ask('WebDAV folder address (as in FocusFlow → Sync)'), 'the folder address');
+    const url = await required(p, () => p.ask('WebDAV folder address (as on FocusFlow’s Sync screen)'), 'the folder address');
     warnIfInsecure(p, url);
     const username = await required(p, () => p.ask('Username'), 'your username');
     const password = await required(p, () => p.secret('App password (saved; prefer an app-specific password you can revoke)'), 'the password');
