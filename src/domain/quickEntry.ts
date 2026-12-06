@@ -11,6 +11,8 @@
  *   @defer(...)   defer date in natural language
  *   @est(...)     estimate: 15m, 1h, 1h30m, 90
  */
+import { toISO } from './dates';
+import * as ops from './ops';
 import { parseDate } from './parseDate';
 import type { Database, ID } from './types';
 
@@ -124,4 +126,40 @@ export function matchProject(db: Database, query: string): ID | null {
   if (prefix) return prefix.id;
   const sub = candidates.find((p) => p.title.toLowerCase().includes(q));
   return sub?.id ?? null;
+}
+
+/**
+ * Adds one already-parsed quick-entry line: its tags are created if new, its `::project` is matched
+ * against the database as it stands, and the task is created. Shared by the app's Quick Entry (one
+ * line or a pasted list) and the MCP server, so they behave the same way.
+ */
+export function addQuickEntry(
+  cur: Database,
+  parsed: QuickEntryResult,
+  extra: { projectId?: ID | null; parentId?: ID | null; tagIds?: ID[]; flagged?: boolean } = {},
+  now = new Date(),
+): [Database, ID] {
+  let next = cur;
+  const tagIds = [...(extra.tagIds ?? [])];
+  for (const name of parsed.tagNames) {
+    let tid: ID;
+    [next, tid] = ops.ensureTag(next, name, now);
+    if (!tagIds.includes(tid)) tagIds.push(tid);
+  }
+  const projectId = parsed.projectQuery ? matchProject(next, parsed.projectQuery) : extra.projectId ?? null;
+  return ops.createTask(
+    next,
+    {
+      title: parsed.title,
+      projectId,
+      // Inside an action group (its project comes from the group).
+      parentId: extra.parentId ?? null,
+      tagIds,
+      flagged: parsed.flagged || !!extra.flagged,
+      dueDate: parsed.due ? toISO(parsed.due) : null,
+      deferDate: parsed.defer ? toISO(parsed.defer) : null,
+      estimatedMinutes: parsed.estimatedMinutes,
+    },
+    now,
+  );
 }
