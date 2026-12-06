@@ -21,8 +21,9 @@ module.exports = defineConfig([
     },
   },
   {
-    // The MCP server package: its own dependencies (mcp/node_modules), whose imports `npm --prefix mcp run typecheck` checks.
-    files: ['mcp/**/*.ts'],
+    // The MCP server package has its own dependencies (mcp/node_modules), which the Android release
+    // workflow doesn't install; `npm --prefix mcp run check` checks its imports in CI.
+    files: ['mcp/**/*.ts', 'mcp/**/*.mjs'],
     rules: { 'import/no-unresolved': 'off' },
   },
   {
