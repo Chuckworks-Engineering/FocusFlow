@@ -1,9 +1,11 @@
+import { useCalendars } from 'expo-localization';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { addDays, formatRelative, fromISO, startOfDay, toISO, withTime } from '../../domain/dates';
 import { parseDate } from '../../domain/parseDate';
-import { describeRepeat } from '../../domain/repeat';
+import { weekStartFromLocale } from '../../domain/forecastCalendar';
+import { describeRepeat, repeatWeekdays, WEEKDAY_SHORT, withWeekdays } from '../../domain/repeat';
 import type { ISODate, RepeatMethod, RepeatRule, RepeatUnit } from '../../domain/types';
 import { useStore } from '../../store/useStore';
 import { useResettable } from '../useResettable';
@@ -160,6 +162,12 @@ const UNITS: { value: RepeatUnit; label: string }[] = [
 
 export function RepeatField({ value, onChange }: { value: RepeatRule | null; onChange: (r: RepeatRule | null) => void }) {
   const t = useTheme();
+  const weekStart = weekStartFromLocale(useCalendars()[0]?.firstWeekday);
+  const chosen = value ? (repeatWeekdays(value) ?? []) : [];
+  const toggleDay = (d: number) => {
+    if (!value) return;
+    onChange(withWeekdays(value, chosen.includes(d) ? chosen.filter((x) => x !== d) : [...chosen, d]));
+  };
   const [intervalDraft, setInterval_] = useState<string | null>(null);
   const interval = intervalDraft ?? String(value?.interval ?? 1);
   return (
@@ -184,9 +192,27 @@ export function RepeatField({ value, onChange }: { value: RepeatRule | null; onC
               keyboardType="number-pad"
               style={[styles.input, styles.small, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, noOutline]}
             />
-            <Segmented options={UNITS} value={value.unit} onChange={(u) => onChange({ ...value, unit: u })} />
+            <Segmented options={UNITS} value={value.unit} onChange={(u) => onChange(withWeekdays({ ...value, unit: u }, u === 'week' ? chosen : []))} />
           </View>
-          <Text style={[styles.hint, { color: t.textSecondary }]}>{describeRepeat(value)}</Text>
+          {value.unit === 'week' && (
+            <View style={styles.days} accessibilityLabel="Repeat on days">
+              {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((d) => {
+                const on = chosen.includes(d);
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => toggleDay(d)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.day, { borderColor: on ? t.accent : t.border, backgroundColor: on ? `${t.accent}1F` : t.surface }]}
+                  >
+                    <Text style={{ fontSize: font.small, color: on ? t.accent : t.textSecondary, fontWeight: on ? '600' : '400' }}>{WEEKDAY_SHORT[d]}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+          <Text style={[styles.hint, { color: t.textSecondary }]}>{describeRepeat(value, weekStart)}</Text>
         </>
       )}
     </View>
@@ -369,6 +395,8 @@ const styles = StyleSheet.create({
   small: { width: 64, textAlign: 'center' },
   hint: { fontSize: font.small, marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm },
+  days: { flexDirection: 'row', gap: 4, marginTop: space.sm },
+  day: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 6, borderWidth: 1, borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'flex-start', paddingTop: '12%', paddingHorizontal: space.lg },
   sheet: {

@@ -34,6 +34,11 @@ export interface RepeatRule {
   method: RepeatMethod;
   unit: RepeatUnit;
   interval: number;
+  /**
+   * With unit `week`: the days of the week it repeats on (0 = Sunday … 6 = Saturday), e.g. every
+   * week on Sunday, Tuesday and Friday. Absent (or empty) means every N weeks from the date itself.
+   */
+  weekdays?: number[];
 }
 
 interface Base {

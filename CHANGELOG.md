@@ -6,6 +6,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ### Added
 - **AI assistants (MCP):** a small MCP server (`mcp/`) lets an assistant such as Claude read your views, perspectives, projects and tags, and add, complete, change, tag and move actions, create projects and mark reviews. It runs on your computer and joins sync as its own device, so data stays end-to-end encrypted; it can't delete anything, and a read-only mode offers only the reading tools. Setup keeps a revocable device sign-in and never saves your password or passphrase. See the wiki's *AI assistants (MCP)* page.
+- **Repeat on chosen days of the week:** with a weekly repeat, pick the days in the action's details (e.g. **Sun**, **Tue** and **Fri** for every Sunday, Tuesday and Friday). Works with Every, Defer again and Due again, and with every 2 or more weeks. Devices on older versions treat it as a plain weekly repeat, so update them all.
 
 ### Changed
 - Quick Entry's adding logic moved into the shared domain code (no change in behaviour).
