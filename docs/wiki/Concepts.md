@@ -70,6 +70,17 @@ An action can repeat:
 
 Completing it creates the next occurrence. The completed one stays in **Completed**.
 
+### On chosen days of the week
+
+With **Weeks**, tap the days it should repeat on, for example **Sun**, **Tue** and **Fri** for "every week on Sunday, Tuesday and Friday". Tap a day again to remove it.
+
+- **Every:** each completion moves the dates to the next chosen day after the current due date (or defer date), keeping the time. An action due on a day that isn't chosen moves to the next chosen one.
+- **Defer again / Due again:** the next occurrence starts, or is due, on the next chosen day after the day you complete it.
+- **Every 2 (or more) weeks:** the chosen days in every second week, with weeks starting on Monday. For example, an action due Tuesday that repeats every 2 weeks on Tue and Fri goes to that Friday, then to Tuesday two weeks after the first.
+- With no days chosen, it repeats every N weeks from its date, as before.
+
+Devices still on a version without this repeat every N weeks instead, so update all your devices.
+
 ## Undo
 
 Every change can be undone (up to 100 steps): **Ctrl/⌘+Z** on the web, or the **Undo** button in the sidebar and the snackbar on Android. Undo history is cleared when sync brings in changes from another device, so undo can't silently reverse someone else's edit.
