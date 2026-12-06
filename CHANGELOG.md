@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Fixed
+- **MCP server:** building it failed with “Could not resolve "@noble/ciphers/aes.js"” unless the app's dependencies were installed at the repository root too. It now builds with just `npm ci` and `npm run build` in `mcp/`, as the wiki describes.
+
 ## 3.4.1 — 2026-12-06
 
 ### Fixed
