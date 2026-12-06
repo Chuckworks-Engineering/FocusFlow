@@ -27,6 +27,11 @@ export interface DeviceState {
 export interface DeviceStore {
   load(): Promise<DeviceState | null>;
   save(state: DeviceState): Promise<void>;
+  /**
+   * Runs `fn` while no other process uses this store (e.g. a file lock), so several processes can
+   * share one replica: the device reloads the state inside the lock before each sync or edit.
+   */
+  exclusive?<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 /** A store that keeps nothing between runs (tests). */
@@ -141,8 +146,17 @@ export class HeadlessDevice {
     await this.store.save(this.state);
   }
 
+  /** Runs `fn` after earlier operations, holding the store's lock and starting from its latest saved state. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(fn, fn);
+    const locked = async () => {
+      if (!this.store.exclusive) return fn();
+      return this.store.exclusive(async () => {
+        const saved = await this.store.load();
+        if (saved && saved.version === 1 && saved.meta?.deviceId) this.state = saved;
+        return fn();
+      });
+    };
+    const run = this.queue.then(locked, locked);
     this.queue = run.catch(() => undefined);
     return run;
   }

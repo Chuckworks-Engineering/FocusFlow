@@ -59,6 +59,38 @@ describe('HeadlessDevice', () => {
     expect(b.tasks[id!]).toEqual(a.tasks[id!]);
   });
 
+  it('two processes sharing one saved replica (with a lock) act as one device', async () => {
+    const folder = new MemoryTransport();
+    const { key } = await connect(folder, { create: 'pw' }, ITER);
+    const shared = memoryStore();
+    let lock = Promise.resolve();
+    const store = {
+      ...shared,
+      load: () => shared.load(),
+      save: (s: Parameters<typeof shared.save>[0]) => shared.save(s),
+      exclusive<T>(fn: () => Promise<T>): Promise<T> {
+        const run = lock.then(fn);
+        lock = run.then(
+          () => undefined,
+          () => undefined,
+        );
+        return run;
+      },
+    };
+    const now = clock();
+    const one = await HeadlessDevice.open({ transport: folder, key, store, name: 'Claude (MCP)', now });
+    const two = await HeadlessDevice.open({ transport: folder, key, store, name: 'Claude (MCP)', now });
+    expect(two.deviceId).toBe(one.deviceId);
+    await Promise.all([
+      one.edit((db, n) => ops.createTask(db, { title: 'From one' }, n)),
+      two.edit((db, n) => ops.createTask(db, { title: 'From two' }, n)),
+    ]);
+    const phone = await HeadlessDevice.open({ transport: folder, key, store: memoryStore(), name: 'Phone', now });
+    expect(titles(phone.db)).toEqual(['From one', 'From two']);
+    expect(titles(await one.refresh())).toEqual(['From one', 'From two']);
+    expect(Object.values(phone.db.devices).map((d) => d.name).sort()).toEqual(['Claude (MCP)', 'Phone']);
+  });
+
   it('an edit that changes nothing writes nothing', async () => {
     const { agent, folder } = await setup();
     const before = (await folder.listBatches()).length;

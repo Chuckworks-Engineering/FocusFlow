@@ -1,0 +1,23 @@
+{
+  "name": "focusflow-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that gives an AI assistant access to your FocusFlow data, syncing end-to-end encrypted like another device",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "bin": { "focusflow-mcp": "dist/focusflow-mcp.mjs" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "check": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3"
+  }
+}
