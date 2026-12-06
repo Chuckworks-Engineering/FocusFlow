@@ -9,7 +9,7 @@ const jestGlobals = Object.fromEntries(
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'android/*', 'ios/*'],
+    ignores: ['dist/*', 'android/*', 'ios/*', 'mcp/dist/*'],
   },
   {
     // Jest setup, mocks and Android render tests.
@@ -19,6 +19,11 @@ module.exports = defineConfig([
       // Lazy require() inside tests is deliberate (after mocks are registered).
       '@typescript-eslint/no-require-imports': 'off',
     },
+  },
+  {
+    // The MCP server package: its own dependencies (mcp/node_modules), whose imports `npm --prefix mcp run typecheck` checks.
+    files: ['mcp/**/*.ts'],
+    rules: { 'import/no-unresolved': 'off' },
   },
   {
     // The sync server runs on plain Node.

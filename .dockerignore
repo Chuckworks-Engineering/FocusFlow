@@ -12,3 +12,5 @@ data
 .env
 .env.*
 docs/assets
+# The MCP server (mcp/) is not part of the web app.
+mcp

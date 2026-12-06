@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unreachableMessage } from '../networkErrors';
+import { currentNetworkContext, unreachableMessage } from '../networkErrors';
 import { httpError } from '../transport';
 
 const web = (pageOrigin: string) => ({ platform: 'web' as const, pageOrigin });
@@ -36,6 +36,17 @@ describe('why a server couldn’t be reached', () => {
     expect(m).not.toMatch(/CORS/);
     expect(m).toMatch(/phone’s browser/);
     expect(m).toMatch(/certificate authority/);
+  });
+
+  it('Node (the MCP server): no Android or CORS advice; reachability and CA hints', () => {
+    const m = unreachableMessage('http://192.168.1.20:8080', { platform: 'node' });
+    expect(m).not.toMatch(/Android|CORS/);
+    expect(m).toMatch(/this computer/);
+    expect(unreachableMessage('https://focusflow.example.com', { platform: 'node' })).toMatch(/NODE_EXTRA_CA_CERTS/);
+  });
+
+  it('detects plain Node', () => {
+    expect(currentNetworkContext()).toEqual({ platform: 'node' });
   });
 
   it('a proxy that answers 502/503/504 is explained as such', () => {

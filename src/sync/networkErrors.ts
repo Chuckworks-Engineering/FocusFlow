@@ -6,17 +6,19 @@
  */
 
 export interface NetworkContext {
-  /** 'web' in a browser; anything else is a native app (no CORS). */
-  platform: 'web' | 'native';
+  /** 'web' in a browser, 'node' for the MCP server (mcp/), anything else is the native app (no CORS). */
+  platform: 'web' | 'native' | 'node';
   /** The page's origin in a browser, e.g. "https://focusflow.example.com". */
   pageOrigin?: string | null;
 }
 
-/** Where the code is running: a browser page, or the React Native app. */
+/** Where the code is running: a browser page, the React Native app, or plain Node (the MCP server). */
 export function currentNetworkContext(): NetworkContext {
-  const loc = (globalThis as { location?: { origin?: string; protocol?: string } }).location;
-  const isWeb = typeof (globalThis as { document?: unknown }).document !== 'undefined' && !!loc?.origin && loc.origin !== 'null';
-  return isWeb ? { platform: 'web', pageOrigin: loc!.origin } : { platform: 'native' };
+  const g = globalThis as { location?: { origin?: string }; document?: unknown; navigator?: { product?: string }; process?: { versions?: { node?: string } } };
+  const loc = g.location;
+  if (typeof g.document !== 'undefined' && !!loc?.origin && loc.origin !== 'null') return { platform: 'web', pageOrigin: loc.origin };
+  if (typeof g.process?.versions?.node === 'string' && g.navigator?.product !== 'ReactNative') return { platform: 'node' };
+  return { platform: 'native' };
 }
 
 function originOf(url: string): { origin: string; protocol: string } | null {
@@ -43,6 +45,9 @@ export function unreachableMessage(url: string, ctx: NetworkContext): string {
       return `Couldn’t reach ${target.origin}. Check your connection. With the FocusFlow server in Docker, ${target.origin}/v1/health should show {"ok":true}.`;
     }
     return `Couldn’t reach ${target.origin}. Check the address and your connection. The browser also only allows it if that server permits this site (CORS) for ${ctx.pageOrigin ?? 'this page'}.`;
+  }
+  if (ctx.platform === 'node') {
+    return `Couldn’t reach ${target.origin}. Check the address and that this computer can reach it (try ${target.origin} in a browser here). With a certificate from your own certificate authority, start Node with NODE_EXTRA_CA_CERTS set to that CA's certificate file.`;
   }
   if (target.protocol === 'http:') {
     return `Android blocks unencrypted addresses like ${target.origin} in apps. Use https:// instead.`;

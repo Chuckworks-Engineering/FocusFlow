@@ -1,5 +1,5 @@
 # Checks every pull request (and every push to main and develop):
-# lint, typecheck, all tests (domain + sync client, sync server, Android render) and the web build.
+# lint, typecheck, all tests (domain + sync client + MCP server, sync server, Android render) and the web build.
 # The ruleset on main and develop requires the "checks" job to pass before merging.
 name: CI
 
@@ -31,13 +31,18 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix mcp
 
       - name: Lint
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: MCP server typecheck and build
+        run: npm --prefix mcp run check
 
       - name: Tests
         run: npm test
