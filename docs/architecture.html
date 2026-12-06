@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusFlow Architecture Diagram</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      margin-bottom: 2rem;
+    }
+    
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #22d3ee;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      margin-left: 1.75rem;
+    }
+    
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+    
+    svg {
+      width: 100%;
+      min-width: 1000px;
+      display: block;
+    }
+    
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+    
+    .card {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+    
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    
+    .card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    
+    .card ul {
+      list-style: none;
+      color: #94a3b8;
+      font-size: 0.75rem;
+    }
+    
+    .card li {
+      margin-bottom: 0.375rem;
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #475569;
+      font-size: 0.75rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .toolbar-toggle {
+      background: transparent;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions {
+      display: none;
+      gap: 0.5rem;
+    }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .toolbar-actions button:hover {
+      background: rgba(51, 65, 85, 0.8);
+      color: white;
+      border-color: #475569;
+    }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>FocusFlow Architecture</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">GTD task manager for Android and the web, with end-to-end encrypted sync you host yourself</p>
+    </div>
+
+    <!-- Main Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1100 730">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fb923c" />
+          </marker>
+          <marker id="arrow-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#34d399" />
+          </marker>
+          <marker id="arrow-violet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#a78bfa" />
+          </marker>
+          <marker id="arrow-amber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- ============ BOUNDARIES ============ -->
+        <!-- Your devices and server -->
+        <rect x="20" y="40" width="830" height="600" rx="12" fill="rgba(251, 191, 36, 0.04)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="34" y="60" fill="#fbbf24" font-size="10" font-weight="600">Your devices and server</text>
+
+        <!-- App -->
+        <rect x="40" y="80" width="380" height="430" rx="10" fill="rgba(8, 51, 68, 0.18)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="54" y="99" fill="#22d3ee" font-size="9" font-weight="600">FocusFlow app</text>
+        <text x="406" y="99" fill="#64748b" font-size="8" text-anchor="end">Android APK and web · one codebase · Expo SDK 58</text>
+
+        <!-- Docker host -->
+        <rect x="470" y="80" width="360" height="270" rx="10" fill="rgba(8, 51, 68, 0.18)" stroke="#22d3ee" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="484" y="99" fill="#22d3ee" font-size="9" font-weight="600">Docker host</text>
+        <text x="816" y="99" fill="#64748b" font-size="8" text-anchor="end">compose.yaml · published images only</text>
+
+        <!-- Your computer -->
+        <rect x="470" y="462" width="360" height="160" rx="10" fill="rgba(76, 29, 149, 0.08)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="484" y="481" fill="#a78bfa" font-size="9" font-weight="600">Your computer</text>
+        <text x="816" y="481" fill="#64748b" font-size="8" text-anchor="end">optional · AI assistant access</text>
+
+        <!-- ============ ARROWS (drawn before boxes) ============ -->
+        <!-- Internal app flow -->
+        <line x1="230" y1="156" x2="230" y2="174" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="230" y1="222" x2="230" y2="240" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="142" y1="294" x2="142" y2="312" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="227" y1="342" x2="233" y2="342" stroke="#64748b" stroke-width="1.5"/>
+
+        <!-- 1: app -> focusflow-web /v1 -->
+        <path d="M 400 334 L 446 334 L 446 162 L 488 162" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
+        <text x="452" y="250" fill="#34d399" font-size="8" font-weight="600" transform="rotate(-90 452 250)" text-anchor="middle">1 · HTTPS · encrypted batches</text>
+
+        <!-- web app download -->
+        <path d="M 490 128 L 424 128" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="428" y="121" fill="#64748b" font-size="8">web app</text>
+
+        <!-- nginx -> sync -->
+        <line x1="645" y1="177" x2="645" y2="203" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="652" y="194" fill="#64748b" font-size="8">/v1/ proxied</text>
+
+        <!-- sync -> volume -->
+        <line x1="725" y1="281" x2="725" y2="301" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arrow-orange)"/>
+
+        <!-- 1b: app -> WebDAV (optional) -->
+        <path d="M 400 360 L 458 360 L 458 408 L 468 408" fill="none" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrow-orange)"/>
+        <text x="466" y="372" fill="#fb923c" font-size="8" font-weight="600">1 · or a WebDAV folder</text>
+
+        <!-- 2: mcp -> sync server -->
+        <path d="M 802 522 L 838 522 L 838 242 L 802 242" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
+        <text x="830" y="452" fill="#a78bfa" font-size="8" font-weight="600" text-anchor="end">2 · syncs as its own device</text>
+
+        <!-- stdio -->
+        <line x1="632" y1="522" x2="658" y2="522" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
+        <text x="645" y="514" fill="#a78bfa" font-size="8" text-anchor="middle">stdio</text>
+
+        <!-- 3: assistant app -> Anthropic API -->
+        <path d="M 560 552 L 560 604 L 980 604 L 980 556" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+        <text x="570" y="617" fill="#fbbf24" font-size="8" font-weight="600">3 · what the assistant reads goes to the model</text>
+
+        <!-- GitHub -> app (APK) -->
+        <path d="M 878 112 L 862 112 L 862 68 L 230 68 L 230 78" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrow-amber)"/>
+        <text x="240" y="63" fill="#fbbf24" font-size="8" font-weight="600">signed APK · GitHub Releases · Obtainium</text>
+
+        <!-- GitHub -> Docker host (images) -->
+        <path d="M 878 146 L 832 146" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrow-amber)"/>
+        <text x="836" y="140" fill="#fbbf24" font-size="7">images</text>
+
+        <!-- ============ APP COMPONENTS ============ -->
+        <!-- Screens -->
+        <rect x="60" y="112" width="340" height="44" rx="6" fill="#0f172a"/>
+        <rect x="60" y="112" width="340" height="44" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="230" y="130" fill="white" font-size="11" font-weight="600" text-anchor="middle">Screens · src/app + src/ui</text>
+        <text x="230" y="145" fill="#94a3b8" font-size="8" text-anchor="middle">Expo Router · Inbox, Today, Forecast, Review · Quick Entry</text>
+
+        <!-- Store -->
+        <rect x="60" y="176" width="340" height="46" rx="6" fill="#0f172a"/>
+        <rect x="60" y="176" width="340" height="46" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="230" y="195" fill="white" font-size="11" font-weight="600" text-anchor="middle">Store · useStore (zustand)</text>
+        <text x="230" y="210" fill="#94a3b8" font-size="8" text-anchor="middle">commit(ops) · undo/redo · Focus · device prefs</text>
+
+        <!-- Domain -->
+        <rect x="60" y="242" width="340" height="52" rx="6" fill="#0f172a"/>
+        <rect x="60" y="242" width="340" height="52" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="230" y="261" fill="white" font-size="11" font-weight="600" text-anchor="middle">Domain · src/domain</text>
+        <text x="230" y="275" fill="#94a3b8" font-size="8" text-anchor="middle">pure TypeScript, tested · ops, perspectives, repeats</text>
+        <text x="230" y="287" fill="#94a3b8" font-size="8" text-anchor="middle">sync replica: field stamps, merge that converges</text>
+
+        <!-- Sync engine -->
+        <rect x="60" y="314" width="167" height="58" rx="6" fill="#0f172a"/>
+        <rect x="60" y="314" width="167" height="58" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="143" y="334" fill="white" font-size="11" font-weight="600" text-anchor="middle">Sync engine</text>
+        <text x="143" y="349" fill="#94a3b8" font-size="8" text-anchor="middle">batches · snapshots</text>
+        <text x="143" y="361" fill="#94a3b8" font-size="8" text-anchor="middle">compaction · auto-sync</text>
+
+        <!-- Crypto -->
+        <rect x="233" y="314" width="167" height="58" rx="6" fill="#0f172a"/>
+        <rect x="233" y="314" width="167" height="58" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="316" y="334" fill="white" font-size="11" font-weight="600" text-anchor="middle">Encryption</text>
+        <text x="316" y="349" fill="#94a3b8" font-size="8" text-anchor="middle">AES-GCM with a data key</text>
+        <text x="316" y="361" fill="#94a3b8" font-size="8" text-anchor="middle">PBKDF2 passphrase · recovery key</text>
+
+        <!-- Local storage -->
+        <rect x="60" y="392" width="167" height="46" rx="6" fill="#0f172a"/>
+        <rect x="60" y="392" width="167" height="46" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="143" y="410" fill="white" font-size="11" font-weight="600" text-anchor="middle">Local data</text>
+        <text x="143" y="425" fill="#94a3b8" font-size="8" text-anchor="middle">AsyncStorage · IndexedDB (web)</text>
+
+        <!-- Attachments -->
+        <rect x="233" y="392" width="167" height="46" rx="6" fill="#0f172a"/>
+        <rect x="233" y="392" width="167" height="46" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="316" y="410" fill="white" font-size="11" font-weight="600" text-anchor="middle">Attachments</text>
+        <text x="316" y="425" fill="#94a3b8" font-size="8" text-anchor="middle">per device · synced encrypted</text>
+
+        <!-- Android extras -->
+        <rect x="60" y="452" width="340" height="44" rx="6" fill="#0f172a"/>
+        <rect x="60" y="452" width="340" height="44" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="230" y="470" fill="white" font-size="11" font-weight="600" text-anchor="middle">Android extras</text>
+        <text x="230" y="485" fill="#94a3b8" font-size="8" text-anchor="middle">widgets · reminders · device calendar · share · dictation</text>
+
+        <!-- ============ DOCKER HOST ============ -->
+        <!-- focusflow-web -->
+        <rect x="490" y="115" width="320" height="62" rx="6" fill="#0f172a"/>
+        <rect x="490" y="115" width="320" height="62" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="650" y="135" fill="white" font-size="11" font-weight="600" text-anchor="middle">focusflow-web · :8080</text>
+        <text x="650" y="150" fill="#94a3b8" font-size="8" text-anchor="middle">nginx (unprivileged) · serves the web app</text>
+        <text x="650" y="163" fill="#94a3b8" font-size="8" text-anchor="middle">proxies /v1/ to the sync service</text>
+
+        <!-- focusflow-sync -->
+        <rect x="490" y="205" width="320" height="76" rx="6" fill="#0f172a"/>
+        <rect x="490" y="205" width="320" height="76" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="650" y="225" fill="white" font-size="11" font-weight="600" text-anchor="middle">focusflow-sync · :8787</text>
+        <text x="650" y="240" fill="#94a3b8" font-size="8" text-anchor="middle">Node 22, no dependencies · /v1 API</text>
+        <text x="650" y="253" fill="#94a3b8" font-size="8" text-anchor="middle">sign-in, revocable per-device tokens, account</text>
+        <text x="650" y="267" fill="#fb923c" font-size="8" text-anchor="middle">stores only ciphertext</text>
+
+        <!-- Caddy -->
+        <rect x="490" y="303" width="150" height="36" rx="6" fill="#0f172a"/>
+        <rect x="490" y="303" width="150" height="36" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <text x="565" y="319" fill="white" font-size="10" font-weight="600" text-anchor="middle">Caddy</text>
+        <text x="565" y="331" fill="#94a3b8" font-size="7" text-anchor="middle">optional HTTPS profile</text>
+
+        <!-- Data volume -->
+        <rect x="650" y="303" width="160" height="36" rx="6" fill="#0f172a"/>
+        <rect x="650" y="303" width="160" height="36" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="730" y="319" fill="white" font-size="10" font-weight="600" text-anchor="middle">/data volume</text>
+        <text x="730" y="331" fill="#94a3b8" font-size="7" text-anchor="middle">vault · batches · files · accounts</text>
+
+        <!-- ============ WEBDAV ============ -->
+        <rect x="470" y="380" width="200" height="56" rx="6" fill="#0f172a"/>
+        <rect x="470" y="380" width="200" height="56" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <text x="570" y="400" fill="white" font-size="11" font-weight="600" text-anchor="middle">WebDAV folder</text>
+        <text x="570" y="414" fill="#94a3b8" font-size="8" text-anchor="middle">e.g. Nextcloud · same encrypted files</text>
+        <text x="570" y="427" fill="#fb923c" font-size="7" text-anchor="middle">optional · instead of the server</text>
+
+        <!-- ============ YOUR COMPUTER ============ -->
+        <!-- Assistant app -->
+        <rect x="490" y="494" width="140" height="58" rx="6" fill="#0f172a"/>
+        <rect x="490" y="494" width="140" height="58" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="560" y="514" fill="white" font-size="10" font-weight="600" text-anchor="middle">Assistant app</text>
+        <text x="560" y="529" fill="#94a3b8" font-size="8" text-anchor="middle">Claude Desktop</text>
+        <text x="560" y="541" fill="#94a3b8" font-size="8" text-anchor="middle">Claude Code</text>
+
+        <!-- focusflow-mcp -->
+        <rect x="660" y="494" width="142" height="58" rx="6" fill="#0f172a"/>
+        <rect x="660" y="494" width="142" height="58" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="731" y="514" fill="white" font-size="10" font-weight="600" text-anchor="middle">focusflow-mcp</text>
+        <text x="731" y="529" fill="#94a3b8" font-size="8" text-anchor="middle">17 tools · no delete</text>
+        <text x="731" y="541" fill="#94a3b8" font-size="8" text-anchor="middle">optional read-only mode</text>
+
+        <!-- MCP secrets -->
+        <rect x="660" y="560" width="142" height="32" rx="6" fill="#0f172a"/>
+        <rect x="660" y="560" width="142" height="32" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="731" y="573" fill="white" font-size="8" font-weight="600" text-anchor="middle">private config (0600)</text>
+        <text x="731" y="585" fill="#94a3b8" font-size="7" text-anchor="middle">device token · data key</text>
+
+        <!-- ============ OUTSIDE ============ -->
+        <!-- GitHub -->
+        <rect x="880" y="96" width="200" height="66" rx="6" fill="#0f172a"/>
+        <rect x="880" y="96" width="200" height="66" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="980" y="117" fill="white" font-size="11" font-weight="600" text-anchor="middle">GitHub</text>
+        <text x="980" y="133" fill="#94a3b8" font-size="8" text-anchor="middle">Releases: signed APK + checksum</text>
+        <text x="980" y="146" fill="#94a3b8" font-size="8" text-anchor="middle">ghcr.io: web and sync images</text>
+
+        <!-- Anthropic API -->
+        <text x="880" y="486" fill="#fb7185" font-size="8">leaves your network</text>
+        <rect x="880" y="496" width="200" height="58" rx="6" fill="#0f172a"/>
+        <rect x="880" y="496" width="200" height="58" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="980" y="518" fill="white" font-size="11" font-weight="600" text-anchor="middle">Anthropic API</text>
+        <text x="980" y="534" fill="#94a3b8" font-size="8" text-anchor="middle">the assistant's model</text>
+        <text x="980" y="546" fill="#fbbf24" font-size="7" text-anchor="middle">only if you connect an assistant</text>
+
+        <!-- ============ LEGEND ============ -->
+        <text x="34" y="664" fill="white" font-size="10" font-weight="600">Legend</text>
+
+        <rect x="34" y="678" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="56" y="686" fill="#94a3b8" font-size="8">FocusFlow code</text>
+
+        <rect x="146" y="678" width="16" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1"/>
+        <text x="168" y="686" fill="#94a3b8" font-size="8">Encrypted sync storage</text>
+
+        <rect x="290" y="678" width="16" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="312" y="686" fill="#94a3b8" font-size="8">Keys and secrets</text>
+
+        <rect x="404" y="678" width="16" height="10" rx="2" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1"/>
+        <text x="426" y="686" fill="#94a3b8" font-size="8">Device storage and OS</text>
+
+        <rect x="540" y="678" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="562" y="686" fill="#94a3b8" font-size="8">AI assistant (MCP)</text>
+
+        <rect x="668" y="678" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="690" y="686" fill="#94a3b8" font-size="8">Outside services</text>
+
+        <rect x="790" y="678" width="16" height="10" rx="2" fill="transparent" stroke="#22d3ee" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="812" y="686" fill="#94a3b8" font-size="8">Container</text>
+
+        <line x1="884" y1="683" x2="900" y2="683" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="906" y="686" fill="#94a3b8" font-size="8">Optional path</text>
+
+        <text x="34" y="710" fill="#64748b" font-size="8">1 · each device pushes its changes as encrypted batches and pulls the others' · 2 · the MCP server is one more device · 3 · only an assistant you connect sends data outside.</text>
+      </svg>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>How sync works</h3>
+        </div>
+        <ul>
+          <li>• Every change goes through a domain op and is stamped per field</li>
+          <li>• Devices push encrypted batches and pull everyone else's</li>
+          <li>• Merging converges on every device, whatever the order</li>
+          <li>• Old batches are compacted into snapshots; a device never deletes one it hasn't merged</li>
+          <li>• Works offline; sync catches up when the server is back</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>Security</h3>
+        </div>
+        <ul>
+          <li>• End-to-end encrypted: AES-GCM with a random 256-bit data key</li>
+          <li>• The key is unlocked by your passphrase (PBKDF2-SHA256, 600,000 rounds) or a recovery key</li>
+          <li>• The server holds only ciphertext; passwords are hashed with scrypt</li>
+          <li>• Each device has its own sign-in token, revocable from the Sync screen</li>
+          <li>• Your own certificate authorities are trusted on Android</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Deployment and AI assistants</h3>
+        </div>
+        <ul>
+          <li>• Android: signed APK from GitHub Releases, updates via Obtainium</li>
+          <li>• Web and sync: two images from ghcr.io, run with compose.yaml</li>
+          <li>• Or sync through any WebDAV folder, with no server of your own</li>
+          <li>• focusflow-mcp lets Claude read and change tasks; it can't delete</li>
+          <li>• It never saves your account password or passphrase</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      FocusFlow • github.com/Chuckworks-Engineering/FocusFlow • Apache-2.0 licence
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = "focusflow-architecture.png";
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save("focusflow-architecture.pdf");
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

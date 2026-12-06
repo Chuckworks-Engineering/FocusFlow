@@ -149,6 +149,7 @@ Open **Settings → Sync**, choose **WebDAV / Nextcloud** or **FocusFlow server*
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Project layout, commands, how the app's rules are defined, Android testing |
 | [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md) | Sync design, security model and status |
 | [docs/RELEASING.md](docs/RELEASING.md) | Building, signing and releasing the Android APK |
+| [docs/architecture.html](docs/architecture.html) | Architecture diagram: the app, sync options, the MCP server and CI (open the file in a browser) |
 | [server/README.md](server/README.md) | The self-hosted sync server |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 
