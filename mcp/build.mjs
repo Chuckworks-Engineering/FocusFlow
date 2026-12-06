@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+// Releases stamp the app's version (FOCUSFLOW_VERSION, set by the Android release workflow).
+const version =
+  process.env.FOCUSFLOW_VERSION || JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 await build({
   entryPoints: ['src/main.ts'],

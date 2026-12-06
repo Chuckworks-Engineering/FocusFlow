@@ -16,20 +16,26 @@ Changes sync to your devices right away. In the inspector, "Changed on …" show
 
 ## Set it up
 
-You need [Node.js](https://nodejs.org/) 20 or newer and a copy of the FocusFlow repository.
+You need [Node.js](https://nodejs.org/) 20 or newer.
 
-1. Build the server:
+1. Get the server, one file:
+   - **Download it (easiest):** from the [latest release](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest), download **focusflow-mcp-*version*.mjs** and put it in a folder where it can stay (your assistant app runs it from there). To check the download, compare its SHA-256 with the `.sha256` file next to it: `certutil -hashfile focusflow-mcp-X.Y.Z.mjs SHA256` on Windows, `shasum -a 256 focusflow-mcp-X.Y.Z.mjs` on macOS or `sha256sum focusflow-mcp-X.Y.Z.mjs` on Linux (with your file's version).
+   - **Or build it** from a copy of the repository:
 
-   ```bash
-   cd mcp
-   npm ci
-   npm run build
-   ```
+     ```bash
+     cd mcp
+     npm ci
+     npm run build
+     ```
+
+     This creates `mcp/dist/focusflow-mcp.mjs`.
+
+   The commands below use `focusflow-mcp.mjs`: use your file's name and folder.
 
 2. Run setup and answer its questions:
 
    ```bash
-   node dist/focusflow-mcp.mjs setup
+   node focusflow-mcp.mjs setup
    ```
 
    It asks for your sync type (FocusFlow server or WebDAV) and the address, user name and password, the same as on the **Sync** screen. It also asks for your sync passphrase or recovery key, then syncs once and says how many actions it sees.
@@ -37,23 +43,25 @@ You need [Node.js](https://nodejs.org/) 20 or newer and a copy of the FocusFlow 
    - **Claude Code:**
 
      ```bash
-     claude mcp add focusflow -- node /path/to/FocusFlow/mcp/dist/focusflow-mcp.mjs
+     claude mcp add focusflow -- node /path/to/focusflow-mcp.mjs
      ```
 
    - **Claude Desktop:** in `claude_desktop_config.json`:
 
      ```json
-     { "mcpServers": { "focusflow": { "command": "node", "args": ["/path/to/FocusFlow/mcp/dist/focusflow-mcp.mjs"] } } }
+     { "mcpServers": { "focusflow": { "command": "node", "args": ["/path/to/focusflow-mcp.mjs"] } } }
      ```
 
-To check the connection at any time, run `node dist/focusflow-mcp.mjs status`.
+To check the connection at any time, run `node focusflow-mcp.mjs status`.
+
+**Updating:** download the new release's file (or pull and build again) and point your assistant app at it if the name changed. Your settings stay; you don't need to run setup again.
 
 ### Read-only
 
 To let the assistant look but not change anything, start the server with `--read-only` or set `FOCUSFLOW_MCP_READONLY=1`. It then offers only the reading tools. For example:
 
 ```bash
-claude mcp add --env FOCUSFLOW_MCP_READONLY=1 focusflow -- node /path/to/FocusFlow/mcp/dist/focusflow-mcp.mjs
+claude mcp add --env FOCUSFLOW_MCP_READONLY=1 focusflow -- node /path/to/focusflow-mcp.mjs
 ```
 
 ## Security and privacy

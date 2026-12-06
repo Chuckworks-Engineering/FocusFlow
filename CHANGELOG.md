@@ -4,6 +4,9 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 
 ## Unreleased
 
+### Added
+- **MCP server download:** each release now includes the AI assistant server as one file, `focusflow-mcp-<version>.mjs` (with a SHA-256 checksum). Download it and run it with Node.js 20 or newer: no copy of the repository or build needed. See the wiki's *AI assistants (MCP)* page.
+
 ### Fixed
 - **MCP server:** building it failed with “Could not resolve "@noble/ciphers/aes.js"” unless the app's dependencies were installed at the repository root too. It now builds with just `npm ci` and `npm run build` in `mcp/`, as the wiki describes.
 
