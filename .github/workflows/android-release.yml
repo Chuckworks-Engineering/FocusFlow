@@ -1,7 +1,8 @@
 # Builds an installable Android APK.
 #
 #   • Push a tag like v1.0.0  -> tests, builds, and publishes a GitHub Release
-#                               with FocusFlow-1.0.0.apk attached.
+#                               with FocusFlow-1.0.0.apk and the MCP server
+#                               (focusflow-mcp-1.0.0.mjs) attached.
 #   • Actions tab -> "Android APK" -> Run workflow
 #                             -> test build; the APK is a downloadable artifact.
 #
@@ -75,6 +76,16 @@ jobs:
           echo "ANDROID_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "Building FocusFlow $VERSION (versionCode $CODE) for $ARCHITECTURES"
 
+      - name: Build the MCP server
+        run: |
+          npm ci --prefix mcp
+          FOCUSFLOW_VERSION="$APP_VERSION" npm --prefix mcp run build
+          mkdir -p out
+          MCP="focusflow-mcp-${APP_VERSION}.mjs"
+          cp mcp/dist/focusflow-mcp.mjs "out/$MCP"
+          (cd out && sha256sum "$MCP" > "$MCP.sha256")
+          node "out/$MCP" --help > /dev/null
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
         env:
@@ -144,4 +155,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" out/* \
             --title "FocusFlow ${APP_VERSION}" \
             --generate-notes $PRERELEASE \
-            --notes "Install on Android: open this page on your phone, download **FocusFlow-${APP_VERSION}.apk**, and open it (allow installing from your browser if asked). Signed with: ${SIGNING}."
+            --notes "Install on Android: open this page on your phone, download **FocusFlow-${APP_VERSION}.apk**, and open it (allow installing from your browser if asked). Signed with: ${SIGNING}.
+
+          AI assistants (MCP): download **focusflow-mcp-${APP_VERSION}.mjs** and run it with Node.js 20 or newer; see the wiki page *AI assistants (MCP)*."
