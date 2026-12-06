@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.4.0 — 2026-12-06
 
 ### Added
 - **AI assistants (MCP):** a small MCP server (`mcp/`) lets an assistant such as Claude read your views, perspectives, projects and tags, and add, complete, change, tag and move actions, create projects and mark reviews. It runs on your computer and joins sync as its own device, so data stays end-to-end encrypted; it can't delete anything, and a read-only mode offers only the reading tools. Setup keeps a revocable device sign-in and never saves your password or passphrase. See the wiki's *AI assistants (MCP)* page.
