@@ -2,6 +2,14 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 3.4.1 — 2026-12-06
+
+### Fixed
+- The Android APK for 3.4.0 wasn't published: the release build stopped at a lint check on the MCP server's build script. 3.4.1 contains the same app changes as 3.4.0 (the 3.4.0 Docker images were published).
+
+### Added
+- An architecture diagram of the app, sync, the MCP server and the release builds: `docs/architecture.html` (open it in a browser).
+
 ## 3.4.0 — 2026-12-06
 
 ### Added
