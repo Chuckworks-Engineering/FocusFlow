@@ -5,6 +5,7 @@ Notable changes to FocusFlow. Versions follow [semantic versioning](https://semv
 ## Unreleased
 
 ### Added
+- **Install the web app:** the web app now has a web app manifest and icons, so Chrome and Edge offer **Install FocusFlow** (address bar or browser menu) to run it in its own window with a Start menu or Dock icon. It needs HTTPS (or `localhost`). Installing it doesn't make it work offline.
 - **MCP server download:** each release now includes the AI assistant server as one file, `focusflow-mcp-<version>.mjs` (with a SHA-256 checksum). Download it and run it with Node.js 20 or newer: no copy of the repository or build needed. See the wiki's *AI assistants (MCP)* page.
 
 ### Fixed
