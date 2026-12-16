@@ -3,7 +3,7 @@
 ## Install
 
 - **Android:** open the [latest release](https://github.com/Chuckworks-Engineering/FocusFlow/releases/latest) on your phone, download `FocusFlow-<version>.apk` and open it. Android may ask you to allow installing apps from your browser. Later versions install over the old one, and your data stays. To get updates automatically, use [Obtainium](Install-with-Obtainium).
-- **Web:** FocusFlow's web app is a static site you can host yourself. See [Getting started in the README](https://github.com/Chuckworks-Engineering/FocusFlow#web). Data is stored in that browser.
+- **Web:** FocusFlow's web app is a static site you can host yourself. See [Getting started in the README](https://github.com/Chuckworks-Engineering/FocusFlow#web). Data is stored in that browser. To give it its own window and icon, install it: in Chrome or Edge, use the install icon in the address bar (or **menu → Install FocusFlow**); this needs HTTPS or `localhost`.
 
 The first time you open FocusFlow it contains **sample data** (a few projects, tags and perspectives), so you can try things out. When you're ready, **Settings → Data → Erase all data** gives you a clean start. You can undo it until the app restarts.
 
