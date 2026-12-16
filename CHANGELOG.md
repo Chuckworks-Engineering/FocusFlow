@@ -2,6 +2,15 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 3.5.0 — 2026-12-16
+
+### Added
+- **Install the web app:** the web app now has a web app manifest and icons, so Chrome and Edge offer **Install FocusFlow** (address bar or browser menu) to run it in its own window with a Start menu or Dock icon. It needs HTTPS (or `localhost`). Installing it doesn't make it work offline.
+- **MCP server download:** each release now includes the AI assistant server as one file, `focusflow-mcp-<version>.mjs` (with a SHA-256 checksum). Download it and run it with Node.js 20 or newer: no copy of the repository or build needed. See the wiki's *AI assistants (MCP)* page.
+
+### Fixed
+- **MCP server:** building it failed with “Could not resolve "@noble/ciphers/aes.js"” unless the app's dependencies were installed at the repository root too. It now builds with just `npm ci` and `npm run build` in `mcp/`, as the wiki describes.
+
 ## 3.4.1 — 2026-12-06
 
 ### Fixed

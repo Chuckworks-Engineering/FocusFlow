@@ -49,3 +49,32 @@ jobs:
 
       - name: Web build
         run: npm run build:web
+
+  # The MCP server as users build it: only `npm ci` in mcp/, without the app's dependencies,
+  # on the oldest supported Node and on Windows too.
+  mcp-standalone:
+    name: MCP server builds on its own (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+
+      - name: Install (mcp/ only)
+        run: npm ci --prefix mcp
+
+      - name: Build
+        run: npm --prefix mcp run build
+
+      - name: Run
+        run: node mcp/dist/focusflow-mcp.mjs --help

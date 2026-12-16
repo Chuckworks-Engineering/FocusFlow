@@ -11,6 +11,8 @@ node dist/focusflow-mcp.mjs             # serve MCP on stdin/stdout
 node dist/focusflow-mcp.mjs status      # sync once and report
 ```
 
+Releases attach the same bundle as `focusflow-mcp-<version>.mjs` (built by `.github/workflows/android-release.yml`, which sets `FOCUSFLOW_VERSION` so `--help` shows the app's version). `npm ci` here is enough to build: the shared code's own dependencies (`@noble`) are installed here too.
+
 ## Layout
 
 - The tools (names, JSON Schemas, handlers) and the UI-less device live in `../src/agent/` (React-free, tested with vitest from the repository root). Keep tool logic there, not here.

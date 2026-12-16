@@ -134,6 +134,8 @@ npx serve dist        # or any static file server
 
 Your data stays in that browser (IndexedDB). To use the same data on several devices, set up sync.
 
+To use it like an app (its own window, Start menu or Dock icon), install it from the browser: in Chrome or Edge, the install icon in the address bar or **menu → Install FocusFlow**. Browsers offer this only over HTTPS (or on `localhost`).
+
 ### Sync (optional)
 
 Open **Settings → Sync**, choose **WebDAV / Nextcloud** or **FocusFlow server**, and either set up a new sync (you'll get a one-time **recovery key**, so keep it safe) or join an existing one.
