@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.5.0 — 2026-12-16
 
 ### Added
 - **Install the web app:** the web app now has a web app manifest and icons, so Chrome and Edge offer **Install FocusFlow** (address bar or browser menu) to run it in its own window with a Start menu or Dock icon. It needs HTTPS (or `localhost`). Installing it doesn't make it work offline.
