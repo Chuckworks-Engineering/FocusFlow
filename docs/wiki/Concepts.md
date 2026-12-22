@@ -41,7 +41,7 @@ In a project's view:
 
 - **Defer until:** the action isn't available before this date and time.
 - **Due:** a real deadline. Overdue and due-soon actions are coloured. The "due soon" window is set in **Settings**.
-- Dates accept natural language: `today`, `tomorrow 5pm`, `fri`, `next tue at 9:30am`, `3d`, `dec 24`.
+- Dates accept natural language: `today`, `tomorrow 5pm`, `fri`, `next tue at 9:30am`, `3d`, `dec 24`. Or tap the calendar button next to the field and pick a day: it keeps the time the date already has, or uses the default time from Settings when the field is empty.
 - Dates and flags are **inherited**: an action in a project due Friday is due Friday at the latest, and a flagged project flags everything inside it.
 
 ## Availability
