@@ -14,6 +14,7 @@ In GTD terms, perspectives are how you **engage**: you choose what to do by cont
 | **Tags** | Actions by tag, plus **Untagged** |
 | **Forecast** | Overdue items, today (including what becomes available today), the next days, and later, with a day strip showing counts; or a month calendar |
 | **Flagged** | All available flagged actions, including those flagged through their project |
+| **Nearby** | Actions with a [place](Concepts#places) (their own, or a tag's), grouped by place, nearest first, with distances. Each action is listed once, under its nearest place. Without location access, places are listed by name |
 | **Anytime** | Things you could do whenever you have a moment: available actions with no due date (their own or inherited), grouped by project with the Inbox first. Deferred, blocked and on-hold actions aren't shown. Actions added here go to the Inbox |
 | **Someday** | Ideas parked for later: **Projects on hold**, and remaining actions with a **Someday** tag (any tag whose name starts with "Someday", such as *Someday/Maybe*, and its sub-tags). Someday tags always count as **On Hold**, so these actions don't show in Anytime, Flagged or other lists of what you can do now, and tagging an Inbox action Someday moves it out of the Inbox. Once such a tag exists, actions added here get it. Look through it in your weekly review |
 | **Review** | Projects due for review (see [The Weekly Review](Weekly-Review)) |

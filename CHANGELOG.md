@@ -2,6 +2,11 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Added
+- **Places:** a tag or an action can have a place (a name, an address and, when known, map coordinates): type it, paste coordinates, or use your current location. **Open in maps** shows it in Google Maps. The new **Nearby** perspective lists available actions by place, nearest first, using your location only while the app is open. On Android, addresses are looked up automatically. Android needs the new APK (it adds location access). See the wiki's *Concepts → Places*.
+
 ## 3.5.0 — 2026-12-16
 
 ### Added

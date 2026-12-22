@@ -4,12 +4,14 @@ import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-nat
 import { formatRelative, fromISO } from '../../domain/dates';
 import * as ops from '../../domain/ops';
 import { folderChoices, folderPath, tagPath } from '../../domain/perspectives';
+import { actionPlaces } from '../../domain/places';
 import { parseEstimate } from '../../domain/quickEntry';
 import type { Index } from '../../domain/status';
 import type { ID, ProjectStatus, ProjectType, Task } from '../../domain/types';
 import { useFullIndex, useStore } from '../../store/useStore';
 import { Button, Chip, Divider, FieldLabel, Icon, IconButton, noOutline, Segmented, useIsWide } from '../primitives';
 import { font, radius, space, useTheme } from '../theme';
+import { PlaceField } from './PlaceField';
 import { CommitInput, DateField, PickerField, type PickerItem, RepeatField } from './Fields';
 import { PROJECT_TYPE_ICON, PROJECT_TYPE_LABEL } from './Rows';
 import { BatchInspector, useSelectionTargets } from './Selection';
@@ -240,6 +242,12 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         </Text>
       )}
       <TagsField tagIds={task.tagIds} onChange={(tagIds) => commit((db) => ops.setTaskTags(db, taskId, tagIds))} />
+      <PlaceField
+        value={task.place}
+        inherited={task.place ? [] : actionPlaces(index.db, task)}
+        tagTitle={(id) => index.db.tags[id]?.title ?? ''}
+        onChange={(place) => update({ place })}
+      />
       <DateField label="Defer until" kind="defer" value={task.deferDate} inheritedHint={inheritedDefer} onChange={(deferDate) => update({ deferDate })} />
       <DateField label="Due" kind="due" value={task.dueDate} inheritedHint={inheritedDue} onChange={(dueDate) => update({ dueDate })} />
       <RepeatField value={task.repeat} onChange={(repeat) => update({ repeat })} />
