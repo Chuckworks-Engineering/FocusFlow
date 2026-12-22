@@ -54,6 +54,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Inbox and Process Inbox:** capture from anywhere, including **Share → FocusFlow** from other Android apps, or with one-line shorthand (`Call Alex #calls ::Quarterly ! @due(fri 3pm)`), then walk through the Inbox one item at a time.
 - **Projects and action groups:** parallel, sequential and single-action projects; folders; nested actions; defer and due dates with natural language (`tomorrow 5pm`, `next tue`, `3d`); repeats.
 - **Tags as contexts:** nested tags, on-hold tags, "Waiting For".
+- **Places:** give a tag or an action a place, open it in maps, and see what you can do **Nearby**, nearest first.
 - **Today, Forecast, Flagged, Anytime, Someday and Review:** what needs attention today, what's coming up, what matters, what you could do whenever, what's parked for later, and which projects need a look.
 - **Custom perspectives:** your own saved views, built from All / Any / None conditions, with grouping and sorting.
 - **Notes:** reference material in Markdown, with a formatting toolbar, tickable checklists and search.

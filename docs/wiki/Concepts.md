@@ -37,6 +37,16 @@ In a project's view:
 - Tags **cascade**: adding a tag to a project or an action group adds it to all the open actions inside it, and removing it from the parent removes it from them. An action can still drop it on its own; completed and dropped actions are left alone. New actions created in a project or group start with its tags.
 - **Tags → Untagged** lists actions without any tag.
 
+## Places
+
+A **place** says where an action can be done: a name, an address and, when known, its map coordinates.
+
+- **On a tag:** open the tag, tap **Edit**, then **Add location**. Every action with that tag can be done there. Set it once on a tag like *Hardware store*, not on each action.
+- **On an action:** in its details, under **Location**. An action's own place is used instead of its tags' places; without one, the details list its tags' places.
+- **Setting a place:** type a name and an address, paste coordinates (`51.5014, -0.1419`), or tap **Use current location**. On Android, a typed address gets map coordinates when you save, and the current location fills in the street address. In the web app, browsers can't look up addresses: use **Use current location** or paste coordinates to get distances.
+- **Open in maps** (the map button) opens the place in Google Maps, in the browser or in the Maps app.
+- **Nearby** (in the sidebar) lists available actions grouped by place, nearest first, with the distance. It uses your location only while FocusFlow is open, and asks first. Without your location, it lists places by name. Places without coordinates come after the others.
+
 ## Dates and flags
 
 - **Defer until:** the action isn't available before this date and time.
