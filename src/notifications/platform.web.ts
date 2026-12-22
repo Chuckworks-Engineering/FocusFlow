@@ -38,3 +38,4 @@ export function subscribeToResponses(_handler: (r: ReminderResponse) => void): (
   return () => {};
 }
 export async function dismissPresented(_itemId: string): Promise<void> {}
+export async function presentArrival(_notice: { title: string; body: string }, _regionId: string): Promise<void> {}

@@ -176,3 +176,14 @@ export async function dismissPresented(itemId: string): Promise<void> {
     if (data.itemId === itemId) await Notifications.dismissNotificationAsync(n.request.identifier);
   }
 }
+
+/** Shows an arrival reminder now (issue #86): tapping it opens Nearby. */
+export async function presentArrival(notice: { title: string; body: string }, regionId: string): Promise<void> {
+  await configureNotifications();
+  if ((await getPermissionState()) !== 'granted') return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: `arrival:${regionId}`,
+    content: { title: notice.title, body: notice.body, data: { itemId: regionId, kind: 'arrival' }, color: '#1F6F80' },
+    trigger: { channelId: CHANNEL_ID },
+  });
+}

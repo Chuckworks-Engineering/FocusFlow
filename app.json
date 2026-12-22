@@ -71,6 +71,13 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "FocusFlow uses the microphone when you dictate an action.",

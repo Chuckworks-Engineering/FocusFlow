@@ -6,3 +6,5 @@ export const PREFS_KEY = 'focusflow.prefs.v1';
 export const SYNC_KEY = 'focusflow.sync.v1';
 /** Sync settings for this device (where to sync, sign-in, the data key, progress). Never in backups or undo. */
 export const SYNC_CONFIG_KEY = 'focusflow.syncconfig.v1';
+/** Arrival reminders on this device (watched places, when each last reminded). Not synced or backed up. */
+export const ARRIVALS_KEY = 'focusflow.arrivals.v1';

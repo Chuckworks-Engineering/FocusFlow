@@ -47,6 +47,20 @@ A **place** says where an action can be done: a name, an address and, when known
 - **Open in maps** (the map button) opens the place in Google Maps, in the browser or in the Maps app.
 - **Nearby** (in the sidebar) lists available actions grouped by place, nearest first, with the distance. It uses your location only while FocusFlow is open, and asks first. Without your location, it lists places by name. Places without coordinates come after the others.
 
+### Arrival reminders (Android)
+
+Turn on **Remind me when I arrive** when you edit a place. When you get within about 150 m of it, FocusFlow notifies you of the available actions you can do there ("At Hardware store: 2 actions: Buy screws, Return drill"). Tap the notification to open **Nearby**.
+
+- The place needs map coordinates: use **Use current location**, paste coordinates, or type an address Android can find.
+- It only reminds while there's something available to do there. A place reminds at most once an hour.
+- FocusFlow needs location access **Allow all the time** to notice that you've arrived while it's in the background. When you turn on a reminder without it, FocusFlow explains why: tap **Allow location access**, and Android opens FocusFlow's location settings, where you choose **Allow all the time**. Notifications must be allowed too.
+- The reminder switch is part of the place, so it syncs. Each Android device with FocusFlow watches the places on its own, if it has location access.
+- **Limits:**
+  - Android watches up to 100 places per app. If more places have reminders on, FocusFlow watches those with the most available actions.
+  - Expo's documentation says Android doesn't restart an app that has been terminated for these events. If reminders stop, open FocusFlow once.
+  - Android decides when to check your location, so a reminder can come a few minutes after you arrive. Battery saving can delay it more.
+  - Not available in the web app: browsers can't watch your location in the background.
+
 ## Dates and flags
 
 - **Defer until:** the action isn't available before this date and time.
