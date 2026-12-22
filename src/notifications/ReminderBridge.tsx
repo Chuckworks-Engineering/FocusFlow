@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { AppState, Dimensions } from 'react-native';
 import * as ops from '../domain/ops';
 import { planReminders } from '../domain/reminders';
+import { arrivalsSupported, syncArrivals } from '../location/arrivals';
 import type { Database } from '../domain/types';
 import { sharedIndex, useStore } from '../store/useStore';
 import { WIDE_BREAKPOINT } from '../ui/theme';
@@ -28,6 +29,10 @@ export async function syncReminders(db: Database, now = new Date()) {
 }
 
 export function handleReminderResponse(r: ReminderResponse) {
+  if (r.kind === 'arrival') {
+    router.push('/nearby');
+    return;
+  }
   const s = useStore.getState();
   const isProject = r.kind === 'project';
   const exists = isProject ? !!s.db.projects[r.itemId] : !!s.db.tasks[r.itemId];
@@ -69,7 +74,9 @@ export function ReminderBridge() {
     const run = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        syncReminders(useStore.getState().db).catch((e) => console.warn('FocusFlow: reminder sync failed', e));
+        const { db } = useStore.getState();
+        syncReminders(db).catch((e) => console.warn('FocusFlow: reminder sync failed', e));
+        if (arrivalsSupported) syncArrivals(sharedIndex(db, Date.now())).catch((e) => console.warn('FocusFlow: arrival reminders failed', e));
       }, SYNC_DEBOUNCE_MS);
     };
     run();

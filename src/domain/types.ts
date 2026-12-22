@@ -59,6 +59,8 @@ export interface Place {
   address: string;
   lat: number | null;
   lng: number | null;
+  /** Arrival reminder (Android): notify when the device arrives here. Absent when off. */
+  remind?: boolean;
 }
 
 interface Actionable extends Base {

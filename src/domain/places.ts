@@ -21,7 +21,19 @@ export function normalizePlace(p: Partial<Place> | null | undefined): Place | nu
   const address = (p.address ?? '').trim();
   const coords = validCoords(p.lat, p.lng);
   if (!name && !address && !coords) return null;
-  return { name: name || address || (coords ? formatCoords(coords.lat, coords.lng) : ''), address, lat: coords?.lat ?? null, lng: coords?.lng ?? null };
+  return {
+    name: name || address || (coords ? formatCoords(coords.lat, coords.lng) : ''),
+    address,
+    lat: coords?.lat ?? null,
+    lng: coords?.lng ?? null,
+    ...(p.remind === true ? { remind: true } : {}),
+  };
+}
+
+/** One key for places that are the same: same name, address and coordinates (to about 10 m). */
+export function placeKey(p: Place): string {
+  const coords = hasCoords(p) ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : '';
+  return `place:${p.name.toLowerCase()}|${p.address.toLowerCase()}|${coords}`;
 }
 
 function validCoords(lat: unknown, lng: unknown): { lat: number; lng: number } | null {

@@ -6,7 +6,7 @@ import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, MONTHS, startOfDay
 import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
-import { actionPlaces, distanceMeters, formatDistance, hasCoords } from './places';
+import { actionPlaces, distanceMeters, formatDistance, hasCoords, placeKey } from './places';
 import type { ID, Place, Project, Tag, Task } from './types';
 import { hasSomedayTag, isSomedayTagTitle } from './someday';
 
@@ -447,12 +447,6 @@ export function nearbySections(
       addTarget: g.tagId ? { projectId: null, parentId: null, tagIds: [g.tagId] } : undefined,
       rows: sortFlat(index, g.tasks, opts.sort ?? 'due').map((t) => taskRow(t)),
     }));
-}
-
-/** One group for actions' own places that are the same: same name, address and coordinates (to about 10 m). */
-function placeKey(p: Place): string {
-  const coords = hasCoords(p) ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : '';
-  return `place:${p.name.toLowerCase()}|${p.address.toLowerCase()}|${coords}`;
 }
 
 export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null, sort: ListSort = 'due'): Section[] {
