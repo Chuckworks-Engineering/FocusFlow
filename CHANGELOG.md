@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.6.0 — 2026-12-23
 
 ### Added
 - **Pick dates from a calendar:** the Due and Defer until fields in an action's or project's details have a calendar button. Tap a day to set the date; it keeps the time the date already had, or uses the default time from Settings.
