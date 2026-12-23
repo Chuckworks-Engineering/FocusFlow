@@ -6,6 +6,7 @@ import { actionCount, FLAT_SORTS, tagPath, tagSections } from '../../domain/pers
 import type { ID, TagStatus } from '../../domain/types';
 import { useFilter, useIndex, useSort, useStore } from '../../store/useStore';
 import { NameModal, PickerField } from '../../ui/components/Fields';
+import { PlaceField } from '../../ui/components/PlaceField';
 import { Outline } from '../../ui/components/Outline';
 import { Screen } from '../../ui/components/Screen';
 import { Button, IconButton, Segmented } from '../../ui/primitives';
@@ -90,6 +91,12 @@ export default function TagScreen() {
                 valueLabel={tag.parentId ? tagPath(index, tag.parentId) : 'None'}
                 onPick={(parentId) => commit((db) => ops.updateTag(db, tag.id, { parentId }))}
               />
+              <PlaceField value={tag.place} onChange={(place) => commit((db) => ops.updateTag(db, tag.id, { place }))} />
+              {tag.place && (
+                <Text style={{ color: t.textSecondary, fontSize: font.small, marginTop: -space.sm }}>
+                  Actions with this tag can be done here: they show under this place in Nearby, unless an action has a place of its own.
+                </Text>
+              )}
               <View style={{ alignSelf: 'flex-start' }}>
                 <Button
                   title="Delete tag"

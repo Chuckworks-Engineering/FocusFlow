@@ -6,10 +6,11 @@ import { addDays, dayDiff, endOfDay, formatLongDate, fromISO, MONTHS, startOfDay
 import { compareByOrder } from './order';
 import { type Index, walkTasks } from './status';
 import { brokenParentLinks, effectiveParentId } from './tree';
-import type { ID, Project, Tag, Task } from './types';
+import { actionPlaces, distanceMeters, formatDistance, hasCoords, placeKey } from './places';
+import type { ID, Place, Project, Tag, Task } from './types';
 import { hasSomedayTag, isSomedayTagTitle } from './someday';
 
-export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'anytime' | 'someday' | 'review' | 'completed' | 'all' | 'search';
+export type PerspectiveId = 'inbox' | 'today' | 'projects' | 'tags' | 'forecast' | 'flagged' | 'nearby' | 'anytime' | 'someday' | 'review' | 'completed' | 'all' | 'search';
 
 /** Which items a perspective shows. Mirrors the classic "View" options. */
 export type ViewFilter = 'available' | 'remaining' | 'all';
@@ -45,6 +46,7 @@ export const PERSPECTIVES: PerspectiveMeta[] = [
   { id: 'tags', title: 'Tags', icon: 'pricetags', defaultFilter: 'available', filterable: true },
   { id: 'forecast', title: 'Forecast', icon: 'calendar', defaultFilter: 'remaining', filterable: false },
   { id: 'flagged', title: 'Flagged', icon: 'flag', defaultFilter: 'available', filterable: true },
+  { id: 'nearby', title: 'Nearby', icon: 'location', defaultFilter: 'available', filterable: true },
   { id: 'anytime', title: 'Anytime', icon: 'infinite', defaultFilter: 'available', filterable: false },
   { id: 'someday', title: 'Someday', icon: 'telescope', defaultFilter: 'remaining', filterable: false },
   { id: 'review', title: 'Review', icon: 'cafe', defaultFilter: 'remaining', filterable: false },
@@ -403,6 +405,48 @@ export function flaggedSections(index: Index, filter: ViewFilter, sort: ListSort
     sort,
   );
   return [{ key: 'flagged', title: null, addTarget: { projectId: null, parentId: null }, rows: tasks.map((t) => taskRow(t)) }];
+}
+
+/**
+ * Nearby: actions that have a place (their own or a tag's), grouped by place, nearest first.
+ * Each action is listed once, under its nearest place. Without `here` (no location permission,
+ * or not known yet), or for places without coordinates, groups follow by name.
+ */
+export function nearbySections(
+  index: Index,
+  filter: ViewFilter,
+  here: { lat: number; lng: number } | null,
+  opts: { imperial?: boolean; sort?: ListSort } = {},
+): Section[] {
+  const groups = new Map<string, { place: Place; tagId: ID | null; distance: number | null; tasks: Task[] }>();
+  for (const t of flatTasks(index, (t) => actionFilter(index, t, filter))) {
+    const places = actionPlaces(index.db, t);
+    if (places.length === 0) continue;
+    let best = places[0];
+    let bestDistance: number | null = here && hasCoords(best.place) ? distanceMeters(here, best.place) : null;
+    for (const p of places.slice(1)) {
+      const d = here && hasCoords(p.place) ? distanceMeters(here, p.place) : null;
+      if (d !== null && (bestDistance === null || d < bestDistance)) {
+        best = p;
+        bestDistance = d;
+      }
+    }
+    const key = best.tagId ? `tag:${best.tagId}` : placeKey(best.place);
+    const g = groups.get(key) ?? { place: best.place, tagId: best.tagId, distance: bestDistance, tasks: [] };
+    g.tasks.push(t);
+    groups.set(key, g);
+  }
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => (a.distance ?? Infinity) - (b.distance ?? Infinity) || a.place.name.localeCompare(b.place.name))
+    .map(([key, g]) => ({
+      key: `nearby:${key}`,
+      title: g.place.name,
+      subtitle: [g.distance !== null ? formatDistance(g.distance, opts.imperial) : null, g.place.address && g.place.address !== g.place.name ? g.place.address : null]
+        .filter(Boolean)
+        .join(' · ') || undefined,
+      addTarget: g.tagId ? { projectId: null, parentId: null, tagIds: [g.tagId] } : undefined,
+      rows: sortFlat(index, g.tasks, opts.sort ?? 'due').map((t) => taskRow(t)),
+    }));
 }
 
 export function tagSections(index: Index, filter: ViewFilter, onlyTagId?: ID | null, sort: ListSort = 'due'): Section[] {

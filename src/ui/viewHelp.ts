@@ -43,6 +43,11 @@ export const VIEW_HELP = {
     body: 'Actions you’ve marked as important right now, including everything inside a flagged project. Keep the list short: flag what you want to do soon, not everything that matters.',
     link: `${WIKI}/Perspectives#built-in-perspectives`,
   },
+  nearby: {
+    title: 'Nearby',
+    body: 'Actions you can do at a place, grouped by place, nearest first. An action’s place is its own location, or else the place of one of its tags (give a tag like “Hardware store” a place once, and every action with it shows here). Uses your location only while FocusFlow is open.',
+    link: `${WIKI}/Perspectives#built-in-perspectives`,
+  },
   anytime: {
     title: 'Anytime',
     body: 'Things you could do whenever you have a moment: available actions without a due date, grouped by project. Good for filling gaps between commitments. Actions you add here go to the Inbox.',

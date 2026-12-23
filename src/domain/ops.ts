@@ -8,6 +8,7 @@ import { newId, stableId } from './ids';
 import { compareByOrder, positionAfterAll, positionAt } from './order';
 import { dropOrphanAttachments } from './attachments';
 import { emptyGroup, pruneRule } from './customPerspectives';
+import { normalizePlace } from './places';
 import { nextOccurrence } from './repeat';
 import { buildIndex, descendantIds } from './status';
 import type { Database, Device, Folder, ID, Perspective, Project, RuleGroup, Tag, Task } from './types';
@@ -91,6 +92,9 @@ export function createTask(db: Database, input: NewTaskInput, now = new Date()):
     createdAt: nowISO(now),
     modifiedAt: nowISO(now),
   };
+  // Only set when given, so actions without a place keep no field for it.
+  const ownPlace = normalizePlace(input.place);
+  if (ownPlace) task.place = ownPlace;
   const sibs = siblingsOf(db, projectId, parentId);
   const afterIdx = input.afterId ? sibs.findIndex((s) => s.id === input.afterId) : -1;
   const tasks = { ...db.tasks, [id]: task };

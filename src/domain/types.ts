@@ -48,6 +48,21 @@ interface Base {
 }
 
 /** Fields shared by tasks and projects ("actionable items"). */
+/**
+ * A place an action can be done at (issue #86). On a tag, it applies to every action with
+ * that tag; on an action, it takes precedence over its tags' places. Coordinates are optional
+ * (a typed address on the web has none).
+ */
+export interface Place {
+  name: string;
+  /** Free text; empty when unknown. */
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  /** Arrival reminder (Android): notify when the device arrives here. Absent when off. */
+  remind?: boolean;
+}
+
 interface Actionable extends Base {
   title: string;
   note: string;
@@ -72,6 +87,8 @@ export interface Task extends Actionable {
   order: number;
   /** Ordering of this task's own children, if it has any. */
   childOrdering: ChildOrdering;
+  /** Where this action can be done (absent on actions made before places existed). */
+  place?: Place | null;
 }
 
 export interface Project extends Actionable {
@@ -96,6 +113,8 @@ export interface Tag extends Base {
   parentId: ID | null;
   order: number;
   status: TagStatus;
+  /** Where actions with this tag can be done (absent on tags made before places existed). */
+  place?: Place | null;
 }
 
 export interface Settings {

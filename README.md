@@ -54,6 +54,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Inbox and Process Inbox:** capture from anywhere, including **Share → FocusFlow** from other Android apps, or with one-line shorthand (`Call Alex #calls ::Quarterly ! @due(fri 3pm)`), then walk through the Inbox one item at a time.
 - **Projects and action groups:** parallel, sequential and single-action projects; folders; nested actions; defer and due dates with natural language (`tomorrow 5pm`, `next tue`, `3d`); repeats.
 - **Tags as contexts:** nested tags, on-hold tags, "Waiting For".
+- **Places:** give a tag or an action a place, open it in maps, see what you can do **Nearby**, nearest first, and get a reminder when you arrive (Android).
 - **Today, Forecast, Flagged, Anytime, Someday and Review:** what needs attention today, what's coming up, what matters, what you could do whenever, what's parked for later, and which projects need a look.
 - **Custom perspectives:** your own saved views, built from All / Any / None conditions, with grouping and sorting.
 - **Notes:** reference material in Markdown, with a formatting toolbar, tickable checklists and search.
@@ -76,7 +77,7 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 | **Inbox** | Capture, inline outline editing, sort into projects later; a "Process" flow that walks through the Inbox one item at a time (move to a project, tags, dates, flag, complete, delete or keep), offered by a dismissible banner |
 | **Projects** | Folders (nested), parallel / sequential / single-action projects, status (active, on hold, completed, dropped), nested action groups with their own parallel/sequential ordering, "complete with last action" |
 | **Tags** | Nested tags; on-hold/dropped tags make their actions unavailable; Untagged list |
-| **Dates** | Defer and due dates with natural-language input (`tomorrow 5pm`, `fri`, `3d`, `dec 24`, `next tue at 9:30am`); due/defer dates and flags are inherited from containers; overdue / due-soon colouring |
+| **Dates** | Defer and due dates with natural-language input (`tomorrow 5pm`, `fri`, `3d`, `dec 24`, `next tue at 9:30am`) or a calendar picker; due/defer dates and flags are inherited from containers; overdue / due-soon colouring |
 | **Repeats** | Repeat every N (fixed), defer again N after completion, due again N after completion (days/weeks/months/years), optionally on chosen days of the week (e.g. Sun, Tue and Fri) |
 | **Forecast** | Past, Today (including items that become available today), the next 7 days, Future; day strip with counts |
 | **Flagged** | All available flagged actions (incl. inherited flags) |

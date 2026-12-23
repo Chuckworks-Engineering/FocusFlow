@@ -9,7 +9,8 @@ import { describeRepeat, repeatWeekdays, WEEKDAY_SHORT, withWeekdays } from '../
 import type { ISODate, RepeatMethod, RepeatRule, RepeatUnit } from '../../domain/types';
 import { useStore } from '../../store/useStore';
 import { useResettable } from '../useResettable';
-import { Chip, FieldLabel, HoverPressable, Icon, type IconName, noOutline, Segmented } from '../primitives';
+import { Chip, FieldLabel, HoverPressable, Icon, IconButton, type IconName, noOutline, Segmented } from '../primitives';
+import { DatePickerModal } from './DatePicker';
 import { font, radius, space, useTheme } from '../theme';
 
 /**
@@ -97,6 +98,7 @@ export function DateField({
   const shown = current ? formatRelative(current, new Date()) : '';
   const [editing, setDraft] = useState(shown);
   const [focused, setFocused] = useState(false);
+  const [picking, setPicking] = useState(false);
   const draft = focused ? editing : shown;
 
   const parsed = focused && draft.trim() && draft !== shown ? parseDate(draft, new Date(), defaultTime) : null;
@@ -118,18 +120,29 @@ export function DateField({
   return (
     <View style={styles.field}>
       <FieldLabel>{label}</FieldLabel>
-      <TextInput
-        value={draft}
-        onChangeText={setDraft}
-        onFocus={() => {
-          setDraft(shown);
-          setFocused(true);
-        }}
-        onBlur={commit}
-        onSubmitEditing={commit}
-        placeholder={inheritedHint ? `Inherits ${inheritedHint}` : 'e.g. tomorrow 5pm, fri, 3d, dec 24'}
-        placeholderTextColor={t.textTertiary}
-        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, noOutline]}
+      <View style={styles.row}>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          onFocus={() => {
+            setDraft(shown);
+            setFocused(true);
+          }}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          placeholder={inheritedHint ? `Inherits ${inheritedHint}` : 'e.g. tomorrow 5pm, fri, 3d, dec 24'}
+          placeholderTextColor={t.textTertiary}
+          style={[styles.input, styles.grow, { color: t.text, borderColor: t.border, backgroundColor: t.surface }, noOutline]}
+        />
+        <IconButton name="calendar-outline" label={`Choose the ${label.toLowerCase()} date from a calendar`} onPress={() => setPicking(true)} />
+      </View>
+      <DatePickerModal
+        visible={picking}
+        title={label}
+        value={current}
+        defaultTime={defaultTime}
+        onPick={(d) => onChange(toISO(d))}
+        onClose={() => setPicking(false)}
       />
       {focused && draft.trim() !== '' && draft !== shown && (
         <Text style={[styles.hint, { color: parsed ? t.accent : t.overdue }]}>
@@ -393,6 +406,7 @@ const styles = StyleSheet.create({
     fontSize: font.body,
   },
   small: { width: 64, textAlign: 'center' },
+  grow: { flex: 1, minWidth: 0 },
   hint: { fontSize: font.small, marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm },
   days: { flexDirection: 'row', gap: 4, marginTop: space.sm },

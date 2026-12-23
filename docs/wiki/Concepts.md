@@ -37,11 +37,35 @@ In a project's view:
 - Tags **cascade**: adding a tag to a project or an action group adds it to all the open actions inside it, and removing it from the parent removes it from them. An action can still drop it on its own; completed and dropped actions are left alone. New actions created in a project or group start with its tags.
 - **Tags → Untagged** lists actions without any tag.
 
+## Places
+
+A **place** says where an action can be done: a name, an address and, when known, its map coordinates.
+
+- **On a tag:** open the tag, tap **Edit**, then **Add location**. Every action with that tag can be done there. Set it once on a tag like *Hardware store*, not on each action.
+- **On an action:** in its details, under **Location**. An action's own place is used instead of its tags' places; without one, the details list its tags' places.
+- **Setting a place:** type a name and an address, paste coordinates (`51.5014, -0.1419`), or tap **Use current location**. On Android, a typed address gets map coordinates when you save, and the current location fills in the street address. In the web app, browsers can't look up addresses: use **Use current location** or paste coordinates to get distances.
+- **Open in maps** (the map button) opens the place in Google Maps, in the browser or in the Maps app.
+- **Nearby** (in the sidebar) lists available actions grouped by place, nearest first, with the distance. It uses your location only while FocusFlow is open, and asks first. Without your location, it lists places by name. Places without coordinates come after the others.
+
+### Arrival reminders (Android)
+
+Turn on **Remind me when I arrive** when you edit a place. When you get within about 150 m of it, FocusFlow notifies you of the available actions you can do there ("At Hardware store: 2 actions: Buy screws, Return drill"). Tap the notification to open **Nearby**.
+
+- The place needs map coordinates: use **Use current location**, paste coordinates, or type an address Android can find.
+- It only reminds while there's something available to do there. A place reminds at most once an hour.
+- FocusFlow needs location access **Allow all the time** to notice that you've arrived while it's in the background. When you turn on a reminder without it, FocusFlow explains why: tap **Allow location access**, and Android opens FocusFlow's location settings, where you choose **Allow all the time**. Notifications must be allowed too.
+- The reminder switch is part of the place, so it syncs. Each Android device with FocusFlow watches the places on its own, if it has location access.
+- **Limits:**
+  - Android watches up to 100 places per app. If more places have reminders on, FocusFlow watches those with the most available actions.
+  - Expo's documentation says Android doesn't restart an app that has been terminated for these events. If reminders stop, open FocusFlow once.
+  - Android decides when to check your location, so a reminder can come a few minutes after you arrive. Battery saving can delay it more.
+  - Not available in the web app: browsers can't watch your location in the background.
+
 ## Dates and flags
 
 - **Defer until:** the action isn't available before this date and time.
 - **Due:** a real deadline. Overdue and due-soon actions are coloured. The "due soon" window is set in **Settings**.
-- Dates accept natural language: `today`, `tomorrow 5pm`, `fri`, `next tue at 9:30am`, `3d`, `dec 24`.
+- Dates accept natural language: `today`, `tomorrow 5pm`, `fri`, `next tue at 9:30am`, `3d`, `dec 24`. Or tap the calendar button next to the field and pick a day: it keeps the time the date already has, or uses the default time from Settings when the field is empty.
 - Dates and flags are **inherited**: an action in a project due Friday is due Friday at the latest, and a flagged project flags everything inside it.
 
 ## Availability
