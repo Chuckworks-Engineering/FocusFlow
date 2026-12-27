@@ -91,6 +91,11 @@ export const TaskRow = memo(function TaskRow({
     const names = task.tagIds.map((id) => index.db.tags[id]?.title).filter(Boolean);
     if (names.length) meta.push({ text: names.join(', '), icon: 'pricetag-outline' });
   }
+  if (status.waitingFor.length > 0) {
+    const first = index.db.tasks[status.waitingFor[0]];
+    const more = status.waitingFor.length > 1 ? ` +${status.waitingFor.length - 1}` : '';
+    meta.push({ text: `Waiting for ${first?.title || 'Untitled'}${more}`, color: t.textTertiary, icon: 'git-commit-outline' });
+  }
   const defer = fromISO(task.deferDate);
   if (defer && defer > index.now && !status.completed) {
     meta.push({ text: `Defer ${formatRelative(defer, index.now)}`, color: t.textTertiary, icon: 'time-outline' });

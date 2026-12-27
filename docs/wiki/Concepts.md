@@ -75,6 +75,7 @@ FocusFlow shows **available** actions by default: the ones you could do right no
 - it, or a container, is **deferred** to the future;
 - its project is **On Hold**;
 - one of its tags (or a parent tag) is **On Hold** or **Dropped**;
+- it **waits for** another action that isn't done yet (see [Prerequisites](#prerequisites));
 - it's not first in a **sequential** project or group;
 - its parent is blocked.
 
@@ -83,6 +84,17 @@ Most lists have an **Available / Remaining / All** switch:
 - **Available:** actions you can do now.
 - **Remaining:** not completed or dropped, available or not.
 - **All:** including completed and dropped actions.
+
+## Prerequisites
+
+An action can **wait for** other actions: it becomes available only once they're done. For example, *Order cabinets* waits for *Get a quote*, even if the two are in different projects.
+
+- **Setting it:** in an action's details, under **Waits for**, tap **Add prerequisite** and pick the action it needs. The other action then lists this one under **Needed for**. You can also start from the other side: under **Needed for**, tap **Add action that needs this**. Either way it's the same link, shown on both actions; remove it from either one.
+- **When it's done:** a prerequisite counts as done when it's completed or dropped, when its project is completed or dropped, or when it's deleted.
+- **While it waits:** the action is blocked, so it isn't in Available lists. In Remaining lists, its row says *Waiting for …*, and its details say what it's waiting for. Its sub-actions wait with it. A **Now available** reminder isn't sent for it while it waits.
+- An action can wait for several actions; it waits until all of them are done.
+- FocusFlow doesn't let you link an action to its own sub-actions or parent, or make a loop (A waits for B, B waits for A), because those actions would never become available.
+- **Sync:** the link is saved on the waiting action. If two devices change the same action's prerequisites at the same time, the later change wins.
 
 ## Repeats
 

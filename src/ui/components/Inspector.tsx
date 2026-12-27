@@ -18,6 +18,7 @@ import { BatchInspector, useSelectionTargets } from './Selection';
 import { deleteProjectAsk } from '../projectActions';
 import { lastChange } from '../../domain/sync/replica';
 import { AttachmentsField } from './Attachments';
+import { DependenciesField } from './Dependencies';
 
 function useCommit() {
   return useStore.getState().commit;
@@ -157,6 +158,13 @@ function Timestamps({
 
 // ------------------------------------------------------------------ task
 
+/** "Waiting for “Get a quote”" (+ how many more). */
+function waitingText(index: Index, ids: ID[]): string {
+  const first = index.db.tasks[ids[0]];
+  const name = `“${first?.title || 'Untitled'}”`;
+  return ids.length > 1 ? `Waiting for ${name} and ${ids.length - 1} more` : `Waiting for ${name}`;
+}
+
 export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () => void }) {
   const t = useTheme();
   const index = useFullIndex();
@@ -181,6 +189,8 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
         ? 'Inactive (container done or dropped)'
         : status.blockReason === 'deferred'
           ? 'Deferred'
+          : status.blockReason === 'waiting'
+            ? waitingText(index, status.waitingFor)
           : status.blockReason === 'sequential'
             ? 'Blocked by an earlier action (sequential)'
             : status.blockReason === 'onHold'
@@ -252,6 +262,7 @@ export function TaskInspector({ taskId, onClose }: { taskId: ID; onClose?: () =>
       <DateField label="Due" kind="due" value={task.dueDate} inheritedHint={inheritedDue} onChange={(dueDate) => update({ dueDate })} />
       <RepeatField value={task.repeat} onChange={(repeat) => update({ repeat })} />
       <EstimateField value={task.estimatedMinutes} onChange={(estimatedMinutes) => update({ estimatedMinutes })} />
+      <DependenciesField taskId={taskId} />
 
       {hasChildren && (
         <View style={styles.field}>
