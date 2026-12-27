@@ -104,7 +104,8 @@ export function planReminders(
       }
     }
     const defer = fromISO(t.deferDate);
-    if (settings.remindWhenAvailable && defer && !s.isGroup) push('available', t.id, defer, title, `Now available · ${where}`);
+    // Not while it waits for a prerequisite: reaching the defer date won't make it available.
+    if (settings.remindWhenAvailable && defer && !s.isGroup && s.waitingFor.length === 0) push('available', t.id, defer, title, `Now available · ${where}`);
   }
 
   for (const p of Object.values(db.projects)) {

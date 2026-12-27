@@ -8,6 +8,7 @@
  *      · its own or an inherited defer date is in the future;
  *      · its project is on hold or deferred;
  *      · any of its tags (or a parent of one of its tags) is on hold or dropped;
+ *      · it waits for a prerequisite action that's still to do (`Task.waitsFor`);
  *      · it sits in a sequential container behind an earlier remaining sibling;
  *      · its parent task is blocked.
  *  - An *action* is a remaining task with no remaining children. Action
@@ -21,7 +22,7 @@ import { brokenParentLinks, effectiveParentId } from './tree';
 import type { Database, ID, Project, Tag, Task } from './types';
 import { isSomedayTag, isSomedayTagTitle } from './someday';
 
-export type BlockReason = 'deferred' | 'sequential' | 'onHold' | 'parent' | null;
+export type BlockReason = 'deferred' | 'waiting' | 'sequential' | 'onHold' | 'parent' | null;
 
 export interface TaskStatus {
   remaining: boolean;
@@ -38,6 +39,8 @@ export interface TaskStatus {
   effectiveFlagged: boolean;
   overdue: boolean;
   dueSoon: boolean;
+  /** Prerequisites still to do (`Task.waitsFor`), whatever else blocks the task. */
+  waitingFor: ID[];
 }
 
 export interface ProjectStatusInfo {
@@ -208,6 +211,27 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
 
   const ownDone = (t: Task) => !!t.completedAt || !!t.droppedAt;
 
+  /**
+   * Whether a prerequisite is still to do: it exists, and neither it, a containing task nor
+   * its project is completed or dropped. Doesn't look at what blocks it (no recursion, so
+   * prerequisite cycles from merged edits can't loop; they just block each other).
+   */
+  const stillToDo = (id: ID): boolean => {
+    let cur: Task | undefined = db.tasks[id];
+    const seen = new Set<ID>();
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      if (ownDone(cur)) return false;
+      const pid = parentOf(cur);
+      if (!pid) {
+        const p = cur.projectId ? db.projects[cur.projectId] : undefined;
+        return !p || projectRemaining(p);
+      }
+      cur = db.tasks[pid];
+    }
+    return !!cur;
+  };
+
   function status(id: ID): TaskStatus {
     const cached = statusCache.get(id);
     if (cached) return cached;
@@ -237,12 +261,15 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       effectiveFlagged = effectiveFlagged || project.flagged;
     }
 
+    const waitingFor = remaining ? (t.waitsFor ?? []).filter((w, i, all) => w !== t.id && all.indexOf(w) === i && stillToDo(w)) : [];
+
     let blockReason: BlockReason = null;
     if (remaining) {
       if (parentStatus?.blocked) blockReason = 'parent';
       else if (project && project.status === 'onHold') blockReason = 'onHold';
       else if (effectiveDefer && effectiveDefer > now) blockReason = 'deferred';
       else if (t.tagIds.some(tagBlocked)) blockReason = 'onHold';
+      else if (waitingFor.length > 0) blockReason = 'waiting';
       else if (containerIsSequential(t)) {
         const sibs = siblingsOf(t);
         for (const s of sibs) {
@@ -274,6 +301,7 @@ export function buildIndex(db: Database, now: Date = new Date()): Index {
       effectiveFlagged,
       overdue,
       dueSoon,
+      waitingFor,
     };
     statusCache.set(id, s);
     return s;

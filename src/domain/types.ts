@@ -89,6 +89,12 @@ export interface Task extends Actionable {
   childOrdering: ChildOrdering;
   /** Where this action can be done (absent on actions made before places existed). */
   place?: Place | null;
+  /**
+   * Prerequisites: actions that must be completed (or dropped) before this one is available.
+   * Only the waiting action stores the link; "needed for" is derived (`dependentsOf`).
+   * Absent on actions without prerequisites.
+   */
+  waitsFor?: ID[];
 }
 
 export interface Project extends Actionable {
