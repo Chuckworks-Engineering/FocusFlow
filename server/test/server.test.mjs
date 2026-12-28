@@ -211,3 +211,53 @@ test('client address: the socket, or behind a trusted proxy the last X-Forwarded
   assert.equal(clientAddress(req('1.2.3.4, 203.0.113.9'), true), '203.0.113.9');
   assert.equal(clientAddress(req(undefined), true), '172.18.0.3');
 });
+
+test('dashboard counts: opt-in, read-only token, validated counts, turned off cleanly', async () => {
+  await app.store.addUser('casey', 'casey-password');
+  // Not via /v1/login: an earlier test trips its rate limit for this address.
+  const device = await app.store.issueToken('casey', 'test');
+  const put = (body) => authed(device, '/v1/account/dashboard/counts', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const read = (token) => fetch(`${base}/v1/dashboard`, { headers: { Authorization: `Bearer ${token}` } });
+
+  // Off by default: counts are refused, the account says so, and device tokens can't read the dashboard.
+  assert.deepEqual((await (await authed(device, '/v1/account')).json()).dashboard, { enabled: false, updatedAt: null });
+  assert.equal((await put({ today: 1, overdue: 0, flagged: 0 })).status, 409);
+  assert.equal((await read(device)).status, 401);
+  assert.equal((await fetch(`${base}/v1/dashboard`)).status, 401);
+
+  // Turn on: a read-only token, no counts yet.
+  const dash = (await (await authed(device, '/v1/account/dashboard', { method: 'POST' })).json()).token;
+  assert.ok(dash.length > 30);
+  assert.equal((await read(dash)).status, 404);
+  // The dashboard token can't be used as a device token.
+  assert.equal((await authed(dash, '/v1/list/batches')).status, 401);
+  assert.equal((await authed(dash, '/v1/account')).status, 401);
+
+  // Only small whole numbers for exactly the known fields; anything else is dropped.
+  assert.equal((await put({ today: 1.5, overdue: 0, flagged: 0 })).status, 400);
+  assert.equal((await put({ today: -1, overdue: 0, flagged: 0 })).status, 400);
+  assert.equal((await put({ today: 1, overdue: 0 })).status, 400);
+  assert.equal((await put({ today: 7, overdue: 1, flagged: 2, title: 'Secret plans' })).status, 200);
+  const counts = await (await read(dash)).json();
+  assert.deepEqual({ ...counts, updatedAt: undefined }, { today: 7, overdue: 1, flagged: 2, updatedAt: undefined });
+  assert.ok(!Number.isNaN(Date.parse(counts.updatedAt)));
+  assert.equal((await (await authed(device, '/v1/account')).json()).dashboard.updatedAt, counts.updatedAt);
+  // The counts file isn't reachable through the file API.
+  assert.equal((await authed(device, '/v1/files/dashboard.json')).status, 400);
+  // Another account's dashboard token reads nothing of casey's.
+  const alice = await app.store.issueToken('alice', 'test');
+  const aliceDash = (await (await authed(alice, '/v1/account/dashboard', { method: 'POST' })).json()).token;
+  assert.equal((await read(aliceDash)).status, 404);
+
+  // A new token replaces the old one.
+  const dash2 = (await (await authed(device, '/v1/account/dashboard', { method: 'POST' })).json()).token;
+  assert.equal((await read(dash)).status, 401);
+  assert.equal((await read(dash2)).status, 200);
+
+  // Turning off removes the token and the counts; publishing is refused again.
+  assert.equal((await authed(device, '/v1/account/dashboard', { method: 'DELETE' })).status, 200);
+  assert.equal((await read(dash2)).status, 401);
+  assert.equal((await put({ today: 1, overdue: 0, flagged: 0 })).status, 409);
+  assert.deepEqual((await (await authed(device, '/v1/account')).json()).dashboard, { enabled: false, updatedAt: null });
+  assert.equal((await read(aliceDash)).status, 404);
+});

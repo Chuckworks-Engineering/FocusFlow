@@ -2,6 +2,7 @@
  * Transport for the self-hosted FocusFlow sync server (see /server).
  * Signs in with username + password once to get a revocable token.
  */
+import type { DashboardCounts } from '../domain/perspectives';
 import { AttachmentsUnsupported, httpError, isAttachmentFile, isSyncFile, request, SyncError, type SyncTransport } from './transport';
 
 export async function serverLogin(serverUrl: string, username: string, password: string, deviceName: string): Promise<string> {
@@ -28,6 +29,19 @@ export interface ServerDevice {
   current: boolean;
 }
 
+/** Dashboard counts for the account (absent from servers before them). */
+export interface DashboardState {
+  enabled: boolean;
+  /** When a device last sent counts, or null. */
+  updatedAt: string | null;
+}
+
+export interface AccountInfo {
+  username: string;
+  devices: ServerDevice[];
+  dashboard?: DashboardState;
+}
+
 /** Account management for the signed-in account (needs a server with account management; older ones answer 404). */
 export class ServerAccount {
   private readonly base: string;
@@ -46,10 +60,34 @@ export class ServerAccount {
     return res;
   }
 
-  async info(): Promise<{ username: string; devices: ServerDevice[] }> {
+  async info(): Promise<AccountInfo> {
     const res = await this.call('/v1/account');
     if (!res.ok) throw httpError(res.status, 'the account');
-    return (await res.json()) as { username: string; devices: ServerDevice[] };
+    return (await res.json()) as AccountInfo;
+  }
+
+  /** Turns dashboard counts on for the account, or replaces the token. Returns the new read-only dashboard token. */
+  async enableDashboard(): Promise<string> {
+    const res = await this.call('/v1/account/dashboard', { method: 'POST' });
+    if (res.status === 404) throw new SyncError('This sync server doesn’t have dashboard counts yet. Update the FocusFlow server.', 404);
+    if (!res.ok) throw httpError(res.status, 'dashboard counts');
+    const token = ((await res.json()) as { token?: string }).token;
+    if (!token) throw new SyncError('The server didn’t return a dashboard token.');
+    return token;
+  }
+
+  /** Turns dashboard counts off: the server forgets the token and the counts. */
+  async disableDashboard(): Promise<void> {
+    const res = await this.call('/v1/account/dashboard', { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw httpError(res.status, 'dashboard counts');
+  }
+
+  /** Sends this device's counts. Returns false if dashboard counts are off for the account (or the server doesn't have them). */
+  async publishDashboard(counts: DashboardCounts): Promise<boolean> {
+    const res = await this.call('/v1/account/dashboard/counts', { method: 'PUT', body: JSON.stringify(counts) });
+    if (res.status === 409 || res.status === 404) return false;
+    if (!res.ok) throw httpError(res.status, 'dashboard counts');
+    return true;
   }
 
   /** Changes the account's password. Returns how many other devices were signed out. */

@@ -83,6 +83,33 @@ docker compose exec sync node server.mjs revoke-devices alex
 docker compose exec sync node server.mjs remove-user alex
 ```
 
+## Dashboard (Homepage)
+
+To show your **Today**, **Overdue** and **Flagged** counts on a [Homepage](https://gethomepage.dev/) dashboard:
+
+1. In the app, open **Sync → Account → Dashboard counts → Turn on dashboard counts…** and copy the token it shows once.
+2. Put it in `.env` as `FOCUSFLOW_DASHBOARD_TOKEN=…`.
+3. Add Homepage's Custom API widget to the `web` service's labels:
+
+```yaml
+    labels:
+      - homepage.widget.type=customapi
+      - homepage.widget.url=http://sync:8787/v1/dashboard
+      - homepage.widget.headers.Authorization=Bearer ${FOCUSFLOW_DASHBOARD_TOKEN}
+      - homepage.widget.refreshInterval=60000
+      - homepage.widget.mappings[0].field=today
+      - homepage.widget.mappings[0].label=Today
+      - homepage.widget.mappings[0].format=number
+      - homepage.widget.mappings[1].field=overdue
+      - homepage.widget.mappings[1].label=Overdue
+      - homepage.widget.mappings[1].format=number
+      - homepage.widget.mappings[2].field=flagged
+      - homepage.widget.mappings[2].label=Flagged
+      - homepage.widget.mappings[2].format=number
+```
+
+Homepage fetches the URL itself, so it must be reachable from the Homepage container. `http://sync:8787` works when Homepage shares a Docker network with the `sync` container; otherwise use the web app's address (`https://focusflow.example.com/v1/dashboard`). With several Homepage instances, use `homepage.instance.<name>.widget…` as for your other labels. Details: [Sync → Dashboard counts](https://github.com/Chuckworks-Engineering/FocusFlow/wiki/Sync#dashboard-counts-homepage) in the wiki.
+
 ## Updating
 
 ```bash
@@ -99,7 +126,7 @@ Back up the `focusflow-data` volume, for example:
 docker run --rm -v focusflow_focusflow-data:/data -v "$PWD":/backup alpine tar czf /backup/focusflow-data.tgz -C /data .
 ```
 
-The volume holds only encrypted files and hashed passwords. Each device also keeps a full copy of your data, and the app can export JSON backups.
+The volume holds only encrypted files and hashed passwords (plus the Today/Overdue/Flagged counts, if you turned on [dashboard counts](#dashboard-homepage)). Each device also keeps a full copy of your data, and the app can export JSON backups.
 
 ## Only the web app
 
