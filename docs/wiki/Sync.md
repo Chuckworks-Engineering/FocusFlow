@@ -5,7 +5,7 @@ Sync keeps your devices in step (web browsers and Android phones) through storag
 - a **WebDAV folder**, for example on **Nextcloud**; or
 - a small **[FocusFlow sync server](Self-Hosting-the-Sync-Server)** you run yourself.
 
-Everything is **end-to-end encrypted** on your device before upload. The server only ever stores scrambled data and can't read your tasks.
+Everything is **end-to-end encrypted** on your device before upload. The server only ever stores scrambled data and can't read your tasks. The one exception is opt-in: [dashboard counts](#dashboard-counts-homepage), three numbers for a dashboard.
 
 ![Sync setup](images/phone-sync.png)
 
@@ -45,6 +45,36 @@ Your data stays encrypted with your passphrase either way.
 - If two devices change **the same field**, the later change wins. A tag list counts as one field.
 - A deletion wins over edits made elsewhere before the deletion was seen.
 - Old change files are combined into **snapshots** automatically, so the sync folder stays small.
+
+## Dashboard counts (Homepage)
+
+A dashboard such as [Homepage](https://gethomepage.dev/) can show your **Today**, **Overdue** and **Flagged** counts. This needs the FocusFlow server (not WebDAV), and it's off until you turn it on.
+
+- **What it shares:** with it on, your devices also send these three numbers to the server **unencrypted**, after they sync. Titles and everything else stay encrypted.
+- **Turning it on:** **Sync → Account → Dashboard counts → Turn on dashboard counts…**. FocusFlow shows a **dashboard token** once: copy it. The token can only read the three counts, not sign in or sync. **New token…** replaces it (the old one stops working). **Turn off** removes the token, and the server deletes the counts.
+- **How fresh:** counts are as of the last sync, and are re-sent at least every 15 minutes while FocusFlow is open on any of your devices. Overdue can lag after midnight until a device syncs. The response's `updatedAt` says when they were sent.
+- **The address:** `GET <server>/v1/dashboard` with the header `Authorization: Bearer <token>` answers `{"today": 7, "overdue": 1, "flagged": 2, "updatedAt": "…"}`, or 404 until a device has sent counts.
+
+Homepage's Custom API service widget, as Docker labels:
+
+```yaml
+labels:
+  - homepage.widget.type=customapi
+  - homepage.widget.url=http://sync:8787/v1/dashboard
+  - homepage.widget.headers.Authorization=Bearer ${FOCUSFLOW_DASHBOARD_TOKEN}
+  - homepage.widget.refreshInterval=60000
+  - homepage.widget.mappings[0].field=today
+  - homepage.widget.mappings[0].label=Today
+  - homepage.widget.mappings[0].format=number
+  - homepage.widget.mappings[1].field=overdue
+  - homepage.widget.mappings[1].label=Overdue
+  - homepage.widget.mappings[1].format=number
+  - homepage.widget.mappings[2].field=flagged
+  - homepage.widget.mappings[2].label=Flagged
+  - homepage.widget.mappings[2].format=number
+```
+
+Homepage fetches the address itself, not your browser. Use one that the Homepage container can reach: the sync container on a shared Docker network (as above), or your public address (`https://focusflow.example.com/v1/dashboard`). More in the [Docker guide](https://github.com/Chuckworks-Engineering/FocusFlow/blob/main/docs/DOCKER.md#dashboard-homepage).
 
 ## Good to know
 
