@@ -2,7 +2,7 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 3.8.0 — 2026-12-28
 
 ### Added
 - **Dashboard counts (FocusFlow server):** show your Today, Overdue and Flagged counts on a dashboard such as Homepage. Turn it on in **Sync → Account → Dashboard counts**. It's opt-in: with it on, your devices also send these three numbers to the server unencrypted, and the dashboard reads them with a read-only token. Needs the updated sync server. See the wiki's *Sync → Dashboard counts*.
