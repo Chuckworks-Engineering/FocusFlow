@@ -2,8 +2,8 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { cryptoAvailable } from '../domain/sync/crypto';
-import { changeSyncPassphrase, defaultDeviceName, disconnectSync, serverAccount, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
-import type { ServerDevice } from '../sync/serverClient';
+import { changeSyncPassphrase, dashboardChanged, defaultDeviceName, disconnectSync, serverAccount, type SyncKind, setupSync, syncNow, useSync } from '../sync/controller';
+import type { AccountInfo, DashboardState, ServerDevice } from '../sync/serverClient';
 import { formatRelative } from '../domain/dates';
 import { kdfImplementation } from '../sync/platformCrypto';
 import { confirm } from '../ui/confirm';
@@ -348,7 +348,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function AccountCard() {
   const t = useTheme();
   const url = useSync((s) => s.config?.url);
-  const [state, setState] = useState<{ username: string; devices: ServerDevice[] } | null>(null);
+  const [state, setState] = useState<AccountInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [changing, setChanging] = useState(false);
@@ -414,6 +414,7 @@ function AccountCard() {
         <View style={styles.buttons}>
           <Button title="Change account password…" icon="lock-closed-outline" onPress={() => setChanging((c) => !c)} />
         </View>
+        {state && <DashboardSection url={url ?? ''} state={state.dashboard} onChanged={() => setReload((n) => n + 1)} />}
       </Card>
       {changing && (
         <ChangeAccountPassword
@@ -425,6 +426,103 @@ function AccountCard() {
         />
       )}
     </>
+  );
+}
+
+/**
+ * Dashboard counts (opt-in): the account's devices also send Today, Overdue and
+ * Flagged to the server unencrypted, for dashboards such as Homepage, which read
+ * them with a separate read-only token.
+ */
+function DashboardSection({ url, state, onChanged }: { url: string; state: DashboardState | undefined; onChanged: () => void }) {
+  const t = useTheme();
+  const [token, setToken] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const endpoint = `${url.replace(/\/+$/, '')}/v1/dashboard`;
+
+  const run = async (enable: boolean) => {
+    const account = serverAccount();
+    if (!account) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (enable) {
+        setToken(await account.enableDashboard());
+        dashboardChanged(true);
+        void syncNow();
+      } else {
+        await account.disableDashboard();
+        dashboardChanged(false);
+        setToken(null);
+      }
+      onChanged();
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setBusy(false);
+  };
+
+  const turnOn = async () => {
+    if (
+      await confirm(
+        'Turn on dashboard counts?',
+        'Your devices will also send your Today, Overdue and Flagged counts to the server unencrypted, so a dashboard can show them. Titles and everything else stay encrypted.',
+        'Turn on',
+      )
+    )
+      await run(true);
+  };
+  const newToken = async () => {
+    if (await confirm('Create a new dashboard token?', 'The current token stops working. Update your dashboard with the new one.', 'Create token', true)) await run(true);
+  };
+  const turnOff = async () => {
+    if (await confirm('Turn off dashboard counts?', 'The dashboard token stops working and the server deletes the counts.', 'Turn off', true)) await run(false);
+  };
+
+  return (
+    <View style={{ gap: space.sm }}>
+      <FieldLabel>Dashboard counts</FieldLabel>
+      <Help>
+        Show your Today, Overdue and Flagged counts on a dashboard such as Homepage. Your data stays encrypted, but with this on, your devices also send these three
+        numbers to the server unencrypted.
+      </Help>
+      {!state ? (
+        <Help>This sync server doesn’t have dashboard counts yet. Update the FocusFlow server to use them.</Help>
+      ) : (
+        <>
+          {state.enabled && (
+            <Text style={{ color: t.text, fontSize: font.body }}>
+              On ·{' '}
+              {state.updatedAt ? `counts last sent ${formatRelative(new Date(state.updatedAt), new Date(), false)}` : 'waiting for a device to send the counts'}
+            </Text>
+          )}
+          {token && (
+            <>
+              <Text selectable accessibilityLabel="Dashboard token" style={[styles.token, { color: t.text, backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                {token}
+              </Text>
+              <Help>
+                Copy this token now: it isn’t shown again. It can only read the three counts. Your dashboard reads them from {endpoint} with the header “Authorization:
+                Bearer {'<token>'}”. Setup for Homepage is in the wiki (Sync).
+              </Help>
+            </>
+          )}
+          {error && <Text style={[styles.error, { color: t.overdue }]}>{error}</Text>}
+          <View style={styles.buttons}>
+            {state.enabled ? (
+              <>
+                <Button title="New token…" icon="key-outline" disabled={busy} onPress={() => void newToken()} />
+                <Button title="Turn off" icon="close-circle-outline" disabled={busy} onPress={() => void turnOff()} />
+                {token && <Button title="Done" kind="primary" onPress={() => setToken(null)} />}
+              </>
+            ) : (
+              <Button title="Turn on dashboard counts…" icon="speedometer-outline" disabled={busy} onPress={() => void turnOn()} />
+            )}
+          </View>
+        </>
+      )}
+    </View>
   );
 }
 
@@ -568,6 +666,13 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   deviceRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  token: {
+    fontSize: font.small,
+    fontFamily: Platform.select({ web: 'ui-monospace, Menlo, Consolas, monospace', default: 'monospace' }),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    padding: space.md,
+  },
   recovery: {
     fontSize: 20,
     fontWeight: '700',

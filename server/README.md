@@ -3,7 +3,9 @@
 A small self-hosted server that FocusFlow devices sync through. It is a plain
 file store with accounts. **It never sees your tasks**: every device encrypts
 its changes before uploading them, and the key never leaves your devices (see
-[`docs/SYNC_DESIGN.md`](../docs/SYNC_DESIGN.md)).
+[`docs/SYNC_DESIGN.md`](../docs/SYNC_DESIGN.md)). The only exception is opt-in:
+[dashboard counts](#dashboard-counts-homepage), three numbers for dashboards
+such as Homepage.
 
 - Node.js 20 or newer, no dependencies.
 - Accounts are created by the server's administrator. There is no public sign-up.
@@ -74,10 +76,45 @@ sync.example.com {
 - `DATA_DIR/files/<user>/vault.json`: the encrypted key vault. Without the
   sync passphrase or recovery key it is useless.
 - `DATA_DIR/files/<user>/batches/*.ffb` and `*.ffs`: encrypted change batches and snapshots. Devices delete old ones themselves after writing a snapshot.
+- `DATA_DIR/files/<user>/dashboard.json`: only if dashboard counts are on (see below): the Today, Overdue and Flagged counts and when they were sent, **not encrypted**. No titles or other data.
 - `DATA_DIR/files/<user>/files/*.ffa`: encrypted attachment files (one per attachment). Devices delete them 30 days after the attachment was removed. Each upload is limited by `MAX_BODY_BYTES` (20 MB by default; the app limits files to 10 MB, which is under 14 MB encrypted).
 
 Back up `DATA_DIR` if you like. Your devices also keep full copies of your
 data, so losing the server loses nothing but the sync history.
+
+## Dashboard counts (Homepage)
+
+Dashboards such as [Homepage](https://gethomepage.dev/) can show an account's **Today**, **Overdue** and **Flagged** counts. It's off by default: everything else stays end-to-end encrypted, but with it on, your devices also send these three numbers to the server unencrypted.
+
+Turn it on in the app: **Sync → Account → Dashboard counts → Turn on**. The app shows a read-only **dashboard token** once. It can only read the counts; it can't sign in or sync. Each device signed in to the account sends the counts after it syncs (when they change, and at least every 15 minutes while the app is open). The counts are as of the last sync, so after midnight, Overdue can lag until a device syncs.
+
+```
+GET /v1/dashboard
+Authorization: Bearer <dashboard token>
+
+{"today": 7, "overdue": 1, "flagged": 2, "updatedAt": "2026-12-28T09:15:00.000Z"}
+```
+
+It answers 401 for a wrong token, and 404 until a device has sent counts. A Homepage service widget, as Docker labels on the web container (`compose.yaml`):
+
+```yaml
+labels:
+  - homepage.widget.type=customapi
+  - homepage.widget.url=http://sync:8787/v1/dashboard
+  - homepage.widget.headers.Authorization=Bearer ${FOCUSFLOW_DASHBOARD_TOKEN}
+  - homepage.widget.refreshInterval=60000
+  - homepage.widget.mappings[0].field=today
+  - homepage.widget.mappings[0].label=Today
+  - homepage.widget.mappings[0].format=number
+  - homepage.widget.mappings[1].field=overdue
+  - homepage.widget.mappings[1].label=Overdue
+  - homepage.widget.mappings[1].format=number
+  - homepage.widget.mappings[2].field=flagged
+  - homepage.widget.mappings[2].label=Flagged
+  - homepage.widget.mappings[2].format=number
+```
+
+Homepage fetches the URL itself (not your browser), so the URL must be reachable from the Homepage container. That might be the sync container's name on a shared Docker network, as above, or the public address, `https://focusflow.example.com/v1/dashboard`. Turning it off (or creating a new token) in the app invalidates the old token; turning it off also deletes the stored counts.
 
 ## Behind a reverse proxy
 
@@ -91,9 +128,13 @@ Set `TRUST_PROXY=1` when the server is reached only through a reverse proxy (suc
 | `POST /v1/login` `{username, password, device}` | — | `{token}`. Repeated failures from one address are refused with 429 for 15 minutes. |
 | `GET /v1/me` | Bearer | `{username}` |
 | `POST /v1/logout` | Bearer | Revokes this token |
-| `GET /v1/account` | Bearer | `{username, devices: [{id, name, createdAt, lastSeenAt, current}]}`. `id` is a 16-character prefix of the token's hash, never the token. `lastSeenAt` is updated at most hourly. |
+| `GET /v1/account` | Bearer | `{username, devices: [{id, name, createdAt, lastSeenAt, current}], dashboard: {enabled, updatedAt}}`. `id` is a 16-character prefix of the token's hash, never the token. `lastSeenAt` is updated at most hourly. |
 | `POST /v1/account/password` `{current, password, signOutOthers}` | Bearer | Changes the password: 403 if `current` is wrong (rate-limited like sign-in), 400 if `password` is under 8 characters. `{signedOut}` counts the other devices signed out. |
 | `DELETE /v1/account/devices/<id>` | Bearer | Signs out one of this account's devices |
+| `POST /v1/account/dashboard` | Bearer | Turns dashboard counts on, or replaces the token: `{token}` (read-only, shown once) |
+| `DELETE /v1/account/dashboard` | Bearer | Turns dashboard counts off: removes the token and the stored counts |
+| `PUT /v1/account/dashboard/counts` `{today, overdue, flagged}` | Bearer | A device sends the counts: whole numbers only. 409 while dashboard counts are off. |
+| `GET /v1/dashboard` | Dashboard token | `{today, overdue, flagged, updatedAt}`; 404 until a device has sent counts |
 | `GET /v1/list/batches` | Bearer | `{names: [...]}` |
 | `GET`/`PUT /v1/files/vault.json` | Bearer | The vault |
 | `GET`/`PUT`/`DELETE /v1/files/batches/<name>.ffb` or `.ffs` | Bearer | A batch or snapshot |

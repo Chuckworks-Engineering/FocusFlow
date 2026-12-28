@@ -2,7 +2,9 @@
 /**
  * FocusFlow sync server: a small, dependency-free file store for encrypted
  * FocusFlow sync data. It never sees your tasks: devices encrypt everything
- * before upload (see docs/SYNC_DESIGN.md).
+ * before upload (see docs/SYNC_DESIGN.md). The one exception is opt-in:
+ * with dashboard counts on, devices also send three numbers (Today, Overdue,
+ * Flagged) for dashboards such as Homepage, read with a separate token.
  *
  *   node server.mjs serve                     start the server (default)
  *   node server.mjs add-user <name>           create an account (password from stdin)
@@ -112,6 +114,7 @@ export class Store {
       if (!d.users[name]) throw new Error(`No user ${name}.`);
       delete d.users[name];
       for (const [k, t] of Object.entries(d.tokens)) if (t.user === name) delete d.tokens[k];
+      for (const [k, t] of Object.entries(d.dashboards ?? {})) if (t.user === name) delete d.dashboards[k];
     });
     await rm(this.userDir(name), { recursive: true, force: true });
   }
@@ -200,11 +203,76 @@ export class Store {
     return 'created';
   }
 
+  // ---------------------------------------------------------- dashboard
+  // Counts for dashboards such as Homepage. The data stays end-to-end
+  // encrypted; when the account turns this on, its devices also send a few
+  // counts in the clear, readable with a separate read-only token.
+
+  dashboardFile(user) {
+    return join(this.userDir(user), 'dashboard.json');
+  }
+
+  /** Turns dashboard counts on (or replaces the token). Returns the new read-only token. */
+  async createDashboardToken(user) {
+    const token = randomBytes(32).toString('base64url');
+    await this.update((d) => {
+      d.dashboards ??= {};
+      for (const [k, t] of Object.entries(d.dashboards)) if (t.user === user) delete d.dashboards[k];
+      d.dashboards[sha256(token)] = { user, createdAt: new Date().toISOString() };
+    });
+    return token;
+  }
+
+  /** Turns dashboard counts off: removes the token and the stored counts. */
+  async removeDashboard(user) {
+    await this.update((d) => {
+      for (const [k, t] of Object.entries(d.dashboards ?? {})) if (t.user === user) delete d.dashboards[k];
+    });
+    await rm(this.dashboardFile(user), { force: true });
+  }
+
+  async dashboardEnabled(user) {
+    return Object.values((await this.load()).dashboards ?? {}).some((t) => t.user === user);
+  }
+
+  async userForDashboardToken(token) {
+    if (!token) return null;
+    return (await this.load()).dashboards?.[sha256(token)]?.user ?? null;
+  }
+
+  /** The stored counts, or null if no device has sent any yet. */
+  async dashboardCounts(user) {
+    try {
+      return JSON.parse(await readFile(this.dashboardFile(user), 'utf8'));
+    } catch (e) {
+      if (e.code === 'ENOENT') return null;
+      throw e;
+    }
+  }
+
+  async saveDashboardCounts(user, counts) {
+    await atomicWrite(this.dashboardFile(user), JSON.stringify({ ...counts, updatedAt: new Date().toISOString() }));
+  }
+
   async revokeToken(token) {
     await this.update((d) => {
       delete d.tokens[sha256(token)];
     });
   }
+}
+
+/** The counts a device may publish: small whole numbers only, nothing else. */
+export const DASHBOARD_FIELDS = ['today', 'overdue', 'flagged'];
+
+/** The valid counts in a published body, or null if any is missing or not a small whole number. */
+export function dashboardCountsFrom(body) {
+  const out = {};
+  for (const f of DASHBOARD_FIELDS) {
+    const n = body?.[f];
+    if (!Number.isInteger(n) || n < 0 || n > 1_000_000) return null;
+    out[f] = n;
+  }
+  return out;
 }
 
 async function atomicWrite(file, body) {
@@ -298,6 +366,16 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
     try {
       if (path === '/v1/health') return send(res, 200, { ok: true });
 
+      // Read-only counts for dashboards, with the dashboard token (not a device token).
+      if (path === '/v1/dashboard') {
+        if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
+        const auth = req.headers.authorization ?? '';
+        const owner = await store.userForDashboardToken(auth.startsWith('Bearer ') ? auth.slice(7) : '');
+        if (!owner) return send(res, 401, { error: 'Not a dashboard token' });
+        const counts = await store.dashboardCounts(owner);
+        return counts ? send(res, 200, counts) : send(res, 404, { error: 'No counts yet: open FocusFlow on a device so it syncs.' });
+      }
+
       if (path === '/v1/login' && req.method === 'POST') {
         const who = clientAddress(req, trustProxy);
         if (limiter.blocked(who)) return send(res, 429, { error: 'Too many failed sign-ins. Try again later.' });
@@ -323,7 +401,33 @@ export function createApp({ dataDir, allowedOrigins = ['*'], maxBody = 20 * 1024
 
       if (path === '/v1/me') return send(res, 200, { username: user });
       if (path === '/v1/account' && req.method === 'GET') {
-        return send(res, 200, { username: user, devices: await store.devicesOf(user, token) });
+        const counts = await store.dashboardCounts(user);
+        return send(res, 200, {
+          username: user,
+          devices: await store.devicesOf(user, token),
+          dashboard: { enabled: await store.dashboardEnabled(user), updatedAt: counts?.updatedAt ?? null },
+        });
+      }
+      if (path === '/v1/account/dashboard') {
+        if (req.method === 'POST') return send(res, 200, { token: await store.createDashboardToken(user) });
+        if (req.method === 'DELETE') {
+          await store.removeDashboard(user);
+          return send(res, 200, { ok: true });
+        }
+        return send(res, 405, { error: 'Method not allowed' });
+      }
+      if (path === '/v1/account/dashboard/counts' && req.method === 'PUT') {
+        if (!(await store.dashboardEnabled(user))) return send(res, 409, { error: 'Dashboard counts are off for this account' });
+        let counts;
+        try {
+          counts = dashboardCountsFrom(JSON.parse(await readBody(req, 1_000)));
+        } catch (e) {
+          if (e.status === 413) throw e;
+          counts = null;
+        }
+        if (!counts) return send(res, 400, { error: 'Bad counts' });
+        await store.saveDashboardCounts(user, counts);
+        return send(res, 200, { ok: true });
       }
       if (path === '/v1/account/password' && req.method === 'POST') {
         const who = clientAddress(req, trustProxy);

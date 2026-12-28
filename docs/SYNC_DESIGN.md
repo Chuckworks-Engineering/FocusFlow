@@ -6,7 +6,7 @@ Status: **phases 1–4 implemented**: sync works on web and Android through WebD
 
 1. **Sync target is user-configurable.** The first release offers **WebDAV / Nextcloud** and a **small self-hosted FocusFlow server**; more can be added later behind the same transport interface.
 2. **Web first**, Android closely after.
-3. **End-to-end encryption in the first release**: the server only ever stores encrypted change batches.
+3. **End-to-end encryption in the first release**: the server only ever stores encrypted change batches. (Later, opt-in: an account can turn on *dashboard counts*. Its devices then also send the Today, Overdue and Flagged counts unencrypted, for dashboards such as Homepage. See `server/README.md`.)
 
 ## Goals
 

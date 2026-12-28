@@ -67,7 +67,8 @@ It's inspired by the workflow of apps like OmniFocus, with its own look. One Typ
 - **Android extras:** calendar events in Forecast, swipe actions (complete, flag, defer, delete), reminders with Complete and Snooze, **Share → FocusFlow** from other apps, app icon shortcuts (New action, Inbox, Today, Forecast) and home screen widgets (Today, Inbox and Someday tabs; a Forecast month calendar).
 - **Sync, your way:**
   - through **WebDAV / Nextcloud** or a small **self-hosted FocusFlow server**;
-  - **end-to-end encrypted** with a passphrase and a recovery key, so the server only ever stores scrambled data.
+  - **end-to-end encrypted** with a passphrase and a recovery key, so the server only ever stores scrambled data;
+  - optional **dashboard counts** (Today, Overdue, Flagged) from the FocusFlow server for dashboards such as Homepage. These three numbers are the only unencrypted data, and only if you turn them on.
 - **Yours:** local-first storage, JSON backups, light and dark themes, and open source under Apache-2.0.
 
 <details>

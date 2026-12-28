@@ -1,6 +1,6 @@
 # Running your own sync server
 
-The FocusFlow sync server is a small, dependency-free Node.js program (or one Docker container). It stores only encrypted files and has no public sign-up: you create accounts.
+The FocusFlow sync server is a small, dependency-free Node.js program (or one Docker container). It stores only encrypted files and has no public sign-up: you create accounts. (If you turn on [dashboard counts](Sync#dashboard-counts-homepage), it also stores three numbers for a dashboard such as Homepage.)
 
 ## Easiest: the web app and sync server with Docker Compose
 
