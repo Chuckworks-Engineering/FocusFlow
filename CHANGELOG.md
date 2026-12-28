@@ -2,6 +2,16 @@
 
 Notable changes to FocusFlow. Versions follow [semantic versioning](https://semver.org/); the format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 3.8.0 — 2026-12-28
+
+### Added
+- **Dashboard counts (FocusFlow server):** show your Today, Overdue and Flagged counts on a dashboard such as Homepage. Turn it on in **Sync → Account → Dashboard counts**. It's opt-in: with it on, your devices also send these three numbers to the server unencrypted, and the dashboard reads them with a read-only token. Needs the updated sync server. See the wiki's *Sync → Dashboard counts*.
+
+## 3.7.0 — 2026-12-27
+
+### Added
+- **Prerequisites:** an action can wait for other actions, in any project. In its details, **Waits for** lists what it needs and **Needed for** lists what needs it; adding a link on either side shows it on both. A waiting action isn't available until its prerequisites are completed or dropped, and its row says *Waiting for …*. See the wiki's *Concepts → Prerequisites*.
+
 ## 3.6.0 — 2026-12-23
 
 ### Added

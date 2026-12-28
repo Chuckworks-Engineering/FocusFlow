@@ -12,6 +12,7 @@ import { loadRaw, saveRaw } from '../store/storage';
 import { SYNC_CONFIG_KEY } from '../store/storageKeys';
 import { persistNow, useStore } from '../store/useStore';
 import { connect, EMPTY_CURSOR, type SyncCursor, syncOnce, VAULT_PATH } from './engine';
+import { DashboardPublisher } from './dashboard';
 import { FocusFlowServerTransport, ServerAccount, serverLogin } from './serverClient';
 import { ServerUnreachable, SyncError, type SyncTransport } from './transport';
 import { cleanLocalAttachments, fetchAttachment, syncAttachments } from './attachmentSync';
@@ -20,6 +21,8 @@ import { installPlatformCrypto } from './platformCrypto';
 import { loadSecrets, saveSecrets, SECRETS_SEPARATE } from './secretStore';
 import { WebDavTransport } from './webdav';
 import * as ops from '../domain/ops';
+import { dashboardCounts } from '../domain/perspectives';
+import { buildIndex } from '../domain/status';
 import { defaultDeviceName } from '../ui/deviceName';
 
 installPlatformCrypto();
@@ -255,9 +258,37 @@ async function runOnce() {
     const attachmentsNote = await syncAttachmentFiles(config);
     if (useSync.getState().config?.dataKey !== config.dataKey) return;
     useSync.setState({ phase: 'idle', error: null, attachmentsNote });
+    void publishDashboardCounts(config);
   } catch (e) {
     if (useSync.getState().config !== config) return;
     useSync.setState(e instanceof ServerUnreachable ? { phase: 'offline', error: message(e) } : { phase: 'error', error: message(e) });
+  }
+}
+
+// ------------------------------------------------------------------ dashboard counts
+
+let dashboard: { token: string; publisher: DashboardPublisher } | null = null;
+
+function publisherFor(config: SyncConfig & { kind: 'server' }): DashboardPublisher {
+  if (dashboard?.token !== config.token) dashboard = { token: config.token, publisher: new DashboardPublisher() };
+  return dashboard.publisher;
+}
+
+/** Dashboard counts were just turned on or off on this device, so the next sync acts on it right away. */
+export function dashboardChanged(enabled: boolean) {
+  const c = useSync.getState().config;
+  if (c?.kind === 'server') publisherFor(c).changed(enabled, Date.now());
+}
+
+/** After a sync with a FocusFlow server: sends the dashboard counts if the account has them on. Never fails a sync. */
+async function publishDashboardCounts(config: SyncConfig): Promise<void> {
+  if (config.kind !== 'server') return;
+  const now = Date.now();
+  try {
+    // A full index: Focus on this device doesn't change the counts.
+    await publisherFor(config).afterSync(new ServerAccount(config.url, config.token), () => dashboardCounts(buildIndex(useStore.getState().db, new Date(now))), now);
+  } catch {
+    // Best effort: retried after the next sync.
   }
 }
 

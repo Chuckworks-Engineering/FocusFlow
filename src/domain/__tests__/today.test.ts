@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as ops from '../ops';
-import { badgeCounts, todaySections } from '../perspectives';
+import { badgeCounts, dashboardCounts, todaySections } from '../perspectives';
 import { buildIndex } from '../status';
 import { type Database, emptyDatabase, type ID } from '../types';
 
@@ -68,5 +68,17 @@ describe('Today', () => {
     expect(b.todayOverdue).toBe(true);
     const empty = badgeCounts(buildIndex(emptyDatabase(), NOW));
     expect(empty).toMatchObject({ today: 0, todayOverdue: false });
+  });
+
+  it('dashboard counts: Today and Flagged as in the sidebar, plus every overdue action', () => {
+    const { db } = setup();
+    let d = db;
+    let late: ID;
+    // An overdue action group counts once, by its action, not as a group.
+    [d, late] = ops.createTask(d, { title: 'late group', dueDate: at(-3) }, NOW);
+    [d] = ops.createTask(d, { title: 'late child', parentId: late }, NOW);
+    expect(dashboardCounts(buildIndex(db, NOW))).toEqual({ today: 9, overdue: 1, flagged: 3 });
+    expect(dashboardCounts(buildIndex(d, NOW)).overdue).toBe(2);
+    expect(dashboardCounts(buildIndex(emptyDatabase(), NOW))).toEqual({ today: 0, overdue: 0, flagged: 0 });
   });
 });

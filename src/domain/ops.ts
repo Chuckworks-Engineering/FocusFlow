@@ -7,6 +7,7 @@ import { addDays, startOfDay, toISO } from './dates';
 import { newId, stableId } from './ids';
 import { compareByOrder, positionAfterAll, positionAt } from './order';
 import { dropOrphanAttachments } from './attachments';
+import { canWaitFor } from './dependencies';
 import { emptyGroup, pruneRule } from './customPerspectives';
 import { normalizePlace } from './places';
 import { nextOccurrence } from './repeat';
@@ -107,6 +108,22 @@ export function updateTask(db: Database, id: ID, patch: Partial<Task>, now = new
   if (!t) return db;
   const { id: _ignore, ...rest } = patch;
   return setTask(db, { ...t, ...rest, modifiedAt: nowISO(now) });
+}
+
+/** Makes `taskId` wait for `prereqId` (no-op when `canWaitFor` refuses: cycles, same subtree…). */
+export function addPrerequisite(db: Database, taskId: ID, prereqId: ID, now = new Date()): Database {
+  if (!canWaitFor(buildIndex(db, now), taskId, prereqId)) return db;
+  const t = db.tasks[taskId];
+  return setTask(db, { ...t, waitsFor: [...(t.waitsFor ?? []), prereqId], modifiedAt: nowISO(now) });
+}
+
+/** Removes a prerequisite; drops the field when none are left. */
+export function removePrerequisite(db: Database, taskId: ID, prereqId: ID, now = new Date()): Database {
+  const t = db.tasks[taskId];
+  if (!t || !(t.waitsFor ?? []).includes(prereqId)) return db;
+  const { waitsFor, ...rest } = t;
+  const left = (waitsFor ?? []).filter((id) => id !== prereqId);
+  return setTask(db, { ...rest, ...(left.length ? { waitsFor: left } : {}), modifiedAt: nowISO(now) } as Task);
 }
 
 export function deleteTask(db: Database, id: ID): Database {

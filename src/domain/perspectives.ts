@@ -886,6 +886,27 @@ export function badgeCounts(index: Index): Badges {
   };
 }
 
+/** What a device publishes for dashboards such as Homepage (opt-in; see server/README.md). */
+export interface DashboardCounts {
+  /** As the sidebar's Today count. */
+  today: number;
+  /** Remaining actions past their due date (Forecast's Past). */
+  overdue: number;
+  /** As the sidebar's Flagged count (available flagged actions). */
+  flagged: number;
+}
+
+/** The dashboard counts. Pass a full index (`useFullIndex`/`buildIndex`), so Focus doesn't change them. */
+export function dashboardCounts(index: Index): DashboardCounts {
+  const b = badgeCounts(index);
+  let overdue = 0;
+  for (const t of Object.values(index.db.tasks)) {
+    const s = index.status(t.id);
+    if (s.remaining && !s.isGroup && s.overdue) overdue++;
+  }
+  return { today: b.today, overdue, flagged: b.flagged };
+}
+
 /** Actions (not action groups) listed in some sections: the count shown next to a view's title. */
 export function actionCount(index: Index, sections: Section[]): number {
   const seen = new Set<ID>();
